@@ -85,7 +85,7 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
-        title: const Text('Giám Sát & Bảo Trì Sân', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+        title: const Text('Giám Sát & Bảo Trì Sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.primaryLight),
@@ -141,7 +141,7 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
                                         const SizedBox(width: 10),
                                         Text(
                                           p['name'] ?? 'Sân bóng',
-                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                                          style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
                                         ),
                                       ],
                                     ),
@@ -172,7 +172,7 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           '${p['average_rating'] ?? 5.0}',
-                                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),

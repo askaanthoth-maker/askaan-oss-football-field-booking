@@ -7,33 +7,61 @@ class ApiConstants {
 
   /// IP LAN của máy tính chủ (dùng khi test trên điện thoại thật cùng Wi-Fi)
   static String get localLanIp =>
-      dotenv.maybeGet('LAN_IP') ?? '192.168.2.20';
+      dotenv.maybeGet('LAN_IP')?.trim() ?? '192.168.2.28';
 
   /// Cổng máy chủ backend Node.js
   static String get port =>
-      dotenv.maybeGet('BACKEND_PORT') ?? '5000';
+      dotenv.maybeGet('BACKEND_PORT')?.trim() ?? '5000';
 
-  // Đổi thành true nếu bạn test trên điện thoại thật cắm cáp / Wi-Fi
-  static bool isPhysicalDevice = false;
+  /// Cờ kiểm tra test trên điện thoại thật (Physical Device) hay Máy ảo (Emulator)
+  /// Có thể cấu hình trực tiếp qua biến IS_PHYSICAL_DEVICE=true/false trong file .env
+  static bool get isPhysicalDevice {
+    final envVal = dotenv.maybeGet('IS_PHYSICAL_DEVICE')?.trim().toLowerCase();
+    if (envVal != null && envVal.isNotEmpty) {
+      return envVal == 'true' || envVal == '1';
+    }
+    return _isPhysicalDeviceManual;
+  }
+
+  static bool _isPhysicalDeviceManual = false;
+  static set isPhysicalDevice(bool val) => _isPhysicalDeviceManual = val;
 
   /// Tự động xác định Base URL phù hợp với từng môi trường chạy:
-  /// - Android Emulator (máy ảo): Dùng 10.0.2.2 trỏ về localhost máy tính
+  /// - Android Emulator (máy ảo): Bắt buộc dùng 10.0.2.2 trỏ về localhost máy tính
   /// - Web / Windows / macOS: Dùng localhost
-  /// - Điện thoại thật Android/iOS: Dùng IP LAN nội bộ máy tính
+  /// - Điện thoại thật Android/iOS: Dùng IP LAN nội bộ máy tính (vd: 192.168.2.28)
   static String get baseUrl {
-    // Ưu tiên biến API_BASE_URL nếu được cấu hình tường minh trong .env
-    final envUrl = dotenv.maybeGet('API_BASE_URL');
+    final envUrl = dotenv.maybeGet('API_BASE_URL')?.trim();
 
-    if (kIsWeb) {
+    // 1. Nếu chạy trên Web hoặc Desktop (Windows, macOS, Linux):
+    if (kIsWeb || !Platform.isAndroid) {
       return envUrl ?? 'http://localhost:$port/api';
     }
-    if (Platform.isAndroid) {
-      if (isPhysicalDevice) {
-        return envUrl ?? 'http://$localLanIp:$port/api';
+
+    // 2. Nếu chạy trên Android (Emulator hoặc Physical device):
+    // LƯU Ý QUAN TRỌNG:
+    // Trên Android, "localhost" và "127.0.0.1" trỏ về chính thiết bị Android, KHÔNG PHẢI máy tính!
+    // Do đó nếu envUrl chứa localhost hoặc 127.0.0.1, bắt buộc phải tự động chuyển đổi sang:
+    // - 10.0.2.2 (đối với Android Emulator)
+    // - localLanIp (đối với Điện thoại thật)
+    if (isPhysicalDevice) {
+      if (envUrl != null &&
+          envUrl.isNotEmpty &&
+          !envUrl.contains('localhost') &&
+          !envUrl.contains('127.0.0.1')) {
+        return envUrl;
       }
-      return envUrl ?? 'http://10.0.2.2:$port/api';
+      return 'http://$localLanIp:$port/api';
+    } else {
+      // Máy ảo Android Emulator (10.0.2.2 trỏ về máy tính host)
+      if (envUrl != null &&
+          envUrl.isNotEmpty &&
+          !envUrl.contains('localhost') &&
+          !envUrl.contains('127.0.0.1')) {
+        return envUrl;
+      }
+      return 'http://10.0.2.2:$port/api';
     }
-    return envUrl ?? 'http://localhost:$port/api';
   }
 
   /// Máy chủ gốc để tải ảnh tĩnh (/uploads/...)
@@ -52,6 +80,16 @@ class ApiConstants {
       return path;
     }
     if (path.startsWith('http://') || path.startsWith('https://')) {
+      // Nếu là Android và link chứa localhost/127.0.0.1 thì tự động sửa host
+      if (!kIsWeb && Platform.isAndroid) {
+        final host = isPhysicalDevice ? '$localLanIp:$port' : '10.0.2.2:$port';
+        if (path.contains('localhost:$port')) {
+          return path.replaceAll('localhost:$port', host);
+        }
+        if (path.contains('127.0.0.1:$port')) {
+          return path.replaceAll('127.0.0.1:$port', host);
+        }
+      }
       return path;
     }
     // Nếu là đường dẫn cục bộ trên server
@@ -59,4 +97,3 @@ class ApiConstants {
     return '$hostUrl$cleanPath';
   }
 }
-

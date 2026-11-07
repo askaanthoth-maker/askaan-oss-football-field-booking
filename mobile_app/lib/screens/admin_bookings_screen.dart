@@ -93,7 +93,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           children: [
             Icon(Icons.check_circle_outline, color: Colors.greenAccent),
             SizedBox(width: 8),
-            Text('Hoàn tất trận đấu', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text('Hoàn tất trận đấu', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(
@@ -132,7 +132,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           children: [
             Icon(Icons.cancel_outlined, color: AppColors.danger),
             SizedBox(width: 8),
-            Text('Hủy đơn đặt sân', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text('Hủy đơn đặt sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(
@@ -170,14 +170,14 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       lastDate: DateTime(now.year + 2),
       builder: (context, child) {
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
+          data: ThemeData.light().copyWith(
+            colorScheme: const ColorScheme.light(
               primary: AppColors.primary,
               onPrimary: Colors.white,
-              surface: AppColors.surface,
-              onSurface: Colors.white,
+              surface: Colors.white,
+              onSurface: AppColors.textPrimary,
             ),
-            dialogBackgroundColor: AppColors.surface,
+            dialogBackgroundColor: Colors.white,
           ),
           child: child!,
         );
@@ -226,7 +226,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
-        title: const Text('Quản Lý Đơn Đặt Sân', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+        title: const Text('Quản Lý Đơn Đặt Sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             tooltip: 'Làm mới',
@@ -241,7 +241,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             child: TextField(
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'Tìm theo tên khách, SĐT, mã đơn, tên sân...',
                 hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
@@ -530,7 +530,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
             children: [
               Text(
                 'Đơn #${b['id']} - ${b['pitch_name'] ?? "Sân bóng"}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
               ),
               _buildStatusBadge(status),
             ],

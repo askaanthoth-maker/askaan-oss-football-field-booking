@@ -76,7 +76,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           children: [
             Icon(Icons.cancel_outlined, color: AppColors.danger),
             SizedBox(width: 8),
-            Text('Hủy vé đặt sân', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('Hủy vé đặt sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(
@@ -136,7 +136,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               Expanded(
                 child: Text(
                   'Đánh giá $pitchName',
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -175,7 +175,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               TextField(
                 controller: commentController,
                 maxLines: 3,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'Nhập cảm nhận của bạn về trận đấu...',
                   hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
@@ -358,7 +358,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         elevation: 0,
         title: Text(
           'Chi Tiết Vé #${widget.bookingId}',
-          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+          style: const TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
@@ -379,7 +379,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       children: [
                         const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
                         const SizedBox(height: 12),
-                        Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                        Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: _fetchBookingDetail,
@@ -439,7 +439,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                           ),
                                           Text(
                                             'MÃ VÉ #${widget.bookingId}',
-                                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                                           ),
                                         ],
                                       ),
@@ -513,7 +513,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                       Expanded(
                                         child: Text(
                                           pitchName,
-                                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                                         ),
                                       ),
                                       Container(
@@ -565,7 +565,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       const Text('Tiền thuê sân bóng:', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                                      Text(_currencyFormat.format(pitchPrice), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                                      Text(_currencyFormat.format(pitchPrice), style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
                                     ],
                                   ),
 
@@ -583,7 +583,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                               ),
                                               Text(
                                                 _currencyFormat.format(double.tryParse((s['total_item_price'] ?? 0).toString()) ?? 0),
-                                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                                                style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
                                               ),
                                             ],
                                           ),
@@ -602,7 +602,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                       children: [
                                         const Text(
                                           'TỔNG CỘNG:',
-                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
                                         ),
                                         Text(
                                           _currencyFormat.format(totalPrice),
@@ -690,7 +690,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           child: Text(
             value,
             style: TextStyle(
-              color: highlightValue ? AppColors.primaryLight : Colors.white,
+              color: highlightValue ? AppColors.primary : AppColors.textPrimary,
               fontWeight: highlightValue ? FontWeight.bold : FontWeight.w500,
               fontSize: 13,
             ),

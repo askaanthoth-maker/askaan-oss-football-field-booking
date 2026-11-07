@@ -274,14 +274,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       lastDate: DateTime(now.year + 2),
       builder: (context, child) {
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
+          data: ThemeData.light().copyWith(
+            colorScheme: const ColorScheme.light(
               primary: AppColors.primary,
               onPrimary: Colors.white,
-              surface: AppColors.surface,
-              onSurface: Colors.white,
+              surface: Colors.white,
+              onSurface: AppColors.textPrimary,
             ),
-            dialogBackgroundColor: AppColors.surface,
+            dialogBackgroundColor: Colors.white,
           ),
           child: child!,
         );
@@ -324,7 +324,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       const Text(
                         'Chọn Tháng & Năm',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -334,9 +334,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                         child: DropdownButton<int>(
                           value: tempYear,
-                          dropdownColor: AppColors.surfaceLight,
+                          dropdownColor: AppColors.surface,
                           underline: const SizedBox(),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                           items: years.map((y) => DropdownMenuItem(value: y, child: Text('Năm $y'))).toList(),
                           onChanged: (val) {
                             if (val != null) {
@@ -426,7 +426,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               const Text(
                 'Chọn Năm Cần Xem Doanh Thu',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 14),
               GridView.builder(
@@ -490,7 +490,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         elevation: 0,
         title: const Text(
           'Bảng Điều Hành Chủ Sân',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
           IconButton(
@@ -511,7 +511,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       children: [
                         const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
                         const SizedBox(height: 12),
-                        Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                        Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: _fetchDashboardData,
@@ -595,7 +595,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 const Text(
                   'Báo Cáo Điều Hành Hệ Thống',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -621,7 +621,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             const Text(
               'Tóm Tắt Doanh Số & Hiệu Suất',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -701,7 +701,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : _revenueFilterMode == 'month'
                             ? 'Đang xem: Tháng ${_selectedMonth.toString().padLeft(2, '0')}/$_selectedYear'
                             : 'Đang xem: Năm $_selectedYear',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
                 InkWell(
@@ -882,7 +882,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Text(
               value,
               style: TextStyle(
-                color: isAlert ? Colors.orangeAccent : Colors.white,
+                color: isAlert ? Colors.orangeAccent : AppColors.textPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 15,
               ),
@@ -906,7 +906,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           const Text(
             'Phân Bổ Trạng Thái Đơn',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
           ),
           const SizedBox(height: 12),
           Row(
@@ -971,7 +971,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Text(
                 'Biến Động Doanh Thu 7 Ngày',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
               ),
               Icon(Icons.bar_chart, color: AppColors.primaryLight, size: 20),
             ],
@@ -1040,7 +1040,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       children: [
         const Text(
           'Công Cụ Quản Lý Nhanh',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
         ),
         const SizedBox(height: 12),
         Row(
@@ -1095,7 +1095,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       const Text(
                         'Theo Dõi Ca Trực Nhân Viên',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       Text(
                         '${_staffList.length} nhân sự trong hệ thống',
@@ -1145,7 +1145,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                  Text(title, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
                   Text(subtitle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
                 ],
               ),
@@ -1172,7 +1172,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               SizedBox(height: 8),
               Text(
                 'Tất cả đơn đặt đã được duyệt!',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               SizedBox(height: 2),
               Text(
@@ -1193,7 +1193,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             const Text(
               'Đơn Chờ Duyệt Cần Xử Lý Ngay',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1233,7 +1233,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Text(
                         'Đơn #${b['id']} - ${b['pitch_name'] ?? "Sân bóng"}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       Text(
                         _currencyFormat.format(price),
@@ -1295,7 +1295,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             Icon(Icons.badge, color: AppColors.primaryLight),
             SizedBox(width: 8),
-            Text('Ca Trực Nhân Viên', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('Ca Trực Nhân Viên', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: SizedBox(
@@ -1314,7 +1314,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         backgroundColor: AppColors.surfaceLight,
                         child: Icon(Icons.person, color: AppColors.primaryLight, size: 20),
                       ),
-                      title: Text(s['full_name'] ?? s['username'], style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                      title: Text(s['full_name'] ?? s['username'], style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
                       subtitle: Text('Tài khoản: ${s['username']}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

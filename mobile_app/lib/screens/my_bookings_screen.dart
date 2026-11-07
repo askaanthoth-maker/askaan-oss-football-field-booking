@@ -215,7 +215,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                             const Text(
                               'Đánh Giá Thành Công!',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.textPrimary,
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -477,7 +477,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         'VÉ ĐIỆN TỬ #${booking.id}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 14,
                           letterSpacing: 0.8,
                         ),
@@ -522,7 +522,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         Text(
                           booking.pitchName,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
