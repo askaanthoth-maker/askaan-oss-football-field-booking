@@ -1,0 +1,131 @@
+================================================================================
+          HƯỚNG DẪN KHỞI CHẠY VÀ CÀI ĐẶT HỆ THỐNG CHO ĐỒNG NGHIỆP
+              DỰ ÁN: FOOTBALL FIELD BOOKING SYSTEM (ĐA NỀN TẢNG)
+================================================================================
+
+Chào bạn! Dưới đây là các bước chi tiết để bạn thiết lập và chạy toàn bộ hệ thống
+gồm 3 phần: Cơ sở dữ liệu (MySQL), Backend (Node.js/Socket.io), Frontend (React/Vite) 
+và Mobile App (Flutter).
+
+--------------------------------------------------------------------------------
+I. YÊU CẦU MÔI TRƯỜNG CẦN CÓ TRÊN MÁY:
+--------------------------------------------------------------------------------
+1. Node.js (phiên bản v18 trở lên) & npm
+2. XAMPP (chạy dịch vụ MySQL trên cổng 3306 mặc định)
+3. Flutter SDK (nếu bạn tham gia phát triển phần Mobile App)
+4. Trình duyệt Chrome / Edge
+
+--------------------------------------------------------------------------------
+II. BƯỚC 1: CẤU HÌNH CƠ SỞ DỮ LIỆU (MYSQL XAMPP)
+--------------------------------------------------------------------------------
+1. Mở XAMPP Control Panel, bấm "Start" dịch vụ MySQL (hoặc cổng 3306).
+2. Mở trình duyệt truy cập: http://localhost/phpmyadmin
+3. Tạo mới một cơ sở dữ liệu có tên:
+   football_booking_db
+   (Bảng mã: utf8mb4_unicode_ci)
+4. Chọn cơ sở dữ liệu "football_booking_db" vừa tạo, chọn tab "Import" (Nhập).
+5. Bấm "Choose File" và chọn file database mẫu nằm tại:
+   Guide/football_booking_db.sql
+6. Bấm nút "Import" (Thực hiện) ở dưới cùng để nạp cấu trúc bảng và dữ liệu mẫu.
+
+--------------------------------------------------------------------------------
+III. BƯỚC 2: CÀI ĐẶT VÀ CHẠY BACKEND (NODE.JS + SOCKET.IO)
+--------------------------------------------------------------------------------
+1. Mở cửa sổ Terminal / PowerShell số 1:
+   cd backend
+
+2. Cài đặt các thư viện phụ thuộc:
+   npm install
+
+3. Tạo file cấu hình môi trường (.env):
+   - Bạn copy file ".env.example" thành file ".env":
+     Trên Windows CMD/PowerShell:
+     copy .env.example .env
+
+   - Mở file "backend/.env" kiểm tra lại thông tin kết nối DB của bạn:
+     PORT=5000
+     DB_HOST=localhost
+     DB_USER=root
+     DB_PASS=
+     DB_NAME=football_booking_db
+     DB_PORT=3306
+     JWT_SECRET=do_an_tot_nghiep_san_bong_secret_key_2026
+
+4. Khởi động Backend Server:
+   npm run dev
+   (hoặc: npm start)
+
+   => Khi màn hình hiện:
+   "Server đang chạy trên port 5000"
+   "Real-time Engine WebSocket / Socket.io đã sẵn sàng"
+   là Backend đã hoạt động thành công!
+
+--------------------------------------------------------------------------------
+IV. BƯỚC 3: CÀI ĐẶT VÀ CHẠY FRONTEND (REACT + VITE)
+--------------------------------------------------------------------------------
+1. Mở cửa sổ Terminal / PowerShell số 2:
+   cd frontend
+
+2. Cài đặt các thư viện giao diện:
+   npm install
+
+3. Khởi động Web Server:
+   npm run dev
+
+4. Mở trình duyệt truy cập:
+   http://localhost:5173
+
+   => Tại đây bạn có thể:
+   - Đặt sân trực tuyến với lưới slot đổi màu thời gian thực.
+   - Bàn lễ tân (Desk Booking) đặt sân tại quầy kèm nút quét QR qua Camera webcam.
+   - Admin Dashboard xem báo cáo doanh thu và biểu đồ tỷ lệ lấp đầy sân (Occupancy).
+
+--------------------------------------------------------------------------------
+V. BƯỚC 4: CÀI ĐẶT VÀ CHẠY MOBILE APP (FLUTTER)
+--------------------------------------------------------------------------------
+1. Mở cửa sổ Terminal / PowerShell số 3:
+   cd mobile_app
+
+2. Tải các package Flutter:
+   flutter pub get
+
+3. Lưu ý về IP kết nối Backend:
+   - Nếu bạn chạy trên Máy ảo Android (Android Emulator):
+     App đã được cấu hình tự động trỏ đến: http://10.0.2.2:5000 (không cần sửa gì).
+   - Nếu bạn cắm điện thoại thật qua dây cáp USB (cùng mạng Wi-Fi LAN):
+     Mở file: mobile_app/lib/core/constants/api_constants.dart
+     Sửa IP thành IPv4 máy tính của bạn, ví dụ: http://192.168.1.xxx:5000
+
+4. Chạy ứng dụng:
+   flutter run
+
+   (Hoặc test nhanh trên trình duyệt web: flutter run -d chrome)
+
+--------------------------------------------------------------------------------
+VI. TÀI KHOẢN MẪU ĐỂ ĐĂNG NHẬP VÀ TEST HỆ THỐNG:
+--------------------------------------------------------------------------------
+1. Tài khoản Quản trị viên (Admin):
+   - Tên đăng nhập: admin
+   - Mật khẩu: 123456
+
+2. Tài khoản Nhân viên Lễ tân (Staff):
+   - Tên đăng nhập: staff1
+   - Mật khẩu: 123456
+
+3. Tài khoản Khách hàng (Customer):
+   - Tên đăng nhập: customer1
+   - Mật khẩu: 123456
+   (Hoặc bạn có thể bấm Đăng ký tài khoản mới trực tiếp trên Web / App)
+
+--------------------------------------------------------------------------------
+VII. TÀI LIỆU QUY CHUẨN KỸ THUẬT & KIỂM THỬ:
+--------------------------------------------------------------------------------
+- CONTRACT.md: Đặc tả chi tiết toàn bộ REST API, WebSocket Events, và tiêu chuẩn
+  đồng bộ thời gian thực giữa Web và Mobile.
+- TASKS.md: Bảng tiến độ và danh mục các tính năng đã hoàn thiện 100%.
+- Thư mục scripts/: Chứa các file kịch bản test tự động (Test Concurrency chống
+  đặt trùng, Test Stress tải 100 CCU, Test WebSocket, Test Cross-Platform Flow).
+  Bạn có thể chạy bằng lệnh: node scripts/<ten_script>.js
+
+Chúc bạn làm việc thuận lợi và hiệu quả! Có thắc mắc gì hãy liên hệ mình nhé.
+================================================================================
