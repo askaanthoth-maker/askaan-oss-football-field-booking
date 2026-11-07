@@ -5,6 +5,7 @@ import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
+import { useSocket } from '../context/SocketContext';
 
 function AdminDashboard() {
   const navigate = useNavigate();
@@ -95,9 +96,29 @@ function AdminDashboard() {
     unit: 'chai'
   });
 
+  const { socket, isConnected, on, off } = useSocket();
+
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+
+    // Lắng nghe cập nhật biến động Real-time cho Admin Dashboard
+    const handleRealtimeUpdate = (data) => {
+      console.log('📡 [ADMIN REAL-TIME] Cập nhật số liệu:', data);
+      fetchDashboardData();
+    };
+
+    on('booking_created', handleRealtimeUpdate);
+    on('booking_cancelled', handleRealtimeUpdate);
+    on('check_in_success', handleRealtimeUpdate);
+    on('pitch_status_changed', handleRealtimeUpdate);
+
+    return () => {
+      off('booking_created', handleRealtimeUpdate);
+      off('booking_cancelled', handleRealtimeUpdate);
+      off('check_in_success', handleRealtimeUpdate);
+      off('pitch_status_changed', handleRealtimeUpdate);
+    };
+  }, [isConnected]);
 
   const fetchDashboardData = async () => {
     try {
@@ -176,6 +197,74 @@ function AdminDashboard() {
     const avg = count > 0 ? Math.round(rev / count) : 0;
     return { revenue: rev, count, completed, avg };
   }, [allBookings, revenueFilterMode, revCustomDate, revSelectedMonth, revSelectedYear]);
+
+  // TÍNH TOÁN TỶ LỆ LẤP ĐẦY SÂN (OCCUPANCY RATE) THEO 4 CA TRONG NGÀY & KHUNG GIỜ VÀNG
+  const occupancyStats = React.useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const monthPrefix = `${revSelectedYear}-${String(revSelectedMonth).padStart(2, '0')}`;
+    const yearPrefix = `${revSelectedYear}-`;
+
+    const targetBookings = allBookings.filter(b => {
+      if (b.status === 'cancelled') return false;
+      const bDate = (b.booking_date || '').split('T')[0];
+      if (revenueFilterMode === 'today') return bDate === todayStr;
+      if (revenueFilterMode === 'day') return bDate === revCustomDate;
+      if (revenueFilterMode === 'month') return bDate.startsWith(monthPrefix);
+      if (revenueFilterMode === 'year') return bDate.startsWith(yearPrefix);
+      return true;
+    });
+
+    const shifts = [
+      { id: 'morning', name: 'Ca Sáng (05:00 - 11:00)', start: '05:00', end: '11:00', totalHoursPerPitch: 6, isGold: false, color: '#059669', badgeBg: '#ecfdf5', badgeText: '#064e3b' },
+      { id: 'afternoon', name: 'Ca Chiều (14:00 - 18:00)', start: '14:00', end: '18:00', totalHoursPerPitch: 4, isGold: false, color: '#0284c7', badgeBg: '#f0f9ff', badgeText: '#0369a1' },
+      { id: 'evening', name: 'Ca Tối — Giờ Vàng (18:00 - 22:00)', start: '18:00', end: '22:00', totalHoursPerPitch: 4, isGold: true, color: '#d97706', badgeBg: '#fffbeb', badgeText: '#b45309' },
+      { id: 'night', name: 'Ca Đêm Muộn (22:00 - 23:00)', start: '22:00', end: '23:00', totalHoursPerPitch: 1, isGold: false, color: '#6366f1', badgeBg: '#f5f3ff', badgeText: '#4338ca' }
+    ];
+
+    const pitchCount = pitches.length || 1;
+    let daysCount = 1;
+    if (revenueFilterMode === 'month') daysCount = 30;
+    else if (revenueFilterMode === 'year') daysCount = 365;
+    else if (revenueFilterMode === 'all') daysCount = Math.max(1, new Set(targetBookings.map(b => (b.booking_date || '').split('T')[0])).size);
+
+    return shifts.map(sh => {
+      let bookedMinutes = 0;
+      let revenue = 0;
+      let count = 0;
+
+      for (const b of targetBookings) {
+        const bStart = (b.start_time || '').slice(0, 5);
+        const bEnd = (b.end_time || '').slice(0, 5);
+
+        if (bStart < sh.end && bEnd > sh.start) {
+          count++;
+          revenue += Number(b.total_price) || 0;
+
+          const [sH, sM] = bStart.split(':').map(Number);
+          const [eH, eM] = bEnd.split(':').map(Number);
+          const [shSH, shSM] = sh.start.split(':').map(Number);
+          const [shEH, shEM] = sh.end.split(':').map(Number);
+
+          const startMin = Math.max(sH * 60 + sM, shSH * 60 + shSM);
+          const endMin = Math.min(eH * 60 + eM, shEH * 60 + shEM);
+          if (endMin > startMin) {
+            bookedMinutes += (endMin - startMin);
+          }
+        }
+      }
+
+      const totalCapacityMinutes = sh.totalHoursPerPitch * 60 * pitchCount * daysCount;
+      const rate = totalCapacityMinutes > 0 ? Math.min(100, Math.round((bookedMinutes / totalCapacityMinutes) * 100)) : 0;
+
+      return {
+        ...sh,
+        rate,
+        revenue,
+        count,
+        bookedHours: (bookedMinutes / 60).toFixed(1)
+      };
+    });
+  }, [allBookings, pitches, revenueFilterMode, revCustomDate, revSelectedMonth, revSelectedYear]);
 
   const getRevFilterLabel = () => {
     switch (revenueFilterMode) {
@@ -1080,8 +1169,129 @@ function AdminDashboard() {
                 <div>
                   🌐 <strong>Tổng doanh thu tích lũy toàn hệ thống:</strong> <span style={{ color: '#059669', fontWeight: 'bold' }}>{stats.totalRevenue.toLocaleString('vi-VN')} đ</span> ({stats.totalBookings} lượt đặt)
                 </div>
-                <div>
-                  ⏳ <strong>Đơn chờ duyệt:</strong> <span style={{ color: stats.pendingCount > 0 ? '#d97706' : '#64748b', fontWeight: 'bold' }}>{stats.pendingCount} đơn</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span>
+                    ⏳ <strong>Đơn chờ duyệt:</strong> <span style={{ color: stats.pendingCount > 0 ? '#d97706' : '#64748b', fontWeight: 'bold' }}>{stats.pendingCount} đơn</span>
+                  </span>
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    color: isConnected ? '#059669' : '#dc2626',
+                    fontWeight: 'bold',
+                    fontSize: '11px',
+                    background: isConnected ? '#ecfdf5' : '#fef2f2',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    border: `1px solid ${isConnected ? '#a7f3d0' : '#fecaca'}`
+                  }}>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isConnected ? '#10b981' : '#ef4444' }}></span>
+                    {isConnected ? '⚡ Real-time Live' : '⚠️ Offline'}
+                  </span>
+                </div>
+              </div>
+
+              {/* BIỂU ĐỒ TRỰC QUAN TỶ LỆ LẤP ĐẦY SÂN (OCCUPANCY RATE) & KHUNG GIỜ VÀNG */}
+              <div style={{
+                marginTop: '16px',
+                padding: '16px',
+                background: '#ffffff',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: '15px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      📊 Tỷ Lệ Lấp Đầy Sân Theo Ca & Khung Giờ Vàng
+                    </h4>
+                    <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                      Phân tích công suất khai thác {pitches.length} sân bóng theo từng khung giờ trong {getRevFilterLabel()}
+                    </p>
+                  </div>
+                  <span style={{ fontSize: '12px', color: '#059669', fontWeight: '600', background: '#ecfdf5', padding: '4px 10px', borderRadius: '20px' }}>
+                    Tự động cập nhật tức thì qua WebSocket
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                  {occupancyStats.map(sh => (
+                    <div
+                      key={sh.id}
+                      style={{
+                        padding: '14px',
+                        borderRadius: '10px',
+                        background: sh.badgeBg,
+                        border: sh.isGold ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
+                        position: 'relative',
+                        boxShadow: sh.isGold ? '0 2px 8px rgba(245, 158, 11, 0.15)' : 'none'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                        <div>
+                          <div style={{ fontSize: '13px', fontWeight: 'bold', color: sh.badgeText }}>
+                            {sh.name}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                            {sh.start} &rarr; {sh.end}
+                          </div>
+                        </div>
+                        {sh.isGold && (
+                          <span style={{
+                            fontSize: '10px',
+                            fontWeight: 'bold',
+                            background: '#f59e0b',
+                            color: '#ffffff',
+                            padding: '2px 6px',
+                            borderRadius: '4px'
+                          }}>
+                            ★ GIỜ VÀNG
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Thanh Progress Bar */}
+                      <div style={{
+                        height: '10px',
+                        width: '100%',
+                        backgroundColor: '#e2e8f0',
+                        borderRadius: '6px',
+                        overflow: 'hidden',
+                        margin: '10px 0 6px 0'
+                      }}>
+                        <div style={{
+                          height: '100%',
+                          width: `${sh.rate}%`,
+                          backgroundColor: sh.rate >= 80 ? '#ef4444' : sh.rate >= 50 ? '#f59e0b' : sh.color,
+                          borderRadius: '6px',
+                          transition: 'width 0.4s ease'
+                        }} />
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                        <span style={{ fontWeight: 'bold', color: sh.rate >= 80 ? '#dc2626' : sh.rate >= 50 ? '#b45309' : '#065f46' }}>
+                          Lấp đầy: {sh.rate}% ({sh.bookedHours}h)
+                        </span>
+                        <span style={{ color: '#475569', fontSize: '11px' }}>
+                          {sh.count} lượt đặt
+                        </span>
+                      </div>
+
+                      <div style={{
+                        marginTop: '8px',
+                        paddingTop: '6px',
+                        borderTop: '1px dashed #cbd5e1',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: '11px'
+                      }}>
+                        <span style={{ color: '#64748b' }}>Doanh thu ca:</span>
+                        <span style={{ fontWeight: 'bold', color: '#059669' }}>
+                          {sh.revenue.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

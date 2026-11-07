@@ -1,12 +1,18 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const http = require('http');
 require('dotenv').config();
 
 const pool = require('./config/db');
+const { initSocket } = require('./socket');
 
-// Khởi tạo app Express
+// Khởi tạo app Express & HTTP Server cho WebSocket
 const app = express();
+const server = http.createServer(app);
+
+// Khởi tạo Socket.io Server thời gian thực
+initSocket(server);
 
 // Middlewares cơ bản
 app.use(cors());
@@ -33,8 +39,12 @@ app.get('/', (req, res) => {
   res.send('API Hệ Thống Quản Lý Đặt Sân Bóng Đang Hoạt Động!');
 });
 
-// Khởi chạy server
+// Khởi chạy server kèm WebSocket
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server Backend đang lắng nghe tại cổng http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Server Backend (Express + WebSocket Socket.io) đang lắng nghe tại cổng http://localhost:${PORT}`);
+  });
+}
+
+module.exports = { app, server };

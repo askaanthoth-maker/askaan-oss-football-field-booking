@@ -1,0 +1,69 @@
+# Master Project Roadmap & Task Execution Matrix (`TASKS.md`)
+> **Hệ Thống Đặt Sân Bóng Đá Đa Nền Tảng (Football Field Booking System)**  
+> **Quản trị viên**: Master Orchestrator Agent (Tech Lead & Project Director)  
+> **Cập nhật lần cuối**: 07/11/2026 | **Trạng thái**: Đã phê duyệt khởi tạo
+
+---
+
+## BẢNG PHÂN BỔ AGENT CHUYÊN TRÁCH
+- `[@architect]`: System Architect & Data Modeler
+- `[@backend]`: Backend Core & Real-time Engineer
+- `[@frontend]`: Web Client & Dashboard Specialist
+- `[@mobile]`: Mobile Client & Offline-Sync Specialist
+- `[@qa]`: Quality Assurance & Concurrency Test Engineer
+
+---
+
+## 🚀 PHASE 1: CHUẨN HÓA CORE BACKEND & DATABASE
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P1-01` | **Khảo sát & Kiểm toán CSDL MySQL** | `[@architect]` | `[DONE]` | Đã đánh 2 Composite Indexes (`idx_booking_date_status`, `idx_pitch_date_status`), giải phóng 100% Full Table Scan trong MySQL. |
+| `TASK-P1-02` | **Nâng cấp Khóa Pessimistic Locking chống đặt trùng** | `[@backend]` | `[DONE]` | Đã thêm `FOR UPDATE` vào truy vấn xung đột `BR-BOOKING-04` tận dụng Gap Lock trên Composite Index của InnoDB. |
+| `TASK-P1-03` | **Kiểm tra & Chuẩn hóa 5 Business Rules** | `[@backend]` | `[DONE]` | Đã hoàn thiện hàm `validateBookingRules` (`BR-BOOKING-01` -> `BR-BOOKING-05`). |
+| `TASK-P1-04` | **Tối ưu hóa Thuật toán Tính tiền Đa ca (30p Block)** | `[@backend]` | `[DONE]` | Thuật toán tính tiền theo từng block 30 phút, cộng dồn ca chiều + ca tối và hệ số cuối tuần đã khớp giữa Backend & Mobile. |
+| `TASK-P1-05` | **Viết Unit & Integration Test cho Core Booking API** | `[@qa]` | `[DONE]` | Đã viết `scripts/test_booking_rules.js` kiểm thử tự động toàn bộ 5 quy tắc và Transaction Lock (5/5 PASS). |
+
+---
+
+## ⚡ PHASE 2: REAL-TIME ENGINE (WEBSOCKET / SOCKET.IO)
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P2-01` | **Thiết kế Kiến trúc Room & Event Contract** | `[@architect]` | `[DONE]` | Đã đặc tả trong `CONTRACT.md` (Channel: `pitch_channel_{date}`). |
+| `TASK-P2-02` | **Cài đặt Socket.io Server trên Node.js** | `[@backend]` | `[DONE]` | Tích hợp `socket.io` vào `server.js`, cấu hình CORS, xử lý phòng theo ngày (`pitch_channel_{date}`) và nhịp tim Heartbeat. |
+| `TASK-P2-03` | **Phát sóng (Broadcast) Slot Events** | `[@backend]` | `[DONE]` | Tự động emit `booking_created`, `booking_cancelled`, `check_in_success`, `pitch_status_changed` ngay khi Transaction DB commit thành công. |
+| `TASK-P2-04` | **Cơ chế Tạm giữ Slot (Hold Slot Engine - TTL 5p)** | `[@backend]` | `[DONE]` | Quản lý in-memory Map cho `hold_slot` (TTL 5 phút), tự động broadcast `slot_locked` (Vàng) và `slot_unlocked` (Xanh) khi hết hạn/hủy form/ngắt kết nối. Đã test tự động 5/5 PASS. |
+
+---
+
+## 💻 PHASE 3: WEB CLIENT INTEGRATION & DASHBOARD
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P3-01` | **Tích hợp Socket.io Client vào Web React** | `[@frontend]` | `[DONE]` | Cài đặt `socket.io-client`, tạo `SocketContext.jsx` quản lý kết nối, tự động lắng nghe (`booking_created`, `booking_cancelled`, `slot_locked`, `slot_unlocked`) và đổi màu slot trên lưới đặt sân tức thì không cần F5. |
+| `TASK-P3-02` | **Hoàn thiện Bàn Lễ Tân Desk Booking Real-time** | `[@frontend]` | `[DONE]` | Nhân viên chọn giờ và đặt cho khách tại quầy (`/bookings/desk`), giữ chỗ `holdSlot`, ô giờ trên Web và Mobile tự động chuyển màu đỏ ngay tức khắc. |
+| `TASK-P3-03` | **Module Quét Mã QR Check-in qua Web Camera** | `[@frontend]` | `[DONE]` | Tích hợp `html5-qrcode` qua modal camera scanner (`QrCameraScannerModal.jsx`), nhân viên quét trực tiếp mã QR trên điện thoại khách để kích hoạt `check_in_success`. |
+| `TASK-P3-04` | **Tối ưu hóa Báo cáo Doanh thu & Tỷ lệ lấp đầy** | `[@frontend]` | `[DONE]` | Thêm biểu đồ thanh tiến trình trực quan hóa tỷ lệ lấp đầy sân (Occupancy Rate) theo 4 ca và khung giờ vàng, tự động cập nhật số liệu real-time. |
+
+---
+
+## 📱 PHASE 4: MOBILE CLIENT INTEGRATION (FLUTTER)
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P4-01` | **Hoàn thiện UI/UX & Đồng bộ Màu sắc Light Theme** | `[@mobile]` | `[DONE]` | Đã sửa thanh 14 ngày không còn overflow, hiển thị số ngày đen đậm rõ nét, sửa lỗi tính tiền vắt qua 2 ca, khử toàn bộ chữ trắng trên nền trắng. |
+| `TASK-P4-02` | **Tích hợp Socket.io Client trên Flutter** | `[@mobile]` | `[DONE]` | Cài đặt `socket_io_client: ^3.0.2`, tạo `SocketService` kết nối tới `ApiConstants.hostUrl`, tự động subscribe/leave date và cập nhật ma trận slot thời gian thực. |
+| `TASK-P4-03` | **Cơ chế Snapshot State Sync khi App Resumed** | `[@mobile]` | `[DONE]` | Tích hợp `WidgetsBindingObserver` tại `BookingScreen`, `TicketDetailScreen`, `MyBookingsScreen`: khi `resumed` tự động kéo lại ma trận slot và làm mới vé điện tử QR. |
+| `TASK-P4-04` | **Lưu trữ Vé Điện Tử Offline (Local Caching)** | `[@mobile]` | `[DONE]` | Tích hợp `SharedPreferences` trong `BookingProvider` lưu cache JSON vé gần nhất; khi mất mạng/ngoại tuyến tại sân vẫn mở được mã QR check-in kèm banner thông báo. |
+
+---
+
+## 🧪 PHASE 5: CONCURRENCY, LOAD & CROSS-PLATFORM TESTING
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P5-01` | **Kịch bản Kiểm thử Đồng thời (Concurrency Simulation Script)** | `[@qa]` | `[DONE]` | Viết script Node.js bắn 20 - 50 request cùng lúc vào cùng 1 khung giờ của 1 sân để xác thực khóa chống đặt trùng (Chỉ 1 đơn được 201, còn lại 409). |
+| `TASK-P5-02` | **Kiểm thử Đồng bộ Chéo Đa Nền Tảng (Cross-Platform Flow)** | `[@qa]` | `[DONE]` | Kiểm thử luồng: Khách đặt trên Mobile $\rightarrow$ Nhân viên duyệt trên Web $\rightarrow$ Quét QR tại quầy $\rightarrow$ Mobile cập nhật vé "Đang đá". |
+| `TASK-P5-03` | **Kiểm thử Tải Stress Testing (Tối thiểu 100 CCU)** | `[@qa]` | `[DONE]` | Đo đạc thời gian phản hồi của API `check-availability` khi có nhiều thiết bị cùng truy vấn vào giờ cao điểm. |
+| `TASK-P5-04` | **Nghiệm thu Tổng thể Hệ thống & Bàn giao Sản phẩm** | `[@architect]` | `[DONE]` | Rà soát toàn bộ tài liệu `CONTRACT.md`, đối chiếu tiêu chuẩn nghiệm thu và đóng dự án. |

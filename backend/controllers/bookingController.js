@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { broadcastBookingCreated, broadcastBookingCancelled, broadcastCheckInSuccess } = require('../socket');
 
 // Hàm bổ trợ: Chuyển đổi chuỗi "HH:mm" thành số phút trong ngày
 function timeToMinutes(timeStr) {
@@ -119,6 +120,7 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
   }
 
   // BR-BOOKING-04: Không cho phép booking trùng thời gian với booking đã tồn tại
+  // Khóa bản ghi xung đột và khoảng thời gian (Gap Lock qua Composite Index idx_pitch_date_status) bằng FOR UPDATE
   const [conflict] = await connection.query(
     `SELECT id FROM bookings 
      WHERE pitch_id = ? 
@@ -126,7 +128,7 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
        AND status != 'cancelled'
        AND start_time < ? 
        AND end_time > ? 
-     LIMIT 1`,
+     LIMIT 1 FOR UPDATE`,
     [pitch_id, booking_date, end_time, start_time]
   );
 
@@ -324,6 +326,18 @@ async function createOnlineBooking(req, res) {
 
     await conn.commit();
 
+    // Phát broadcast real-time cho kênh ngày tương ứng
+    broadcastBookingCreated({
+      id: result.insertId,
+      pitch_id: Number(pitch_id),
+      booking_date,
+      start_time,
+      end_time,
+      customer_name: customer_name.trim(),
+      status: 'pending',
+      total_price: totalPrice
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Đặt sân thành công! Vui lòng chờ nhân viên trực ban duyệt đơn.',
@@ -396,6 +410,18 @@ async function createDeskBooking(req, res) {
     );
 
     await conn.commit();
+
+    // Phát broadcast real-time cho kênh ngày tương ứng
+    broadcastBookingCreated({
+      id: result.insertId,
+      pitch_id: Number(pitch_id),
+      booking_date,
+      start_time,
+      end_time,
+      customer_name: customer_name.trim(),
+      status: 'confirmed',
+      total_price: totalPrice
+    });
 
     return res.status(201).json({
       success: true,
@@ -478,7 +504,33 @@ async function updateBookingStatus(req, res) {
       return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ.' });
     }
 
+    const [existing] = await pool.query(
+      'SELECT id, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time FROM bookings WHERE id = ?',
+      [bookingId]
+    );
+
+    if (existing.length === 0) {
+      return res.status(404).json({ success: false, message: 'Đơn đặt sân không tồn tại.' });
+    }
+
     await pool.query('UPDATE bookings SET status = ? WHERE id = ?', [status, bookingId]);
+
+    // Phát socket broadcast tương ứng
+    if (status === 'cancelled') {
+      broadcastBookingCancelled({
+        booking_id: Number(bookingId),
+        pitch_id: existing[0].pitch_id,
+        booking_date: existing[0].booking_date,
+        start_time: existing[0].start_time,
+        end_time: existing[0].end_time
+      });
+    } else if (status === 'checked_in') {
+      broadcastCheckInSuccess({
+        booking_id: Number(bookingId),
+        pitch_id: existing[0].pitch_id,
+        booking_date: existing[0].booking_date
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -497,7 +549,10 @@ async function checkinBooking(req, res) {
   try {
     const bookingId = req.params.id;
 
-    const [rows] = await pool.query('SELECT id, status, customer_name FROM bookings WHERE id = ?', [bookingId]);
+    const [rows] = await pool.query(
+      'SELECT id, status, customer_name, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date FROM bookings WHERE id = ?',
+      [bookingId]
+    );
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Mã đơn không tồn tại.' });
     }
@@ -507,6 +562,13 @@ async function checkinBooking(req, res) {
     }
 
     await pool.query('UPDATE bookings SET status = "checked_in" WHERE id = ?', [bookingId]);
+
+    // Phát broadcast check-in real-time
+    broadcastCheckInSuccess({
+      booking_id: Number(bookingId),
+      pitch_id: rows[0].pitch_id,
+      booking_date: rows[0].booking_date
+    });
 
     return res.status(200).json({
       success: true,
@@ -668,7 +730,7 @@ async function cancelMyBooking(req, res) {
     const customerId = req.user.id;
 
     const [rows] = await pool.query(
-      'SELECT id, customer_id, status FROM bookings WHERE id = ?',
+      'SELECT id, customer_id, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time, status FROM bookings WHERE id = ?',
       [bookingId]
     );
 
@@ -706,6 +768,15 @@ async function cancelMyBooking(req, res) {
 
     // Cập nhật trạng thái thành 'cancelled'
     await pool.query('UPDATE bookings SET status = "cancelled" WHERE id = ?', [bookingId]);
+
+    // Phát broadcast hủy đơn để nhả slot ngay lập tức trên UI các client
+    broadcastBookingCancelled({
+      booking_id: Number(bookingId),
+      pitch_id: booking.pitch_id,
+      booking_date: booking.booking_date,
+      start_time: booking.start_time,
+      end_time: booking.end_time
+    });
 
     return res.status(200).json({
       success: true,

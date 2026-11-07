@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import '../core/socket_service.dart';
 import '../models/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../providers/auth_provider.dart';
@@ -24,7 +25,7 @@ class TicketDetailScreen extends StatefulWidget {
   State<TicketDetailScreen> createState() => _TicketDetailScreenState();
 }
 
-class _TicketDetailScreenState extends State<TicketDetailScreen> {
+class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBindingObserver {
   final Dio _dio = ApiClient().dio;
   final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
 
@@ -35,7 +36,42 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchBookingDetail();
+
+    // Khởi tạo và lắng nghe sự kiện Check-in thành công qua Socket.io
+    SocketService().initSocket();
+    SocketService().on('check_in_success', (data) {
+      if (mounted && data is Map) {
+        final bId = data['booking_id']?.toString();
+        if (bId == widget.bookingId.toString()) {
+          debugPrint('📡 [TICKET] Vé #${widget.bookingId} vừa được quầy xác nhận Check-in!');
+          _fetchBookingDetail();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('🎉 Quầy lễ tân vừa quét mã QR xác nhận Check-in thành công!'),
+              backgroundColor: AppColors.success,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      debugPrint('📱 [TICKET RESUMED] Kéo lại Snapshot chi tiết vé...');
+      SocketService().reconnectIfNeeded();
+      _fetchBookingDetail();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _fetchBookingDetail() async {

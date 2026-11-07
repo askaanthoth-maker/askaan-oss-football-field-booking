@@ -478,7 +478,9 @@ ALTER TABLE `bookings`
   ADD KEY `customer_id` (`customer_id`),
   ADD KEY `pitch_id` (`pitch_id`),
   ADD KEY `promotion_id` (`promotion_id`),
-  ADD KEY `created_by_user_id` (`created_by_user_id`);
+  ADD KEY `created_by_user_id` (`created_by_user_id`),
+  ADD KEY `idx_booking_date_status` (`booking_date`, `status`),
+  ADD KEY `idx_pitch_date_status` (`pitch_id`, `booking_date`, `status`, `start_time`, `end_time`);
 
 --
 -- Indexes for table `booking_services`

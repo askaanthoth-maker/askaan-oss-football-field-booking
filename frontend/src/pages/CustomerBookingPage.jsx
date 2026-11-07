@@ -5,6 +5,7 @@ import WeekStrip from '../components/WeekStrip';
 import PitchDetailModal from '../components/PitchDetailModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
+import { useSocket } from '../context/SocketContext';
 
 function CustomerBookingPage() {
   const navigate = useNavigate();
@@ -105,9 +106,75 @@ function CustomerBookingPage() {
     note: ''
   });
 
+  const { socket, isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
+
   useEffect(() => {
     fetchAvailability();
-  }, [selectedDate]);
+    subscribeDate(selectedDate);
+
+    // Lắng nghe biến động Real-time qua WebSocket từ Server
+    const handleBookingCreated = (data) => {
+      console.log('📡 [REAL-TIME] Đơn đặt mới:', data);
+      fetchAvailability();
+    };
+
+    const handleBookingCancelled = (data) => {
+      console.log('📡 [REAL-TIME] Đơn đã bị hủy:', data);
+      fetchAvailability();
+    };
+
+    const handlePitchStatusChanged = (data) => {
+      console.log('📡 [REAL-TIME] Thay đổi trạng thái sân:', data);
+      fetchAvailability();
+    };
+
+    const handleSlotLocked = (data) => {
+      console.log('📡 [REAL-TIME] Slot đang có người giữ chỗ:', data);
+      setMatrixData(prev => prev.map(pitch => {
+        if (pitch.pitch_id !== Number(data.pitch_id)) return pitch;
+        return {
+          ...pitch,
+          slots: pitch.slots.map(s => {
+            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+              return { ...s, is_locked: true, hold_until: data.hold_until };
+            }
+            return s;
+          })
+        };
+      }));
+    };
+
+    const handleSlotUnlocked = (data) => {
+      console.log('📡 [REAL-TIME] Slot đã được nhả giữ chỗ:', data);
+      setMatrixData(prev => prev.map(pitch => {
+        if (pitch.pitch_id !== Number(data.pitch_id)) return pitch;
+        return {
+          ...pitch,
+          slots: pitch.slots.map(s => {
+            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+              return { ...s, is_locked: false, hold_until: null };
+            }
+            return s;
+          })
+        };
+      }));
+    };
+
+    on('booking_created', handleBookingCreated);
+    on('booking_cancelled', handleBookingCancelled);
+    on('pitch_status_changed', handlePitchStatusChanged);
+    on('slot_locked', handleSlotLocked);
+    on('slot_unlocked', handleSlotUnlocked);
+
+    return () => {
+      leaveDate(selectedDate);
+      off('booking_created', handleBookingCreated);
+      off('booking_cancelled', handleBookingCancelled);
+      off('pitch_status_changed', handlePitchStatusChanged);
+      off('slot_locked', handleSlotLocked);
+      off('slot_unlocked', handleSlotUnlocked);
+    };
+  }, [selectedDate, isConnected]);
 
   const fetchAvailability = async () => {
     try {
@@ -249,6 +316,26 @@ function CustomerBookingPage() {
       startTime: initialTime,
       duration: 60
     });
+
+    // Phát tín hiệu tạm giữ chỗ (màu vàng) cho toàn bộ khách khác
+    const initialEndTime = calculateEndTime(initialTime, 60);
+    holdSlot({
+      pitch_id: pitch.pitch_id,
+      date: selectedDate,
+      start_time: `${initialTime}:00`,
+      end_time: `${initialEndTime}:00`
+    });
+  };
+
+  const handleCloseBookingModal = () => {
+    if (bookingModal.isOpen && bookingModal.pitchId) {
+      releaseSlot({
+        pitch_id: bookingModal.pitchId,
+        date: selectedDate,
+        start_time: `${bookingModal.startTime}:00`
+      });
+    }
+    setBookingModal({ ...bookingModal, isOpen: false });
   };
 
   // Kiểm tra 5 Quy tắc nghiệp vụ BR-BOOKING-01 -> BR-BOOKING-05 tại Frontend
@@ -424,6 +511,28 @@ function CustomerBookingPage() {
             </div>
 
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: isConnected ? '#ecfdf5' : '#fef2f2',
+                color: isConnected ? '#059669' : '#dc2626',
+                padding: '6px 12px',
+                borderRadius: '20px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                border: `1px solid ${isConnected ? '#a7f3d0' : '#fecaca'}`
+              }}>
+                <span style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: isConnected ? '#10b981' : '#ef4444',
+                  boxShadow: isConnected ? '0 0 8px #10b981' : 'none'
+                }}></span>
+                {isConnected ? '⚡ Real-time Live' : '⚠️ Đang kết nối...'}
+              </span>
+
               <button
                 type="button"
                 onClick={() => navigate('/my-bookings')}
@@ -446,6 +555,7 @@ function CustomerBookingPage() {
 
           <div className="legend-bar">
             <div className="legend-item"><div className="legend-dot" style={{ background: '#10b981' }}></div><span>Xanh: Mốc 30p đang trống</span></div>
+            <div className="legend-item"><div className="legend-dot" style={{ background: '#eab308' }}></div><span>Vàng: Đang có khách giữ chỗ (5p)</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#cbd5e1', border: '1px solid #94a3b8' }}></div><span>Xám: Đã qua giờ (Không khả dụng)</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#ef4444' }}></div><span>Đỏ: Đã có đội chiếm giờ</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#fef3c7', border: '1px solid #f59e0b' }}></div><span>Vàng nhạt: Sân đang bảo trì (Khóa)</span></div>
@@ -587,6 +697,34 @@ function CustomerBookingPage() {
                             }
 
                             if (!s.is_booked) {
+                              // Nếu slot đang có khách khác giữ chỗ tạm thời (TTL 5p)
+                              if (s.is_locked) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ backgroundColor: '#fefce8' }}>
+                                    <div
+                                      className="slot-card"
+                                      style={{
+                                        minHeight: '44px',
+                                        padding: '4px',
+                                        backgroundColor: '#fef08a',
+                                        border: '1.5px solid #eab308',
+                                        color: '#854d0e',
+                                        cursor: 'not-allowed',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        boxShadow: '0 1px 3px rgba(234, 179, 8, 0.2)'
+                                      }}
+                                      title="Khung giờ này đang có khách khác mở form giữ chỗ (tối đa 5 phút)"
+                                    >
+                                      <span style={{ fontSize: '10px', fontWeight: 'bold' }}>⏳ GIỮ CHỖ</span>
+                                      <span style={{ fontSize: '9px', color: '#a16207' }}>Tạm khóa 5p</span>
+                                    </div>
+                                  </td>
+                                );
+                              }
+
                               const isPast = s.is_past !== undefined ? s.is_past : isTimeInPast(selectedDate, s.start_time);
                               if (isPast) {
                                 return (
@@ -664,7 +802,7 @@ function CustomerBookingPage() {
           <div className="modal-box">
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>⚽ Đặt Sân: {bookingModal.pitchName}</h3>
-              <button className="btn-close" onClick={() => setBookingModal({ ...bookingModal, isOpen: false })}>&times;</button>
+              <button className="btn-close" onClick={handleCloseBookingModal}>&times;</button>
             </div>
 
             <form onSubmit={handleSubmitBooking}>
@@ -798,7 +936,7 @@ function CustomerBookingPage() {
               )}
 
               <div className="modal-actions" style={{ marginTop: '20px' }}>
-                <button type="button" className="btn-secondary" onClick={() => setBookingModal({ ...bookingModal, isOpen: false })}>
+                <button type="button" className="btn-secondary" onClick={handleCloseBookingModal}>
                   Hủy
                 </button>
                 <button

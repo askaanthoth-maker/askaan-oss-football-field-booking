@@ -1,0 +1,210 @@
+const { Server } = require('socket.io');
+
+let io = null;
+
+// Quản lý In-Memory cho các slot đang được giữ tạm (TTL 5 phút)
+// Key: `${pitch_id}_${date}_${start_time}`
+// Value: { socket_id, pitch_id, date, start_time, end_time, hold_until, timer }
+const heldSlots = new Map();
+
+function releaseHold(key, reason = 'expired') {
+  const held = heldSlots.get(key);
+  if (!held) return;
+  if (held.timer) clearTimeout(held.timer);
+  heldSlots.delete(key);
+
+  if (io) {
+    const room = `pitch_channel_${held.date}`;
+    io.to(room).emit('slot_unlocked', {
+      pitch_id: held.pitch_id,
+      date: held.date,
+      booking_date: held.date,
+      start_time: held.start_time,
+      end_time: held.end_time,
+      reason
+    });
+    console.log(`🔓 [SLOT RELEASED] Sân #${held.pitch_id} (${held.start_time} - ${held.end_time}) ngày ${held.date} [Lý do: ${reason}]`);
+  }
+}
+
+function initSocket(httpServer) {
+  io = new Server(httpServer, {
+    cors: {
+      origin: '*', // Cho phép kết nối từ cả Web Client (Vite) và Mobile Client (Flutter)
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE']
+    },
+    pingTimeout: 30000,
+    pingInterval: 10000
+  });
+
+  io.on('connection', (socket) => {
+    console.log(`⚡ [SOCKET.IO] Thiết bị kết nối mới: ${socket.id}`);
+
+    // Client đăng ký lắng nghe biến động slot theo ngày đá
+    socket.on('subscribe_date', (date) => {
+      if (date) {
+        const room = `pitch_channel_${date}`;
+        socket.join(room);
+        console.log(`   -> Socket ${socket.id} đã vào phòng theo dõi: ${room}`);
+      }
+    });
+
+    // Client rời theo dõi ngày cũ khi chuyển sang ngày khác
+    socket.on('leave_date', (date) => {
+      if (date) {
+        const room = `pitch_channel_${date}`;
+        socket.leave(room);
+        console.log(`   -> Socket ${socket.id} rời phòng: ${room}`);
+      }
+    });
+
+    // Client yêu cầu tạm giữ slot (Hold slot - màu Vàng trong 5 phút)
+    socket.on('hold_slot', (data) => {
+      if (!data || !data.pitch_id || !data.date || !data.start_time) return;
+      const key = `${data.pitch_id}_${data.date}_${data.start_time}`;
+
+      // Nếu slot đã bị ai khác giữ và chưa hết hạn
+      if (heldSlots.has(key) && heldSlots.get(key).socket_id !== socket.id) {
+        socket.emit('hold_failed', {
+          message: 'Khung giờ này đang có khách khác giữ chỗ, vui lòng thử lại sau ít phút!',
+          key
+        });
+        return;
+      }
+
+      const ttlMs = 5 * 60 * 1000; // 5 phút TTL
+      const holdUntil = Date.now() + ttlMs;
+
+      // Xóa timer cũ nếu chính socket này renew hold
+      if (heldSlots.has(key) && heldSlots.get(key).timer) {
+        clearTimeout(heldSlots.get(key).timer);
+      }
+
+      const timer = setTimeout(() => {
+        releaseHold(key, 'expired');
+      }, ttlMs);
+
+      heldSlots.set(key, {
+        socket_id: socket.id,
+        pitch_id: data.pitch_id,
+        date: data.date,
+        start_time: data.start_time,
+        end_time: data.end_time,
+        hold_until: holdUntil,
+        timer
+      });
+
+      const room = `pitch_channel_${data.date}`;
+      io.to(room).emit('slot_locked', {
+        pitch_id: data.pitch_id,
+        date: data.date,
+        booking_date: data.date,
+        start_time: data.start_time,
+        end_time: data.end_time,
+        hold_until: holdUntil
+      });
+      console.log(`🔒 [SLOT LOCKED] Sân #${data.pitch_id} (${data.start_time} - ${data.end_time}) ngày ${data.date} giữ bởi ${socket.id}`);
+    });
+
+    // Client chủ động hủy form / nhả slot
+    socket.on('release_slot', (data) => {
+      if (!data || !data.pitch_id || !data.date || !data.start_time) return;
+      const key = `${data.pitch_id}_${data.date}_${data.start_time}`;
+      const held = heldSlots.get(key);
+      if (held && held.socket_id === socket.id) {
+        releaseHold(key, 'user_cancelled');
+      }
+    });
+
+    // Khi client ngắt kết nối: Tự động nhả toàn bộ slot mà socket này đang giữ
+    socket.on('disconnect', (reason) => {
+      console.log(`⚡ [SOCKET.IO] Thiết bị ngắt kết nối: ${socket.id} (${reason})`);
+      for (const [key, held] of heldSlots.entries()) {
+        if (held.socket_id === socket.id) {
+          releaseHold(key, 'socket_disconnected');
+        }
+      }
+    });
+  });
+
+  return io;
+}
+
+function getIO() {
+  if (!io) {
+    throw new Error('Socket.io chưa được khởi tạo!');
+  }
+  return io;
+}
+
+// 1. Phát sóng khi có đơn đặt sân mới thành công (Đổi slot sang màu ĐỎ)
+function broadcastBookingCreated(data) {
+  if (!io) return;
+  const date = data.date || data.booking_date;
+  const room = `pitch_channel_${date}`;
+  const payload = {
+    ...data,
+    date,
+    booking_date: date,
+    booking_id: data.booking_id || data.id
+  };
+
+  // Dọn dẹp trạng thái hold nếu có
+  const key = `${payload.pitch_id}_${date}_${payload.start_time}`;
+  if (heldSlots.has(key)) {
+    const held = heldSlots.get(key);
+    if (held.timer) clearTimeout(held.timer);
+    heldSlots.delete(key);
+  }
+
+  io.to(room).emit('booking_created', payload);
+  console.log(`📡 [BROADCAST] booking_created tới ${room}: Sân #${payload.pitch_id} (${payload.start_time} - ${payload.end_time})`);
+}
+
+// 2. Phát sóng khi hủy đơn đặt sân (Đổi slot về màu XANH)
+function broadcastBookingCancelled(data) {
+  if (!io) return;
+  const date = data.date || data.booking_date;
+  const room = `pitch_channel_${date}`;
+  const payload = {
+    ...data,
+    date,
+    booking_date: date,
+    booking_id: data.booking_id || data.id
+  };
+  io.to(room).emit('booking_cancelled', payload);
+  console.log(`📡 [BROADCAST] booking_cancelled tới ${room}: Sân #${payload.pitch_id} (${payload.start_time} - ${payload.end_time})`);
+}
+
+// 3. Phát sóng khi nhân viên quét mã QR Check-in thành công
+function broadcastCheckInSuccess(data) {
+  if (!io) return;
+  const date = data.date || data.booking_date;
+  const payload = {
+    ...data,
+    date,
+    booking_date: date,
+    booking_id: data.booking_id || data.id
+  };
+  io.emit('check_in_success', payload);
+  console.log(`📡 [BROADCAST] check_in_success: Đơn #${payload.booking_id}`);
+}
+
+// 4. Phát sóng khi Admin bật/tắt bảo trì sân
+function broadcastPitchStatusChanged(pitchIdOrObj, status) {
+  if (!io) return;
+  const payload = (typeof pitchIdOrObj === 'object' && pitchIdOrObj !== null)
+    ? pitchIdOrObj
+    : { pitch_id: pitchIdOrObj, status };
+  io.emit('pitch_status_changed', payload);
+  console.log(`📡 [BROADCAST] pitch_status_changed: Sân #${payload.pitch_id} -> ${payload.status}`);
+}
+
+module.exports = {
+  initSocket,
+  getIO,
+  broadcastBookingCreated,
+  broadcastBookingCancelled,
+  broadcastCheckInSuccess,
+  broadcastPitchStatusChanged
+};

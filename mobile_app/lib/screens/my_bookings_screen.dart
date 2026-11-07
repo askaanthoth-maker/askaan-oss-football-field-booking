@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import '../core/socket_service.dart';
 import '../models/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../providers/auth_provider.dart';
@@ -18,7 +19,7 @@ class MyBookingsScreen extends StatefulWidget {
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
-class _MyBookingsScreenState extends State<MyBookingsScreen> {
+class _MyBookingsScreenState extends State<MyBookingsScreen> with WidgetsBindingObserver {
   final Dio _dio = ApiClient().dio;
   final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
   String _selectedStatusFilter = 'all'; // 'all', 'pending', 'confirmed', 'checked_in', 'completed', 'cancelled'
@@ -26,9 +27,38 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<BookingProvider>(context, listen: false).fetchMyBookings();
     });
+
+    // Khởi tạo và lắng nghe sự kiện Check-in thành công qua Socket.io
+    SocketService().initSocket();
+    SocketService().on('check_in_success', (data) {
+      if (mounted) {
+        debugPrint('📡 [MOBILE] Quầy vừa quét check-in, cập nhật lại danh sách vé...');
+        Provider.of<BookingProvider>(context, listen: false).fetchMyBookings();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Snapshot Sync: Tự động kéo lại dữ liệu vé khi mở lại App từ chế độ sleep/background
+    if (state == AppLifecycleState.resumed) {
+      debugPrint('📱 [APP RESUMED] Tự động đồng bộ Snapshot vé và tái kết nối Socket...');
+      SocketService().reconnectIfNeeded();
+      if (mounted) {
+        Provider.of<BookingProvider>(context, listen: false).fetchMyBookings();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   // Mở màn hình Chi Tiết Vé Điện Tử
@@ -324,6 +354,26 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       ),
       body: Column(
         children: [
+          // Banner Cảnh Báo Chế Độ Ngoại Tuyến (Offline Caching)
+          if (bookingProvider.isOfflineMode)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: const Color(0xFFFEF3C7),
+              child: const Row(
+                children: [
+                  Icon(Icons.cloud_off_rounded, size: 16, color: Color(0xFFB45309)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Đang mở vé Ngoại Tuyến (Offline). Bạn vẫn có thể dùng mã QR để check-in tại sân!',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           // Thanh lọc trạng thái 6 mức
           Container(
             height: 48,

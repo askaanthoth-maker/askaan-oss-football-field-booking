@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
+const { broadcastPitchStatusChanged } = require('../socket');
 
 // 1. Lấy danh sách toàn bộ các sân bóng kèm điểm đánh giá sao
 async function getAllPitches(req, res) {
@@ -224,6 +225,9 @@ async function updatePitchStatus(req, res) {
     }
 
     await pool.query('UPDATE pitches SET status = ? WHERE id = ?', [status, pitchId]);
+
+    // Phát broadcast real-time cho toàn bộ các client đang kết nối
+    broadcastPitchStatusChanged(Number(pitchId), status);
 
     return res.status(200).json({
       success: true,

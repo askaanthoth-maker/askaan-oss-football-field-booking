@@ -3,8 +3,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
 import PitchDetailModal from '../components/PitchDetailModal';
+import QrCameraScannerModal from '../components/QrCameraScannerModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
+import { useSocket } from '../context/SocketContext';
 
 function StaffDashboard() {
   const { confirm, showAlert } = useConfirm();
@@ -83,6 +85,7 @@ function StaffDashboard() {
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [serviceQty, setServiceQty] = useState(1);
   const [qrInput, setQrInput] = useState('');
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
 
   // Danh sách đơn đặt trong ngày và toàn hệ thống
   const [dayBookings, setDayBookings] = useState([]);
@@ -100,13 +103,86 @@ function StaffDashboard() {
     '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'
   ];
 
+  const { socket, isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
+
   useEffect(() => {
     fetchServicesAndStaff();
   }, []);
 
   useEffect(() => {
     fetchAvailability();
-  }, [selectedDate]);
+    subscribeDate(selectedDate);
+
+    // Lắng nghe cập nhật biến động Real-time cho Bàn Lễ Tân
+    const handleBookingCreated = (data) => {
+      console.log('📡 [DESK REAL-TIME] Đơn đặt mới:', data);
+      fetchAvailability();
+    };
+
+    const handleBookingCancelled = (data) => {
+      console.log('📡 [DESK REAL-TIME] Đơn đã bị hủy:', data);
+      fetchAvailability();
+    };
+
+    const handleCheckInSuccess = (data) => {
+      console.log('📡 [DESK REAL-TIME] Check-in thành công:', data);
+      fetchAvailability();
+    };
+
+    const handlePitchStatusChanged = (data) => {
+      console.log('📡 [DESK REAL-TIME] Thay đổi trạng thái sân:', data);
+      fetchAvailability();
+    };
+
+    const handleSlotLocked = (data) => {
+      console.log('📡 [DESK REAL-TIME] Slot đang có người giữ chỗ:', data);
+      setMatrixData(prev => prev.map(pitch => {
+        if (pitch.pitch_id !== Number(data.pitch_id)) return pitch;
+        return {
+          ...pitch,
+          slots: pitch.slots.map(s => {
+            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+              return { ...s, is_locked: true, hold_until: data.hold_until };
+            }
+            return s;
+          })
+        };
+      }));
+    };
+
+    const handleSlotUnlocked = (data) => {
+      console.log('📡 [DESK REAL-TIME] Slot đã nhả giữ chỗ:', data);
+      setMatrixData(prev => prev.map(pitch => {
+        if (pitch.pitch_id !== Number(data.pitch_id)) return pitch;
+        return {
+          ...pitch,
+          slots: pitch.slots.map(s => {
+            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+              return { ...s, is_locked: false, hold_until: null };
+            }
+            return s;
+          })
+        };
+      }));
+    };
+
+    on('booking_created', handleBookingCreated);
+    on('booking_cancelled', handleBookingCancelled);
+    on('check_in_success', handleCheckInSuccess);
+    on('pitch_status_changed', handlePitchStatusChanged);
+    on('slot_locked', handleSlotLocked);
+    on('slot_unlocked', handleSlotUnlocked);
+
+    return () => {
+      leaveDate(selectedDate);
+      off('booking_created', handleBookingCreated);
+      off('booking_cancelled', handleBookingCancelled);
+      off('check_in_success', handleCheckInSuccess);
+      off('pitch_status_changed', handlePitchStatusChanged);
+      off('slot_locked', handleSlotLocked);
+      off('slot_unlocked', handleSlotUnlocked);
+    };
+  }, [selectedDate, isConnected]);
 
   const fetchServicesAndStaff = async () => {
     try {
@@ -431,6 +507,26 @@ function StaffDashboard() {
       duration: 60
     });
     setDeskForm({ customer_name: '', customer_phone: '', note: '', payment_status: 'unpaid' });
+
+    // Phát tín hiệu tạm giữ chỗ tại bàn lễ tân để tránh khách online đặt trùng cùng lúc
+    const initialEndTime = calculateEndTime(initialTime, 60);
+    holdSlot({
+      pitch_id: pitch.pitch_id,
+      date: selectedDate,
+      start_time: `${initialTime}:00`,
+      end_time: `${initialEndTime}:00`
+    });
+  };
+
+  const handleCloseDeskBooking = () => {
+    if (deskModal.isOpen && deskModal.pitchId) {
+      releaseSlot({
+        pitch_id: deskModal.pitchId,
+        date: selectedDate,
+        start_time: `${deskModal.startTime}:00`
+      });
+    }
+    setDeskModal({ ...deskModal, isOpen: false });
   };
 
   // Kiểm tra 5 Quy tắc nghiệp vụ BR-BOOKING-01 -> BR-BOOKING-05 cho nhân viên đặt tại quầy
@@ -633,6 +729,28 @@ function StaffDashboard() {
       await showAlert({
         title: 'Lỗi Check-in',
         message: err.response?.data?.message || 'Check-in thất bại.',
+        type: 'danger'
+      });
+    }
+  };
+
+  const handleCameraScanSuccess = async (scannedCode) => {
+    setIsCameraScannerOpen(false);
+    const bookingId = scannedCode.toUpperCase().replace('BOOKING_', '').trim();
+    try {
+      const res = await axiosClient.patch(`/bookings/${bookingId}/checkin`);
+      if (res.data.success) {
+        await showAlert({
+          title: '🎉 Check-in thành công!',
+          message: `Khách hàng (Đơn #${bookingId}) đã check-in vào sân!`,
+          type: 'success'
+        });
+        fetchAvailability();
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Lỗi Check-in bằng Camera',
+        message: err.response?.data?.message || `Không thể check-in cho mã: ${scannedCode}`,
         type: 'danger'
       });
     }
@@ -962,6 +1080,28 @@ function StaffDashboard() {
             </div>
 
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: isConnected ? '#ecfdf5' : '#fef2f2',
+                color: isConnected ? '#059669' : '#dc2626',
+                padding: '6px 12px',
+                borderRadius: '20px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                border: `1px solid ${isConnected ? '#a7f3d0' : '#fecaca'}`
+              }}>
+                <span style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: isConnected ? '#10b981' : '#ef4444',
+                  boxShadow: isConnected ? '0 0 8px #10b981' : 'none'
+                }}></span>
+                {isConnected ? '⚡ Real-time Live Sync' : '⚠️ Offline'}
+              </span>
+
               <form onSubmit={handleQuickQrCheckin} style={{ display: 'flex', gap: '6px' }}>
                 <input
                   type="text"
@@ -970,8 +1110,30 @@ function StaffDashboard() {
                   onChange={(e) => setQrInput(e.target.value)}
                   style={{ width: '200px' }}
                 />
-                <button type="submit" className="btn-info">📷 Check-in QR</button>
+                <button type="submit" className="btn-info">✓ Check-in</button>
               </form>
+
+              <button
+                type="button"
+                onClick={() => setIsCameraScannerOpen(true)}
+                style={{
+                  background: '#065f46',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '8px 14px',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 2px 4px rgba(6, 95, 70, 0.2)'
+                }}
+                title="Bật Webcam hoặc Camera để quét trực tiếp mã QR trên vé của khách"
+              >
+                📷 Quét Camera
+              </button>
 
               <button className="btn-action-primary" onClick={fetchAvailability}>Làm mới</button>
             </div>
@@ -979,6 +1141,7 @@ function StaffDashboard() {
 
           <div className="legend-bar">
             <div className="legend-item"><div className="legend-dot" style={{ background: '#10b981' }}></div><span>Xanh lá: Mốc trống</span></div>
+            <div className="legend-item"><div className="legend-dot" style={{ background: '#eab308' }}></div><span>Vàng: Đang có khách giữ chỗ (5p)</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#cbd5e1', border: '1px solid #94a3b8' }}></div><span>Xám: Đã qua giờ (Không khả dụng)</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#f59e0b' }}></div><span>Vàng cam: Chờ duyệt</span></div>
             <div className="legend-item"><div className="legend-dot" style={{ background: '#2563eb' }}></div><span>Xanh dương: Đã duyệt</span></div>
@@ -1142,6 +1305,34 @@ function StaffDashboard() {
                             }
 
                             if (!currentSlot.is_booked) {
+                              // Nếu slot đang có khách online giữ chỗ tạm thời (TTL 5p)
+                              if (currentSlot.is_locked) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ backgroundColor: '#fefce8' }}>
+                                    <div
+                                      className="slot-card"
+                                      style={{
+                                        minHeight: '44px',
+                                        padding: '4px',
+                                        backgroundColor: '#fef08a',
+                                        border: '1.5px solid #eab308',
+                                        color: '#854d0e',
+                                        cursor: 'not-allowed',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        boxShadow: '0 1px 3px rgba(234, 179, 8, 0.2)'
+                                      }}
+                                      title="Khung giờ này đang có khách mở form giữ chỗ online (tối đa 5 phút)"
+                                    >
+                                      <span style={{ fontSize: '10px', fontWeight: 'bold' }}>⏳ GIỮ CHỖ</span>
+                                      <span style={{ fontSize: '9px', color: '#a16207' }}>Online 5p</span>
+                                    </div>
+                                  </td>
+                                );
+                              }
+
                               const isPast = currentSlot.is_past !== undefined ? currentSlot.is_past : isTimeInPast(selectedDate, currentSlot.start_time);
                               if (isPast) {
                                 return (
@@ -1863,7 +2054,7 @@ function StaffDashboard() {
           <div className="modal-box">
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>⚡ Đặt Sân Tại Quầy: {deskModal.pitchName}</h3>
-              <button className="btn-close" onClick={() => setDeskModal({ ...deskModal, isOpen: false })}>&times;</button>
+              <button className="btn-close" onClick={handleCloseDeskBooking}>&times;</button>
             </div>
 
             <form onSubmit={handleSubmitDeskBooking}>
@@ -1995,7 +2186,7 @@ function StaffDashboard() {
               )}
 
               <div className="modal-actions" style={{ marginTop: '20px' }}>
-                <button type="button" className="btn-secondary" onClick={() => setDeskModal({ ...deskModal, isOpen: false })}>
+                <button type="button" className="btn-secondary" onClick={handleCloseDeskBooking}>
                   Hủy
                 </button>
                 <button
@@ -2340,6 +2531,13 @@ function StaffDashboard() {
         pitchId={selectedDetailPitchId}
         isOpen={Boolean(selectedDetailPitchId)}
         onClose={() => setSelectedDetailPitchId(null)}
+      />
+
+      {/* POPUP QUÉT MÃ QR CHECK-IN BẰNG WEBCAM / CAMERA */}
+      <QrCameraScannerModal
+        isOpen={isCameraScannerOpen}
+        onClose={() => setIsCameraScannerOpen(false)}
+        onScanSuccess={handleCameraScanSuccess}
       />
     </div>
   );

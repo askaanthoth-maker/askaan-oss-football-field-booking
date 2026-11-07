@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage';
 import StaffDashboard from './pages/StaffDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import { ConfirmProvider } from './context/ConfirmContext';
+import { SocketProvider } from './context/SocketContext';
 import './App.css';
 
 // Guard bảo vệ tuyến đường Quản trị (Admin / Staff)
@@ -29,8 +30,9 @@ function ProtectedRoute({ children, allowedRoles }) {
 function App() {
   return (
     <BrowserRouter>
-      <ConfirmProvider>
-        <Routes>
+      <SocketProvider>
+        <ConfirmProvider>
+          <Routes>
           {/* Tuyến đường công khai & đặt sân cho Khách hàng */}
           <Route path="/" element={<HomePage />} />
           <Route path="/customer/auth" element={<CustomerAuthPage />} />
@@ -64,7 +66,8 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ConfirmProvider>
-    </BrowserRouter>
+    </SocketProvider>
+  </BrowserRouter>
   );
 }
 
