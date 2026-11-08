@@ -757,8 +757,23 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
                       onTap: () {
+                        final oldDuration = _selectedDuration;
                         setState(() {
                           _selectedDuration = dur;
+
+                          // Nếu giảm thời lượng và đang có slot được chọn, lập tức nhả các slot dôi dư trên local
+                          if (_selectedStartTime != null && dur < oldDuration) {
+                            final newEnd = _calculateEndTime(_selectedStartTime!, dur);
+                            final oldEnd = _calculateEndTime(_selectedStartTime!, oldDuration);
+                            for (var s in _availableSlots) {
+                              final sStart = s['start_time']?.toString() ?? '';
+                              final sEnd = s['end_time']?.toString() ?? '';
+                              if (sStart.compareTo(newEnd) >= 0 && sEnd.compareTo(oldEnd) <= 0) {
+                                s['is_locked'] = false;
+                                s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
+                              }
+                            }
+                          }
                         });
 
                         if (_selectedStartTime != null) {

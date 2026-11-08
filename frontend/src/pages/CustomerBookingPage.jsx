@@ -342,10 +342,31 @@ function CustomerBookingPage() {
   const handleDurationChange = (newDur) => {
     const dur = Number(newDur);
     setBookingModal(prev => {
+      const oldDur = prev.duration;
       const updated = { ...prev, duration: dur };
       if (prev.isOpen && prev.pitchId) {
         const cleanStart = formatTimeWithSeconds(prev.startTime);
         const newEndTime = calculateEndTime(prev.startTime, dur);
+
+        // Nếu giảm thời lượng, giải phóng ngay các slot dôi dư trên local matrix
+        if (dur < oldDur) {
+          const oldEndTime = calculateEndTime(prev.startTime, oldDur);
+          const cleanOldEnd = formatTimeWithSeconds(oldEndTime);
+          const cleanNewEnd = formatTimeWithSeconds(newEndTime);
+          setMatrixData(matrixPrev => matrixPrev.map(pitch => {
+            if (pitch.pitch_id !== Number(prev.pitchId)) return pitch;
+            return {
+              ...pitch,
+              slots: pitch.slots.map(s => {
+                if (s.start_time >= cleanNewEnd && s.end_time <= cleanOldEnd) {
+                  return { ...s, is_locked: false, hold_until: null };
+                }
+                return s;
+              })
+            };
+          }));
+        }
+
         holdSlot({
           pitch_id: prev.pitchId,
           date: selectedDate,

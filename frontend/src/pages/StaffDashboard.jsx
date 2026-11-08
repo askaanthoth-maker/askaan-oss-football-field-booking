@@ -402,11 +402,20 @@ function StaffDashboard() {
   };
 
   const calculateEndTime = (startStr, durationMin) => {
+    if (!startStr) return '';
     const [h, m] = startStr.split(':').map(Number);
     const totalMinutes = h * 60 + m + Number(durationMin);
     const endH = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
     const endM = String(totalMinutes % 60).padStart(2, '0');
     return `${endH}:${endM}`;
+  };
+
+  const formatTimeWithSeconds = (t) => {
+    if (!t) return '';
+    const parts = String(t).trim().split(':');
+    const h = (parts[0] || '0').padStart(2, '0');
+    const m = (parts[1] || '0').padStart(2, '0');
+    return `${h}:${m}:00`;
   };
 
   // Tính sẵn giá tiền cho Desk Booking theo block 30 phút
@@ -499,14 +508,6 @@ function StaffDashboard() {
       initialTime = nextAvailable;
     }
 
-    const formatTimeWithSeconds = (t) => {
-      if (!t) return '';
-      const parts = String(t).trim().split(':');
-      const h = parts[0].padStart(2, '0');
-      const m = parts[1].padStart(2, '0');
-      return `${h}:${m}:00`;
-    };
-
     const cleanStart = formatTimeWithSeconds(initialTime);
     const start5 = cleanStart.substring(0, 5);
     const initialEndTime = calculateEndTime(start5, 60);
@@ -533,10 +534,31 @@ function StaffDashboard() {
   const handleDeskDurationChange = (newDur) => {
     const dur = Number(newDur);
     setDeskModal(prev => {
+      const oldDur = prev.duration;
       const updated = { ...prev, duration: dur };
       if (prev.isOpen && prev.pitchId) {
         const cleanStart = formatTimeWithSeconds(prev.startTime);
         const newEndTime = calculateEndTime(prev.startTime, dur);
+
+        // Nếu giảm thời lượng, giải phóng tức thì các slot dôi dư trên giao diện bàn lễ tân
+        if (dur < oldDur) {
+          const oldEndTime = calculateEndTime(prev.startTime, oldDur);
+          const cleanOldEnd = formatTimeWithSeconds(oldEndTime);
+          const cleanNewEnd = formatTimeWithSeconds(newEndTime);
+          setMatrixData(matrixPrev => matrixPrev.map(pitch => {
+            if (pitch.pitch_id !== Number(prev.pitchId)) return pitch;
+            return {
+              ...pitch,
+              slots: pitch.slots.map(s => {
+                if (s.start_time >= cleanNewEnd && s.end_time <= cleanOldEnd) {
+                  return { ...s, is_locked: false, hold_until: null };
+                }
+                return s;
+              })
+            };
+          }));
+        }
+
         holdSlot({
           pitch_id: prev.pitchId,
           date: selectedDate,
@@ -566,15 +588,20 @@ function StaffDashboard() {
   };
 
   const handleCloseDeskBooking = () => {
-    if (deskModal.isOpen && deskModal.pitchId) {
-      releaseSlot({
-        pitch_id: deskModal.pitchId,
-        date: selectedDate,
-        start_time: formatTimeWithSeconds(deskModal.startTime),
-        release_all: true
-      });
+    try {
+      if (deskModal.isOpen && deskModal.pitchId) {
+        releaseSlot({
+          pitch_id: deskModal.pitchId,
+          date: selectedDate,
+          start_time: formatTimeWithSeconds(deskModal.startTime),
+          release_all: true
+        });
+      }
+    } catch (err) {
+      console.warn('Lỗi khi nhả slot đặt tại quầy:', err);
+    } finally {
+      setDeskModal(prev => ({ ...prev, isOpen: false }));
     }
-    setDeskModal({ ...deskModal, isOpen: false });
   };
 
   // Kiểm tra 5 Quy tắc nghiệp vụ BR-BOOKING-01 -> BR-BOOKING-05 cho nhân viên đặt tại quầy
