@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { broadcastBookingCreated, broadcastBookingCancelled, broadcastCheckInSuccess } = require('../socket');
+const { broadcastBookingCreated, broadcastBookingCancelled, broadcastCheckInSuccess, getHeldSlotsForDate } = require('../socket');
 
 // Hàm bổ trợ: Chuyển đổi chuỗi "HH:mm" thành số phút trong ngày
 function timeToMinutes(timeStr) {
@@ -197,6 +197,7 @@ async function checkAvailability(req, res) {
 
     const [bYear, bMonth, bDay] = date.split('-').map(Number);
     const now = new Date();
+    const heldSlotsList = getHeldSlotsForDate(date);
 
     const matrix = pitches.map(pitch => {
       const isPitchMaintenance = pitch.status === 'maintenance';
@@ -208,10 +209,17 @@ async function checkAvailability(req, res) {
                  b.end_time >= tp.end_time;
         });
 
+        const held = heldSlotsList.find(h => {
+          return h.pitch_id === pitch.id &&
+                 h.start_time < tp.end_time &&
+                 h.end_time > tp.start_time;
+        });
+
         const [startH, startM] = tp.start_time.split(':').map(Number);
         const slotDateTime = new Date(bYear, bMonth - 1, bDay, startH, startM, 0);
         const isPast = slotDateTime < now;
-        const isAvailable = !isPast && !occupied && !isPitchMaintenance;
+        const isLocked = !occupied && !isPast && !isPitchMaintenance && !!held;
+        const isAvailable = !isPast && !occupied && !isPitchMaintenance && !isLocked;
 
         return {
           start_time: tp.start_time,
@@ -219,6 +227,8 @@ async function checkAvailability(req, res) {
           label: tp.label,
           shift: tp.shift,
           is_booked: !!occupied,
+          is_locked: isLocked,
+          hold_until: isLocked ? held.hold_until : null,
           is_past: isPast,
           is_available: isAvailable,
           booking_id: occupied ? occupied.id : null,
@@ -244,6 +254,7 @@ async function checkAvailability(req, res) {
       success: true,
       date,
       rules,
+      held_slots: heldSlotsList,
       data: matrix,
       raw_bookings: bookings
     });

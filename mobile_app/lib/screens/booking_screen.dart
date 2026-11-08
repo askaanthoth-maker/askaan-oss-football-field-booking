@@ -102,6 +102,13 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    if (_selectedStartTime != null) {
+      SocketService().releaseSlot({
+        'pitch_id': widget.pitch.id,
+        'date': dateStr,
+        'start_time': _selectedStartTime,
+      });
+    }
     SocketService().leaveDate(dateStr);
     _noteController.dispose();
     super.dispose();
@@ -364,11 +371,21 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                 if (!isSelected) {
                   final oldDateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
                   final newDateStr = DateFormat('yyyy-MM-dd').format(date);
+
+                  if (_selectedStartTime != null) {
+                    SocketService().releaseSlot({
+                      'pitch_id': widget.pitch.id,
+                      'date': oldDateStr,
+                      'start_time': _selectedStartTime,
+                    });
+                  }
+
                   SocketService().leaveDate(oldDateStr);
                   SocketService().subscribeDate(newDateStr);
 
                   setState(() {
                     _selectedDate = date;
+                    _selectedStartTime = null;
                   });
                   _fetchSlotsForDate();
                 }
@@ -468,8 +485,23 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     );
 
     if (picked != null && picked != _selectedDate) {
+      final oldDateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final newDateStr = DateFormat('yyyy-MM-dd').format(picked);
+
+      if (_selectedStartTime != null) {
+        SocketService().releaseSlot({
+          'pitch_id': widget.pitch.id,
+          'date': oldDateStr,
+          'start_time': _selectedStartTime,
+        });
+      }
+
+      SocketService().leaveDate(oldDateStr);
+      SocketService().subscribeDate(newDateStr);
+
       setState(() {
         _selectedDate = picked;
+        _selectedStartTime = null;
       });
       _fetchSlotsForDate();
     }
@@ -701,6 +733,17 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                         setState(() {
                           _selectedDuration = dur;
                         });
+
+                        if (_selectedStartTime != null) {
+                          final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+                          final endTime = _calculateEndTime(_selectedStartTime!, dur);
+                          SocketService().holdSlot({
+                            'pitch_id': widget.pitch.id,
+                            'date': dateStr,
+                            'start_time': _selectedStartTime,
+                            'end_time': endTime,
+                          });
+                        }
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -894,36 +937,64 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                               bgColor = AppColors.danger.withValues(alpha: 0.12);
                               textColor = AppColors.danger;
                               border = Border.all(color: AppColors.danger.withValues(alpha: 0.3));
-                            } else if (isLocked) {
-                              bgColor = const Color(0xFFFEF3C7);
-                              textColor = const Color(0xFFB45309);
-                              border = Border.all(color: const Color(0xFFF59E0B));
                             } else if (isPast) {
                               bgColor = AppColors.surfaceLight.withValues(alpha: 0.3);
                               textColor = AppColors.textMuted;
                               border = Border.all(color: Colors.transparent);
+                            } else if (isSelected) {
+                              // Slot đang được chính người dùng này chọn -> Màu Xanh chính (Primary)
+                              bgColor = AppColors.primary;
+                              textColor = Colors.white;
+                              border = Border.all(color: AppColors.primaryLight, width: 2);
+                            } else if (isLocked) {
+                              // Slot đang có khách khác giữ chỗ -> Màu Vàng
+                              bgColor = const Color(0xFFFEF3C7);
+                              textColor = const Color(0xFFB45309);
+                              border = Border.all(color: const Color(0xFFF59E0B));
                             } else if (isAvail) {
-                              if (isSelected) {
-                                bgColor = AppColors.primary;
-                                textColor = Colors.white;
-                                border = Border.all(color: AppColors.primaryLight, width: 2);
-                              } else {
-                                bgColor = AppColors.primary.withValues(alpha: 0.15);
-                                textColor = AppColors.primaryLight;
-                                border = Border.all(color: AppColors.primary.withValues(alpha: 0.4));
-                              }
+                              bgColor = AppColors.primary.withValues(alpha: 0.15);
+                              textColor = AppColors.primaryLight;
+                              border = Border.all(color: AppColors.primary.withValues(alpha: 0.4));
                             }
 
                             return InkWell(
                               borderRadius: BorderRadius.circular(10),
-                              onTap: isAvail
+                              onTap: (isAvail || isSelected)
                                   ? () {
+                                      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+
+                                      // 1. Bấm lại vào chính slot đang chọn -> HỦY CHỌN (Nhả giữ chỗ về màu xanh)
+                                      if (isSelected) {
+                                        final oldStartTime = _selectedStartTime;
+                                        setState(() {
+                                          _selectedStartTime = null;
+                                        });
+
+                                        if (oldStartTime != null) {
+                                          SocketService().releaseSlot({
+                                            'pitch_id': widget.pitch.id,
+                                            'date': dateStr,
+                                            'start_time': oldStartTime,
+                                          });
+                                        }
+                                        return;
+                                      }
+
+                                      // 2. Chọn một slot mới: Nhả slot cũ trước (chỉ cho phép chọn DUY NHẤT 1 slot)
+                                      final oldStartTime = _selectedStartTime;
                                       setState(() {
                                         _selectedStartTime = slot['start_time'];
                                       });
 
-                                      // Phát tín hiệu tạm giữ chỗ (màu vàng) cho toàn hệ thống
-                                      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+                                      if (oldStartTime != null && oldStartTime != slot['start_time']) {
+                                        SocketService().releaseSlot({
+                                          'pitch_id': widget.pitch.id,
+                                          'date': dateStr,
+                                          'start_time': oldStartTime,
+                                        });
+                                      }
+
+                                      // Phát tín hiệu tạm giữ chỗ (màu vàng) cho slot mới
                                       final endTime = _calculateEndTime(slot['start_time'], _selectedDuration);
                                       SocketService().holdSlot({
                                         'pitch_id': widget.pitch.id,

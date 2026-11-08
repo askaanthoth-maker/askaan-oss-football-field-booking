@@ -67,3 +67,15 @@
 | `TASK-P5-02` | **Kiểm thử Đồng bộ Chéo Đa Nền Tảng (Cross-Platform Flow)** | `[@qa]` | `[DONE]` | Kiểm thử luồng: Khách đặt trên Mobile $\rightarrow$ Nhân viên duyệt trên Web $\rightarrow$ Quét QR tại quầy $\rightarrow$ Mobile cập nhật vé "Đang đá". |
 | `TASK-P5-03` | **Kiểm thử Tải Stress Testing (Tối thiểu 100 CCU)** | `[@qa]` | `[DONE]` | Đo đạc thời gian phản hồi của API `check-availability` khi có nhiều thiết bị cùng truy vấn vào giờ cao điểm. |
 | `TASK-P5-04` | **Nghiệm thu Tổng thể Hệ thống & Bàn giao Sản phẩm** | `[@architect]` | `[DONE]` | Rà soát toàn bộ tài liệu `CONTRACT.md`, đối chiếu tiêu chuẩn nghiệm thu và đóng dự án. |
+
+---
+
+## 🛠️ PHASE 6: SỬA LỖI & TỐI ƯU TRẢI NGHIỆM ĐẶT SÂN (BUG FIXES & UX)
+
+> **Mục tiêu:** Xử lý triệt để 2 lỗi thực tế người dùng phát hiện, đảm bảo trạng thái giữ chỗ (màu vàng) không bị mất khi tải lại trang web, và tối ưu thao tác chọn / hủy slot đặt sân trên Mobile App.
+
+| Mã Task | Tên Đầu Việc | Phụ Trách | Trạng Thái | Mô Tả Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P6-01` | **Sửa lỗi mất màu Vàng (giữ chỗ) khi F5 / Làm mới lại trang Web** | `[@backend]` `[@frontend]` | `[DONE]` | **Hiện tượng lỗi:** Khi khách bấm chọn slot trên App, slot đổi sang màu Vàng và bên Web cũng hiện màu Vàng. Nhưng khi người dùng bấm F5 làm mới lại trang Web thì slot lại biến mất màu Vàng và trở về màu Xanh (trong khi trên App thì vẫn giữ).<br><br>**Giải pháp:** Nâng cấp API kiểm tra lịch (`/api/bookings/check-availability`) ở Backend để lấy thêm danh sách các slot đang được giữ chỗ tạm thời (Hold Slots trong bộ nhớ). Khi Web tải lại trang, hệ thống sẽ tự động vẽ lại màu Vàng cho những slot đang có người giữ. |
+| `TASK-P6-02` | **Giới hạn chỉ chọn 1 slot và cho phép bấm lại để Hủy slot trên Mobile App** | `[@mobile]` | `[DONE]` | **Hiện tượng lỗi:**<br>1. Trên App hiện tại khách có thể bấm chọn cùng lúc nhiều slot (quy định là chỉ được chọn 1 slot duy nhất).<br>2. Khi đã chọn 1 slot rồi thì bấm lại vào chính slot đó không hủy được.<br><br>**Giải pháp:**<br>1. Khống chế logic chọn slot: Khách **chỉ được chọn duy nhất 1 khung giờ** (nếu bấm chọn ô giờ mới thì tự động bỏ chọn ô giờ trước đó).<br>2. Bật tính năng hủy chọn: Khi bấm lại vào chính slot đang chọn, App sẽ **bỏ chọn (hủy)** và gửi tín hiệu nhả slot về lại màu Xanh cho mọi người khác. |
+

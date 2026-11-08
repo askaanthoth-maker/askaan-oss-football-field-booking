@@ -7,6 +7,37 @@ let io = null;
 // Value: { socket_id, pitch_id, date, start_time, end_time, hold_until, timer }
 const heldSlots = new Map();
 
+function normalizeTime(timeStr) {
+  if (!timeStr) return '';
+  const parts = String(timeStr).trim().split(':');
+  if (parts.length === 2) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:00`;
+  if (parts.length === 3) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
+  return timeStr;
+}
+
+function getHeldSlotsForDate(date) {
+  const now = Date.now();
+  const list = [];
+  for (const [key, held] of heldSlots.entries()) {
+    if (held.date === date) {
+      if (held.hold_until > now) {
+        list.push({
+          pitch_id: Number(held.pitch_id),
+          date: held.date,
+          start_time: normalizeTime(held.start_time),
+          end_time: normalizeTime(held.end_time),
+          hold_until: held.hold_until,
+          socket_id: held.socket_id
+        });
+      } else {
+        if (held.timer) clearTimeout(held.timer);
+        heldSlots.delete(key);
+      }
+    }
+  }
+  return list;
+}
+
 function releaseHold(key, reason = 'expired') {
   const held = heldSlots.get(key);
   if (!held) return;
@@ -61,7 +92,9 @@ function initSocket(httpServer) {
     // Client yêu cầu tạm giữ slot (Hold slot - màu Vàng trong 5 phút)
     socket.on('hold_slot', (data) => {
       if (!data || !data.pitch_id || !data.date || !data.start_time) return;
-      const key = `${data.pitch_id}_${data.date}_${data.start_time}`;
+      const normStart = normalizeTime(data.start_time);
+      const normEnd = normalizeTime(data.end_time || data.start_time);
+      const key = `${data.pitch_id}_${data.date}_${normStart}`;
 
       // Nếu slot đã bị ai khác giữ và chưa hết hạn
       if (heldSlots.has(key) && heldSlots.get(key).socket_id !== socket.id) {
@@ -86,32 +119,33 @@ function initSocket(httpServer) {
 
       heldSlots.set(key, {
         socket_id: socket.id,
-        pitch_id: data.pitch_id,
+        pitch_id: Number(data.pitch_id),
         date: data.date,
-        start_time: data.start_time,
-        end_time: data.end_time,
+        start_time: normStart,
+        end_time: normEnd,
         hold_until: holdUntil,
         timer
       });
 
       const room = `pitch_channel_${data.date}`;
       io.to(room).emit('slot_locked', {
-        pitch_id: data.pitch_id,
+        pitch_id: Number(data.pitch_id),
         date: data.date,
         booking_date: data.date,
-        start_time: data.start_time,
-        end_time: data.end_time,
+        start_time: normStart,
+        end_time: normEnd,
         hold_until: holdUntil
       });
-      console.log(`🔒 [SLOT LOCKED] Sân #${data.pitch_id} (${data.start_time} - ${data.end_time}) ngày ${data.date} giữ bởi ${socket.id}`);
+      console.log(`🔒 [SLOT LOCKED] Sân #${data.pitch_id} (${normStart} - ${normEnd}) ngày ${data.date} giữ bởi ${socket.id}`);
     });
 
     // Client chủ động hủy form / nhả slot
     socket.on('release_slot', (data) => {
       if (!data || !data.pitch_id || !data.date || !data.start_time) return;
-      const key = `${data.pitch_id}_${data.date}_${data.start_time}`;
+      const normStart = normalizeTime(data.start_time);
+      const key = `${data.pitch_id}_${data.date}_${normStart}`;
       const held = heldSlots.get(key);
-      if (held && held.socket_id === socket.id) {
+      if (held && (held.socket_id === socket.id || !held.socket_id)) {
         releaseHold(key, 'user_cancelled');
       }
     });
@@ -203,6 +237,8 @@ function broadcastPitchStatusChanged(pitchIdOrObj, status) {
 module.exports = {
   initSocket,
   getIO,
+  getHeldSlotsForDate,
+  releaseHold,
   broadcastBookingCreated,
   broadcastBookingCancelled,
   broadcastCheckInSuccess,
