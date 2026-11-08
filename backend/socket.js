@@ -105,6 +105,14 @@ function initSocket(httpServer) {
         return;
       }
 
+      // 1. Tự động giải phóng TẤT CẢ các slot cũ mà chính socket này đang giữ trước đó
+      // (Đảm bảo 1 thiết bị chỉ có thể giữ tối đa 1 slot duy nhất trên toàn hệ thống)
+      for (const [existingKey, existingHeld] of heldSlots.entries()) {
+        if (existingHeld.socket_id === socket.id && existingKey !== key) {
+          releaseHold(existingKey, 'replaced_by_new_hold');
+        }
+      }
+
       const ttlMs = 5 * 60 * 1000; // 5 phút TTL
       const holdUntil = Date.now() + ttlMs;
 
@@ -141,12 +149,22 @@ function initSocket(httpServer) {
 
     // Client chủ động hủy form / nhả slot
     socket.on('release_slot', (data) => {
-      if (!data || !data.pitch_id || !data.date || !data.start_time) return;
-      const normStart = normalizeTime(data.start_time);
-      const key = `${data.pitch_id}_${data.date}_${normStart}`;
-      const held = heldSlots.get(key);
-      if (held && (held.socket_id === socket.id || !held.socket_id)) {
-        releaseHold(key, 'user_cancelled');
+      if (!data) return;
+      if (data.pitch_id && data.date && data.start_time) {
+        const normStart = normalizeTime(data.start_time);
+        const key = `${data.pitch_id}_${data.date}_${normStart}`;
+        const held = heldSlots.get(key);
+        if (held && (held.socket_id === socket.id || !held.socket_id)) {
+          releaseHold(key, 'user_cancelled');
+        }
+      }
+      // Hỗ trợ nhả toàn bộ slot của socket nếu có cờ release_all
+      if (data.release_all) {
+        for (const [key, held] of heldSlots.entries()) {
+          if (held.socket_id === socket.id) {
+            releaseHold(key, 'user_cancelled');
+          }
+        }
       }
     });
 

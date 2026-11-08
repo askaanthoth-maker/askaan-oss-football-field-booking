@@ -25,6 +25,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
   int _selectedDuration = 60; // 60, 90, 120 phút
   String? _selectedStartTime; // Ví dụ: "19:00:00"
   final _noteController = TextEditingController();
+  int _lastSlotTapTime = 0; // Chống nhấp liên tục dồn dập (Debounce)
 
   bool _isLoadingSlots = false;
   List<dynamic> _availableSlots = [];
@@ -69,7 +70,10 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
           for (var s in _availableSlots) {
             if (s['start_time'] == startT) {
               s['is_locked'] = true;
-              s['is_available'] = false;
+              // Nếu KHÔNG phải chính là slot người dùng đang chọn thì mới khóa khả dụng
+              if (_selectedStartTime != startT) {
+                s['is_available'] = false;
+              }
             }
           }
         });
@@ -81,7 +85,15 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     if (mounted && data is Map) {
       final pid = data['pitch_id']?.toString();
       if (pid == widget.pitch.id.toString()) {
-        _fetchSlotsForDate();
+        final startT = data['start_time']?.toString();
+        setState(() {
+          for (var s in _availableSlots) {
+            if (s['start_time'] == startT) {
+              s['is_locked'] = false;
+              s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
+            }
+          }
+        });
       }
     }
   }
@@ -961,6 +973,11 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                               borderRadius: BorderRadius.circular(10),
                               onTap: (isAvail || isSelected)
                                   ? () {
+                                      // Chống nhấp liên tục dồn dập (Debounce 200ms)
+                                      final nowMs = DateTime.now().millisecondsSinceEpoch;
+                                      if (nowMs - _lastSlotTapTime < 200) return;
+                                      _lastSlotTapTime = nowMs;
+
                                       final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
                                       // 1. Bấm lại vào chính slot đang chọn -> HỦY CHỌN (Nhả giữ chỗ về màu xanh)
@@ -968,6 +985,13 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                                         final oldStartTime = _selectedStartTime;
                                         setState(() {
                                           _selectedStartTime = null;
+                                          // Mở khóa cục bộ ngay lập tức trong danh sách
+                                          for (var s in _availableSlots) {
+                                            if (s['start_time'] == oldStartTime) {
+                                              s['is_locked'] = false;
+                                              s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
+                                            }
+                                          }
                                         });
 
                                         if (oldStartTime != null) {
@@ -984,6 +1008,17 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                                       final oldStartTime = _selectedStartTime;
                                       setState(() {
                                         _selectedStartTime = slot['start_time'];
+                                        // Nhả slot cũ cục bộ ngay lập tức để không bị kẹt màu vàng
+                                        if (oldStartTime != null && oldStartTime != slot['start_time']) {
+                                          for (var s in _availableSlots) {
+                                            if (s['start_time'] == oldStartTime) {
+                                              s['is_locked'] = false;
+                                              s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
+                                            }
+                                          }
+                                        }
+                                        slot['is_locked'] = false;
+                                        slot['is_available'] = true;
                                       });
 
                                       if (oldStartTime != null && oldStartTime != slot['start_time']) {
