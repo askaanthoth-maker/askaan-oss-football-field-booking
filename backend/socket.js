@@ -10,9 +10,10 @@ const heldSlots = new Map();
 function normalizeTime(timeStr) {
   if (!timeStr) return '';
   const parts = String(timeStr).trim().split(':');
-  if (parts.length === 2) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:00`;
-  if (parts.length === 3) return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
-  return timeStr;
+  const h = parts[0] ? parts[0].padStart(2, '0') : '00';
+  const m = parts[1] ? parts[1].padStart(2, '0') : '00';
+  const s = parts[2] ? parts[2].padStart(2, '0') : '00';
+  return `${h}:${m}:${s}`;
 }
 
 function getHeldSlotsForDate(date) {
@@ -96,8 +97,16 @@ function initSocket(httpServer) {
       const normEnd = normalizeTime(data.end_time || data.start_time);
       const key = `${data.pitch_id}_${data.date}_${normStart}`;
 
-      // Nếu slot đã bị ai khác giữ và chưa hết hạn
-      if (heldSlots.has(key) && heldSlots.get(key).socket_id !== socket.id) {
+      // Kiểm tra xem khoảng thời gian [normStart, normEnd] có bị người khác giữ chỗ trùng không
+      const hasConflict = Array.from(heldSlots.values()).some(h => {
+        return h.socket_id !== socket.id &&
+               Number(h.pitch_id) === Number(data.pitch_id) &&
+               h.date === data.date &&
+               h.start_time < normEnd &&
+               h.end_time > normStart;
+      });
+
+      if (hasConflict) {
         socket.emit('hold_failed', {
           message: 'Khung giờ này đang có khách khác giữ chỗ, vui lòng thử lại sau ít phút!',
           key

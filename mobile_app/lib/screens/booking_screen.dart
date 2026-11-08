@@ -65,13 +65,24 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     if (mounted && data is Map) {
       final pid = data['pitch_id']?.toString();
       if (pid == widget.pitch.id.toString()) {
-        final startT = data['start_time']?.toString();
+        final startT = data['start_time']?.toString() ?? '';
+        final endT = data['end_time']?.toString() ?? startT;
+        final mySelectedEnd = _selectedStartTime != null
+            ? _calculateEndTime(_selectedStartTime!, _selectedDuration)
+            : '';
+
         setState(() {
           for (var s in _availableSlots) {
-            if (s['start_time'] == startT) {
+            final sStart = s['start_time']?.toString() ?? '';
+            final sEnd = s['end_time']?.toString() ?? '';
+            // Khóa tất cả các slot 30p nằm trong khoảng [startT, endT]
+            if (sStart.compareTo(startT) >= 0 && sEnd.compareTo(endT) <= 0) {
               s['is_locked'] = true;
-              // Nếu KHÔNG phải chính là slot người dùng đang chọn thì mới khóa khả dụng
-              if (_selectedStartTime != startT) {
+              // Nếu slot này KHÔNG nằm trong khoảng giờ mà chính người dùng này đang chọn
+              final isMyHold = _selectedStartTime != null &&
+                  sStart.compareTo(_selectedStartTime!) >= 0 &&
+                  sEnd.compareTo(mySelectedEnd) <= 0;
+              if (!isMyHold) {
                 s['is_available'] = false;
               }
             }
@@ -85,10 +96,14 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     if (mounted && data is Map) {
       final pid = data['pitch_id']?.toString();
       if (pid == widget.pitch.id.toString()) {
-        final startT = data['start_time']?.toString();
+        final startT = data['start_time']?.toString() ?? '';
+        final endT = data['end_time']?.toString() ?? startT;
         setState(() {
           for (var s in _availableSlots) {
-            if (s['start_time'] == startT) {
+            final sStart = s['start_time']?.toString() ?? '';
+            final sEnd = s['end_time']?.toString() ?? '';
+            // Mở khóa tất cả các slot nằm trong khoảng [startT, endT]
+            if (sStart.compareTo(startT) >= 0 && sEnd.compareTo(endT) <= 0) {
               s['is_locked'] = false;
               s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
             }
@@ -939,7 +954,12 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                             final isLocked = slot['is_locked'] == true;
                             final isPast = slot['is_past'] == true;
                             final timeText = slot['start_time'].toString().substring(0, 5);
-                            final isSelected = _selectedStartTime == slot['start_time'];
+                            final selectedEndTime = _selectedStartTime != null
+                                ? _calculateEndTime(_selectedStartTime!, _selectedDuration)
+                                : null;
+                            final isSelected = _selectedStartTime != null &&
+                                slot['start_time'].toString().compareTo(_selectedStartTime!) >= 0 &&
+                                slot['end_time'].toString().compareTo(selectedEndTime!) <= 0;
 
                             Color bgColor = AppColors.background;
                             Color textColor = AppColors.textSecondary;
@@ -954,7 +974,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                               textColor = AppColors.textMuted;
                               border = Border.all(color: Colors.transparent);
                             } else if (isSelected) {
-                              // Slot đang được chính người dùng này chọn -> Màu Xanh chính (Primary)
+                              // Tất cả các slot trong khoảng thời lượng được chọn -> Màu Xanh chính (Primary)
                               bgColor = AppColors.primary;
                               textColor = Colors.white;
                               border = Border.all(color: AppColors.primaryLight, width: 2);
@@ -980,17 +1000,15 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
 
                                       final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-                                      // 1. Bấm lại vào chính slot đang chọn -> HỦY CHỌN (Nhả giữ chỗ về màu xanh)
+                                      // 1. Bấm lại vào bất kỳ slot nào đang chọn -> HỦY CHỌN (Nhả toàn bộ các slot trong ca về màu xanh)
                                       if (isSelected) {
                                         final oldStartTime = _selectedStartTime;
                                         setState(() {
                                           _selectedStartTime = null;
-                                          // Mở khóa cục bộ ngay lập tức trong danh sách
+                                          // Mở khóa cục bộ toàn bộ slot
                                           for (var s in _availableSlots) {
-                                            if (s['start_time'] == oldStartTime) {
-                                              s['is_locked'] = false;
-                                              s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
-                                            }
+                                            s['is_locked'] = false;
+                                            s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
                                           }
                                         });
 
@@ -999,26 +1017,48 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                                             'pitch_id': widget.pitch.id,
                                             'date': dateStr,
                                             'start_time': oldStartTime,
+                                            'release_all': true,
                                           });
                                         }
                                         return;
                                       }
 
-                                      // 2. Chọn một slot mới: Nhả slot cũ trước (chỉ cho phép chọn DUY NHẤT 1 slot)
+                                      // 2. Chọn một slot mới:
+                                      // Kiểm tra xem tất cả các block 30p trong khoảng thời lượng đã chọn có đủ trống liên tục không
+                                      final newEndTime = _calculateEndTime(slot['start_time'], _selectedDuration);
+                                      bool canBookAll = true;
+                                      for (var s in _availableSlots) {
+                                        final sStart = s['start_time']?.toString() ?? '';
+                                        final sEnd = s['end_time']?.toString() ?? '';
+                                        if (sStart.compareTo(slot['start_time'].toString()) >= 0 && sEnd.compareTo(newEndTime) <= 0) {
+                                          if (s['is_booked'] == true || s['is_past'] == true) {
+                                            canBookAll = false;
+                                            break;
+                                          }
+                                        }
+                                      }
+
+                                      if (!canBookAll) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Khung giờ bắt đầu lúc ${timeText} không đủ ${_selectedDuration} phút trống liên tục!'),
+                                            backgroundColor: AppColors.warning,
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                        return;
+                                      }
+
                                       final oldStartTime = _selectedStartTime;
                                       setState(() {
                                         _selectedStartTime = slot['start_time'];
                                         // Nhả slot cũ cục bộ ngay lập tức để không bị kẹt màu vàng
                                         if (oldStartTime != null && oldStartTime != slot['start_time']) {
                                           for (var s in _availableSlots) {
-                                            if (s['start_time'] == oldStartTime) {
-                                              s['is_locked'] = false;
-                                              s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
-                                            }
+                                            s['is_locked'] = false;
+                                            s['is_available'] = (s['is_booked'] != true && s['is_past'] != true);
                                           }
                                         }
-                                        slot['is_locked'] = false;
-                                        slot['is_available'] = true;
                                       });
 
                                       if (oldStartTime != null && oldStartTime != slot['start_time']) {
@@ -1029,13 +1069,12 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                                         });
                                       }
 
-                                      // Phát tín hiệu tạm giữ chỗ (màu vàng) cho slot mới
-                                      final endTime = _calculateEndTime(slot['start_time'], _selectedDuration);
+                                      // Phát tín hiệu tạm giữ chỗ (màu vàng) cho toàn bộ khoảng thời lượng đã chọn
                                       SocketService().holdSlot({
                                         'pitch_id': widget.pitch.id,
                                         'date': dateStr,
                                         'start_time': slot['start_time'],
-                                        'end_time': endTime,
+                                        'end_time': newEndTime,
                                       });
                                     }
                                   : null,

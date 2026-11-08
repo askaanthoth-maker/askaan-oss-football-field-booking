@@ -141,7 +141,8 @@ function StaffDashboard() {
         return {
           ...pitch,
           slots: pitch.slots.map(s => {
-            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+            // Bao phủ toàn bộ các slot 30 phút trong khoảng thời lượng [data.start_time, data.end_time]
+            if (s.start_time < data.end_time && s.end_time > data.start_time) {
               return { ...s, is_locked: true, hold_until: data.hold_until };
             }
             return s;
@@ -157,7 +158,7 @@ function StaffDashboard() {
         return {
           ...pitch,
           slots: pitch.slots.map(s => {
-            if (s.start_time >= data.start_time && s.end_time <= data.end_time) {
+            if (s.start_time < data.end_time && s.end_time > data.start_time) {
               return { ...s, is_locked: false, hold_until: null };
             }
             return s;
@@ -498,23 +499,69 @@ function StaffDashboard() {
       initialTime = nextAvailable;
     }
 
+    const formatTimeWithSeconds = (t) => {
+      if (!t) return '';
+      const parts = String(t).trim().split(':');
+      const h = parts[0].padStart(2, '0');
+      const m = parts[1].padStart(2, '0');
+      return `${h}:${m}:00`;
+    };
+
+    const cleanStart = formatTimeWithSeconds(initialTime);
+    const start5 = cleanStart.substring(0, 5);
+    const initialEndTime = calculateEndTime(start5, 60);
+
     setDeskModal({
       isOpen: true,
       pitchId: pitch.pitch_id,
       pitchName: pitch.pitch_name,
       pitchPrice: pitch.price_default,
-      startTime: initialTime,
+      startTime: start5,
       duration: 60
     });
     setDeskForm({ customer_name: '', customer_phone: '', note: '', payment_status: 'unpaid' });
 
-    // Phát tín hiệu tạm giữ chỗ tại bàn lễ tân để tránh khách online đặt trùng cùng lúc
-    const initialEndTime = calculateEndTime(initialTime, 60);
+    // Phát tín hiệu tạm giữ chỗ tại bàn lễ tân (toàn bộ 60 phút = 2 slot)
     holdSlot({
       pitch_id: pitch.pitch_id,
       date: selectedDate,
-      start_time: `${initialTime}:00`,
-      end_time: `${initialEndTime}:00`
+      start_time: cleanStart,
+      end_time: formatTimeWithSeconds(initialEndTime)
+    });
+  };
+
+  const handleDeskDurationChange = (newDur) => {
+    const dur = Number(newDur);
+    setDeskModal(prev => {
+      const updated = { ...prev, duration: dur };
+      if (prev.isOpen && prev.pitchId) {
+        const cleanStart = formatTimeWithSeconds(prev.startTime);
+        const newEndTime = calculateEndTime(prev.startTime, dur);
+        holdSlot({
+          pitch_id: prev.pitchId,
+          date: selectedDate,
+          start_time: cleanStart,
+          end_time: formatTimeWithSeconds(newEndTime)
+        });
+      }
+      return updated;
+    });
+  };
+
+  const handleDeskStartTimeChange = (newStart) => {
+    setDeskModal(prev => {
+      const updated = { ...prev, startTime: newStart };
+      if (prev.isOpen && prev.pitchId) {
+        const cleanStart = formatTimeWithSeconds(newStart);
+        const newEndTime = calculateEndTime(newStart, prev.duration);
+        holdSlot({
+          pitch_id: prev.pitchId,
+          date: selectedDate,
+          start_time: cleanStart,
+          end_time: formatTimeWithSeconds(newEndTime)
+        });
+      }
+      return updated;
     });
   };
 
@@ -523,7 +570,8 @@ function StaffDashboard() {
       releaseSlot({
         pitch_id: deskModal.pitchId,
         date: selectedDate,
-        start_time: `${deskModal.startTime}:00`
+        start_time: formatTimeWithSeconds(deskModal.startTime),
+        release_all: true
       });
     }
     setDeskModal({ ...deskModal, isOpen: false });
@@ -1305,6 +1353,37 @@ function StaffDashboard() {
                             }
 
                             if (!currentSlot.is_booked) {
+                              // Nếu là các slot đang được nhân viên mở form đặt tại quầy
+                              const isMyDeskSlot = deskModal.isOpen &&
+                                deskModal.pitchId === pitch.pitch_id &&
+                                currentSlot.start_time.substring(0, 5) >= deskModal.startTime &&
+                                currentSlot.end_time.substring(0, 5) <= calculateEndTime(deskModal.startTime, deskModal.duration);
+
+                              if (isMyDeskSlot) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ backgroundColor: '#ecfdf5' }}>
+                                    <div
+                                      className="slot-card"
+                                      style={{
+                                        minHeight: '44px',
+                                        padding: '4px',
+                                        backgroundColor: '#10b981',
+                                        border: '2px solid #059669',
+                                        color: '#ffffff',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        boxShadow: '0 2px 4px rgba(16, 185, 129, 0.3)'
+                                      }}
+                                    >
+                                      <span style={{ fontSize: '10px', fontWeight: 'bold' }}>✓ ĐANG CHỌN</span>
+                                      <span style={{ fontSize: '9px', opacity: 0.95 }}>{deskModal.duration}p</span>
+                                    </div>
+                                  </td>
+                                );
+                              }
+
                               // Nếu slot đang có khách online giữ chỗ tạm thời (TTL 5p)
                               if (currentSlot.is_locked) {
                                 return (
@@ -2063,7 +2142,7 @@ function StaffDashboard() {
                   <label>Giờ bắt đầu:</label>
                   <select
                     value={deskModal.startTime}
-                    onChange={(e) => setDeskModal({ ...deskModal, startTime: e.target.value })}
+                    onChange={(e) => handleDeskStartTimeChange(e.target.value)}
                   >
                     {startOptions.map((t, idx) => {
                       const isPastOpt = isTimeInPast(selectedDate, t);
@@ -2085,7 +2164,7 @@ function StaffDashboard() {
                   <label>Thời lượng thuê:</label>
                   <select
                     value={deskModal.duration}
-                    onChange={(e) => setDeskModal({ ...deskModal, duration: Number(e.target.value) })}
+                    onChange={(e) => handleDeskDurationChange(Number(e.target.value))}
                   >
                     <option value={60}>60 phút (1 tiếng - Tối thiểu)</option>
                     <option value={90}>90 phút (1.5 tiếng)</option>
