@@ -1,0 +1,60 @@
+Chức năng này sẽ hoạt động linh hoạt thông qua Button (Nút bấm), Thẻ giao diện (Card) và Trang Bảng tin/Diễn đàn riêng. Bạn có thể hình dung quy trình vận hành trên Web và App theo từng vị trí hiển thị cụ thể dưới đây:
+
+1. NÚT KÍCH HOẠT VÀ VỊ TRÍ HIỂN THỊ (WHERE & HOW IT LOOKS)
+Chức năng này không đứng độc lập hoàn toàn mà sẽ xuất hiện ở 3 vị trí chính trên Web và App Flutter của bạn:
+
+A. Nút chính trên Thanh Menu / Navigation Bar (Trang Diễn đàn ghép trận)
+Hình thức: 1 Icon hoặc Button ghi rõ "Ghép Trận / Tìm Đối" nằm trên thanh menu chính của Web hoặc thanh điều hướng dưới cùng (Bottom Nav) của App Flutter.
+
+Cách hoạt động: Bấm vào đây sẽ mở ra một Bảng tin (Feed) – giao diện lướt xem danh sách các kèo bóng đá đang tìm đối hoặc tìm người, giống như lướt bài đăng trên Bảng tin Facebook hay Chợ Tốt.
+
+B. Nút kích hoạt ngay sau khi Đặt sân thành công (Tự động gợi ý)
+Hình thức: Khi người dùng hoàn tất đặt sân và thanh toán xong, tại màn hình "Xác nhận đặt sân thành công", hệ thống sẽ hiện ra một Popup/Modal hoặc một Button nổi bật:
+
+🔘 "Bạn chưa có đội đá cùng? Bấm để Đăng tin tìm đối thủ cho trận này!"
+
+Cách hoạt động: Khi người dùng bấm vào Button này, hệ thống sẽ tự lấy thông tin (Tên sân, Ngày, Giờ) điền sẵn vào form, người dùng chỉ cần chọn kiểu chia tiền (50/50, Thua chịu...) rồi bấm Đăng.
+
+C. Nút bấm trên từng Tab Chi tiết Sân bóng
+Hình thức: Khi khách hàng vào xem thông tin của một sân cụ thể (ví dụ: Sân bóng A), bên cạnh nút "Đặt sân" sẽ có thêm một Button phụ:
+
+🔘 "Xem danh sách các đội đang tìm đối tại Sân A"
+
+Cách hoạt động: Giúp người dùng lọc nhanh xem sân đó trong ngày hôm nay có đội nào đang cần người/cần đối không để "ké" lịch.
+
+2. CÁCH CÁC THẺ BÀI ĐĂNG (CARDS) HOẠT ĐỘNG TRÊN MÀN HÌNH
+Khi vào trang Bảng tin ghép trận, mỗi bài đăng sẽ hiển thị dưới dạng một Thẻ thông tin (Card) rất trực quan:
+
+Plaintext
+┌──────────────────────────────────────────────────────────┐
+│ [CẦN TÌM ĐỐI THỦ] - Sân bóng Thống Nhất                  │
+│ 📅 19:00 - 20:30 (Thứ 6, 15/11)                          │
+│ 💰 Kèo tiền sân: Chia đôi (50/50)                        │
+│ ⚽ Trình độ: Trung bình (Tránh xoạc, đá vui vẻ)           │
+│ 👤 Người đăng: Nguyễn Văn A                              │
+│                                                          │
+│  [ 🟢 Nhắn Zalo ]   [ 🔵 Messenger ]   [ 📞 Gọi SĐT ]   │
+└──────────────────────────────────────────────────────────┘
+Các Nút thao tác trực tiếp trên Thẻ bài đăng:
+Nút "Nhắn Zalo" (hoặc Quét mã QR):
+
+Trên App Flutter: Bấm vào nút sẽ tự chuyển hướng (Deep Link) mở ứng dụng Zalo trên điện thoại và nhảy thẳng vào đoạn chat với số điện thoại của chủ bài đăng.
+
+Trên Web (Visual Studio / Node.js): Bấm vào sẽ mở tab mới đến zalo.me/sdt hoặc hiển thị mã QR Zalo để dùng điện thoại quét.
+
+Nút "Nhắn Messenger / Facebook":
+
+Bấm vào sẽ tự động mở ứng dụng Facebook / Messenger dẫn đến Profile của chủ bài đăng.
+
+Nút "Gọi điện" (Chỉ áp dụng tốt nhất cho App Flutter):
+
+Bấm vào sẽ mở giao diện bàn phím cuộc gọi của điện thoại và điền sẵn SĐT để gọi luôn.
+
+3. TÓM TẮT LUỒNG HOẠT ĐỘNG ĐƠN GIẢN
+Đăng tin: Người dùng bấm Nút "＋ Đăng tin ghép" -> Điền thông tin -> Bấm Đăng.
+
+Tìm tin: Người dùng khác lướt Bảng tin -> Dùng Thanh lọc (Filter) chọn ngày/sân bóng muốn tìm.
+
+Chốt kèo: Bấm Nút Zalo / Gọi điện trực tiếp trên thẻ -> Hai bên tự nhắn tin chốt kèo ngoài ứng dụng.
+
+Đóng tin: Khi đã tìm đủ đối, chủ bài đăng bấm nút "Đã tìm thấy đối" trên bài của mình -> Bài đăng chuyển sang màu xám mờ (Đã đóng).

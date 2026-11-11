@@ -21,7 +21,7 @@ function ProtectedRoute({ children, allowedRoles }) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/staff" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;
@@ -35,12 +35,12 @@ function App() {
           <Routes>
           {/* Tuyến đường công khai & đặt sân cho Khách hàng */}
           <Route path="/" element={<HomePage />} />
-          <Route path="/customer/auth" element={<CustomerAuthPage />} />
+          <Route path="/customer/auth" element={<Navigate to="/login" replace />} />
           <Route path="/booking" element={<CustomerBookingPage />} />
           <Route path="/my-bookings" element={<CustomerHistoryPage />} />
           <Route path="/customer/history" element={<CustomerHistoryPage />} />
 
-          {/* Đăng nhập nội bộ (Admin / Staff) */}
+          {/* Đăng nhập thông minh duy nhất (Universal Login) */}
           <Route path="/login" element={<LoginPage />} />
 
           {/* Tuyến đường Quản trị nội bộ */}

@@ -17,6 +17,7 @@ router.post('/', verifyToken, (req, res, next) => {
 router.get('/my', verifyToken, requireRole(['customer']), bookingController.getMyBookings);
 router.get('/:id', verifyToken, bookingController.getBookingDetail);
 router.patch('/:id/cancel', verifyToken, requireRole(['customer']), bookingController.cancelMyBooking);
+router.post('/:id/extend', verifyToken, bookingController.extendBooking);
 
 // 3. Tuyến đường dành cho Quản trị viên & Nhân viên (Admin & Staff)
 router.post('/desk', verifyToken, requireRole(['admin', 'staff']), bookingController.createDeskBooking);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
@@ -99,6 +99,62 @@ function CustomerBookingPage() {
     startTime: '18:00',
     duration: 60
   });
+
+  // Quản lý Tiện Ích & Dịch Vụ đính kèm đơn đặt sân (Phase 16)
+  const [availableServices, setAvailableServices] = useState([]);
+  const [selectedServices, setSelectedServices] = useState({}); // { [serviceId]: quantity }
+  const [serviceCategory, setServiceCategory] = useState('all');
+  const [isServicesOpen, setIsServicesOpen] = useState(true);
+
+  useEffect(() => {
+    const fetchServices = async () => {
+      try {
+        const res = await axiosClient.get('/services');
+        if (res.data.success) {
+          setAvailableServices(res.data.data.filter(s => s.is_active === 1));
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải danh sách tiện ích dịch vụ:', err);
+      }
+    };
+    fetchServices();
+  }, []);
+
+  const handleUpdateServiceQty = (serviceId, delta) => {
+    setSelectedServices(prev => {
+      const current = prev[serviceId] || 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        const copy = { ...prev };
+        delete copy[serviceId];
+        return copy;
+      }
+      return { ...prev, [serviceId]: next };
+    });
+  };
+
+  const totalServiceCost = useMemo(() => {
+    let sum = 0;
+    for (const s of availableServices) {
+      const qty = selectedServices[s.id] || 0;
+      if (qty > 0) {
+        sum += Number(s.price) * qty;
+      }
+    }
+    return sum;
+  }, [availableServices, selectedServices]);
+
+  const totalSelectedServiceItems = useMemo(() => {
+    return Object.values(selectedServices).reduce((sum, q) => sum + q, 0);
+  }, [selectedServices]);
+
+  const filteredServices = useMemo(() => {
+    return availableServices.filter(s => {
+      if (serviceCategory === 'all') return true;
+      if (serviceCategory === 'fnb') return ['fnb', 'drink', 'snack'].includes(s.category);
+      return s.category === serviceCategory;
+    });
+  }, [availableServices, serviceCategory]);
 
   const [form, setForm] = useState({
     customer_name: customerInfo.full_name || '',
@@ -321,6 +377,8 @@ function CustomerBookingPage() {
     const start5 = cleanStart.substring(0, 5);
     const initialEndTime = calculateEndTime(start5, 60);
 
+    setSelectedServices({});
+    setIsServicesOpen(true);
     setBookingModal({
       isOpen: true,
       pitchId: pitch.pitch_id,
@@ -404,6 +462,7 @@ function CustomerBookingPage() {
         release_all: true
       });
     }
+    setSelectedServices({});
     setBookingModal({ ...bookingModal, isOpen: false });
   };
 
@@ -502,6 +561,10 @@ function CustomerBookingPage() {
     try {
       const endTime = calculateEndTime(bookingModal.startTime, bookingModal.duration);
 
+      const servicesPayload = Object.entries(selectedServices)
+        .filter(([_, qty]) => qty > 0)
+        .map(([id, qty]) => ({ service_id: Number(id), quantity: qty }));
+
       const payload = {
         pitch_id: bookingModal.pitchId,
         booking_date: selectedDate,
@@ -509,16 +572,19 @@ function CustomerBookingPage() {
         end_time: `${endTime}:00`,
         customer_name: form.customer_name,
         customer_phone: form.customer_phone,
-        note: form.note
+        note: form.note,
+        services: servicesPayload
       };
 
       const res = await axiosClient.post('/bookings/online', payload);
       if (res.data.success) {
+        setSelectedServices({});
         setBookingModal({ ...bookingModal, isOpen: false });
         fetchAvailability();
+        const confirmedTotal = res.data.data?.total_price || (estimated.total + totalServiceCost);
         const goToHistory = await confirm({
           title: '🎉 Đặt sân thành công!',
-          message: `Ca đá của bạn: ${bookingModal.startTime} - ${endTime}.\nTổng tiền: ${res.data.data.total_price.toLocaleString('vi-VN')} đ.\n\nBạn có muốn chuyển sang trang xem "Lịch Sử Đơn Đặt" ngay bây giờ không?`,
+          message: `Ca đá của bạn: ${bookingModal.startTime} - ${endTime}.\nTổng thanh toán: ${confirmedTotal.toLocaleString('vi-VN')} đ.\n\nBạn có muốn chuyển sang trang xem "Lịch Sử Đơn Đặt" ngay bây giờ không?`,
           type: 'success',
           confirmText: 'Xem lịch sử đơn',
           cancelText: 'Ở lại trang này',
@@ -537,6 +603,7 @@ function CustomerBookingPage() {
   };
 
   const estimated = getEstimatedPrice();
+  const grandTotal = (estimated.total || 0) + totalServiceCost;
 
   return (
     <div className="app-container">
@@ -944,6 +1011,271 @@ function CustomerBookingPage() {
                 </div>
               </div>
 
+              <div className="form-group">
+                <label>Họ tên người đặt:</label>
+                <input
+                  type="text"
+                  required
+                  value={form.customer_name}
+                  onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Số điện thoại liên hệ:</label>
+                <input
+                  type="text"
+                  required
+                  value={form.customer_phone}
+                  onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Ghi chú trận đấu (Tùy chọn):</label>
+                <input
+                  type="text"
+                  placeholder="Ví dụ: Xin chuẩn bị sân sớm 5 phút, hỗ trợ xếp đội hình..."
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                />
+              </div>
+
+              {/* KHU VỰC CHỌN TIỆN ÍCH & DỊCH VỤ THÊM (PHASE 16) */}
+              <div style={{
+                marginTop: '16px',
+                marginBottom: '16px',
+                borderRadius: '12px',
+                border: '1.5px solid #cbd5e1',
+                backgroundColor: '#f8fafc',
+                overflow: 'hidden'
+              }}>
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    backgroundColor: '#f1f5f9',
+                    borderBottom: isServicesOpen ? '1px solid #e2e8f0' : 'none',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none'
+                  }}
+                  onClick={() => setIsServicesOpen(!isServicesOpen)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '16px' }}>🥤</span>
+                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#0f172a' }}>
+                      Tiện Ích & Dịch Vụ Đặt Kèm (Tùy chọn)
+                    </span>
+                    {totalSelectedServiceItems > 0 && (
+                      <span style={{
+                        backgroundColor: '#10b981',
+                        color: 'white',
+                        fontSize: '11px',
+                        fontWeight: 'bold',
+                        padding: '2px 8px',
+                        borderRadius: '999px'
+                      }}>
+                        Đã chọn {totalSelectedServiceItems} món (+{totalServiceCost.toLocaleString('vi-VN')} đ)
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>
+                    {isServicesOpen ? '▲ Thu gọn' : '▼ Chọn thêm dịch vụ'}
+                  </span>
+                </div>
+
+                {isServicesOpen && (
+                  <div style={{ padding: '12px 14px' }}>
+                    {/* Category Tabs */}
+                    <div style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '6px',
+                      marginBottom: '12px'
+                    }}>
+                      {[
+                        { id: 'all', label: 'Tất cả' },
+                        { id: 'rental', label: '🎽 Dụng cụ' },
+                        { id: 'fnb', label: '🥤 Nước & Đồ ăn' },
+                        { id: 'medical', label: '🩹 Y tế' },
+                        { id: 'event', label: '🏆 Trọng tài & Media' }
+                      ].map(cat => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setServiceCategory(cat.id)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '20px',
+                            border: serviceCategory === cat.id ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                            backgroundColor: serviceCategory === cat.id ? '#ecfdf5' : 'white',
+                            color: serviceCategory === cat.id ? '#059669' : '#475569',
+                            fontSize: '12px',
+                            fontWeight: serviceCategory === cat.id ? '700' : '500',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Services List / Grid */}
+                    <div style={{
+                      maxHeight: '210px',
+                      overflowY: 'auto',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                      gap: '8px',
+                      paddingRight: '4px'
+                    }}>
+                      {filteredServices.length === 0 ? (
+                        <div style={{ color: '#94a3b8', fontSize: '12px', textAlign: 'center', gridColumn: '1 / -1', padding: '12px' }}>
+                          Không có dịch vụ nào trong mục này.
+                        </div>
+                      ) : (
+                        filteredServices.map(item => {
+                          const qty = selectedServices[item.id] || 0;
+                          const isSelected = qty > 0;
+                          return (
+                            <div
+                              key={item.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '8px 10px',
+                                borderRadius: '8px',
+                                backgroundColor: isSelected ? '#ecfdf5' : 'white',
+                                border: isSelected ? '1.5px solid #10b981' : '1px solid #e2e8f0',
+                                boxShadow: isSelected ? '0 1px 3px rgba(16,185,129,0.1)' : 'none',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1, marginRight: '8px' }}>
+                                <div style={{
+                                  fontSize: '12px',
+                                  fontWeight: isSelected ? '700' : '600',
+                                  color: isSelected ? '#064e3b' : '#1e293b',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis'
+                                }}>
+                                  {item.name}
+                                </div>
+                                <div style={{ fontSize: '11px', color: isSelected ? '#059669' : '#64748b' }}>
+                                  {Number(item.price).toLocaleString('vi-VN')} đ / {item.unit}
+                                </div>
+                              </div>
+
+                              {/* Counter Stepper */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                {isSelected ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateServiceQty(item.id, -1)}
+                                      style={{
+                                        width: '26px',
+                                        height: '26px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #cbd5e1',
+                                        backgroundColor: 'white',
+                                        color: '#475569',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '14px'
+                                      }}
+                                    >
+                                      -
+                                    </button>
+                                    <span style={{
+                                      fontSize: '13px',
+                                      fontWeight: '700',
+                                      color: '#064e3b',
+                                      minWidth: '20px',
+                                      textAlign: 'center'
+                                    }}>
+                                      {qty}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateServiceQty(item.id, 1)}
+                                      style={{
+                                        width: '26px',
+                                        height: '26px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #10b981',
+                                        backgroundColor: '#10b981',
+                                        color: 'white',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '14px'
+                                      }}
+                                    >
+                                      +
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateServiceQty(item.id, 1)}
+                                    style={{
+                                      padding: '4px 10px',
+                                      borderRadius: '6px',
+                                      border: '1px solid #cbd5e1',
+                                      backgroundColor: 'white',
+                                      color: '#334155',
+                                      fontSize: '12px',
+                                      fontWeight: '600',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    + Thêm
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Selected Items Summary if any */}
+                    {totalSelectedServiceItems > 0 && (
+                      <div style={{
+                        marginTop: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        backgroundColor: '#ecfdf5',
+                        border: '1px dashed #10b981',
+                        fontSize: '12px',
+                        color: '#064e3b'
+                      }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '2px' }}>
+                          🛒 Tiện ích đã chọn ({totalSelectedServiceItems} món):
+                        </div>
+                        <div style={{ color: '#047857' }}>
+                          {availableServices
+                            .filter(s => (selectedServices[s.id] || 0) > 0)
+                            .map(s => `${selectedServices[s.id]}x ${s.name}`)
+                            .join(' • ')}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* KHỐI TÍNH SẴN GIÁ TIỀN RÕ RÀNG */}
               <div style={{
                 background: '#ecfdf5',
@@ -978,44 +1310,33 @@ function CustomerBookingPage() {
                   paddingTop: '8px',
                   borderTop: '1px dashed #a7f3d0',
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
+                  flexDirection: 'column',
+                  gap: '4px'
                 }}>
-                  <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#064e3b' }}>TỔNG TIỀN TẠM TÍNH:</span>
-                  <span style={{ fontSize: '20px', fontWeight: '900', color: '#059669' }}>
-                    {estimated.total.toLocaleString('vi-VN')} đ
-                  </span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#064e3b' }}>
+                    <span>⚽ Tiền thuê sân:</span>
+                    <span style={{ fontWeight: '600' }}>{estimated.total.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  {totalServiceCost > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#059669' }}>
+                      <span>🥤 Tiền tiện ích & dịch vụ ({totalSelectedServiceItems} món):</span>
+                      <span style={{ fontWeight: '700' }}>+{totalServiceCost.toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  )}
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingTop: '6px',
+                    marginTop: '2px',
+                    borderTop: '1px solid #a7f3d0'
+                  }}>
+                    <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#064e3b' }}>TỔNG TIỀN TẠM TÍNH:</span>
+                    <span style={{ fontSize: '20px', fontWeight: '900', color: '#059669' }}>
+                      {grandTotal.toLocaleString('vi-VN')} đ
+                    </span>
+                  </div>
                 </div>
-              </div>
-
-              <div className="form-group">
-                <label>Họ tên người đặt:</label>
-                <input
-                  type="text"
-                  required
-                  value={form.customer_name}
-                  onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Số điện thoại liên hệ:</label>
-                <input
-                  type="text"
-                  required
-                  value={form.customer_phone}
-                  onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Ghi chú:</label>
-                <input
-                  type="text"
-                  placeholder="Yêu cầu áo bib, chuẩn bị bóng..."
-                  value={form.note}
-                  onChange={(e) => setForm({ ...form, note: e.target.value })}
-                />
               </div>
 
               {/* CẢNH BÁO NẾU VI PHẠM QUY TẮC NGHIỆP VỤ BR-BOOKING-01 -> BR-BOOKING-05 */}
@@ -1049,7 +1370,7 @@ function CustomerBookingPage() {
                   }}
                   title={!bookingValidation.isValid ? bookingValidation.message : ''}
                 >
-                  Xác Nhận Đặt Sân ({estimated.total.toLocaleString('vi-VN')} đ)
+                  Xác Nhận Đặt Sân ({grandTotal.toLocaleString('vi-VN')} đ)
                 </button>
               </div>
             </form>

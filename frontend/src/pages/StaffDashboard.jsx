@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
 import PitchDetailModal from '../components/PitchDetailModal';
 import QrCameraScannerModal from '../components/QrCameraScannerModal';
+import ExtendBookingModal from '../components/ExtendBookingModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -80,6 +81,16 @@ function StaffDashboard() {
     bookingData: null,
     servicesOrder: [],
     totalServiceAmount: 0
+  });
+
+  // Modal gia hạn trận đấu (Extend Match / Đá thêm giờ)
+  const [extendModal, setExtendModal] = useState({
+    isOpen: false,
+    booking: null,
+    additionalMinutes: 30,
+    loading: false,
+    conflictError: null,
+    suggestedPitches: []
   });
 
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -992,6 +1003,59 @@ function StaffDashboard() {
     }
   };
 
+  // Mở modal Gia hạn trận đấu
+  const handleOpenExtendModal = (booking) => {
+    setExtendModal({
+      isOpen: true,
+      booking,
+      additionalMinutes: 30,
+      loading: false,
+      conflictError: null,
+      suggestedPitches: []
+    });
+  };
+
+  // Thực hiện gọi API Gia hạn trận đấu
+  const handleSubmitExtend = async (e) => {
+    e.preventDefault();
+    if (!extendModal.booking) return;
+
+    setExtendModal(prev => ({ ...prev, loading: true, conflictError: null, suggestedPitches: [] }));
+    try {
+      const res = await axiosClient.post(`/bookings/${extendModal.booking.id}/extend`, {
+        additional_minutes: extendModal.additionalMinutes
+      });
+
+      if (res.data.success) {
+        await showAlert({
+          title: '🎉 Gia Hạn Thành Công!',
+          message: res.data.message,
+          type: 'success'
+        });
+        setExtendModal(prev => ({ ...prev, isOpen: false }));
+        // Đồng thời cập nhật hoặc đóng actionModal nếu đang mở
+        setActionModal(prev => ({ ...prev, isOpen: false }));
+        fetchAvailability();
+      }
+    } catch (err) {
+      if (err.response?.status === 409 && err.response?.data?.conflict) {
+        setExtendModal(prev => ({
+          ...prev,
+          loading: false,
+          conflictError: err.response.data.message,
+          suggestedPitches: err.response.data.suggested_pitches || []
+        }));
+      } else {
+        await showAlert({
+          title: 'Gia hạn thất bại',
+          message: err.response?.data?.message || 'Có lỗi xảy ra khi gia hạn ca đá.',
+          type: 'danger'
+        });
+        setExtendModal(prev => ({ ...prev, loading: false }));
+      }
+    }
+  };
+
   const deskEstimated = getDeskEstimatedPrice();
 
   return (
@@ -1849,6 +1913,26 @@ function StaffDashboard() {
                               🏁 Hoàn tất
                             </button>
                           )}
+                          {['confirmed', 'checked_in'].includes(b.status) && (
+                            <button
+                              type="button"
+                              style={{
+                                padding: '4px 8px',
+                                fontSize: '11px',
+                                whiteSpace: 'nowrap',
+                                backgroundColor: '#f59e0b',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                              onClick={() => handleOpenExtendModal(b)}
+                              title="Khách muốn đá tiếp - Gia hạn thêm giờ"
+                            >
+                              ⏱️ Gia hạn
+                            </button>
+                          )}
                           {b.status !== 'cancelled' && b.status !== 'completed' && (
                             <button
                               type="button"
@@ -2350,11 +2434,43 @@ function StaffDashboard() {
                   value={selectedServiceId}
                   onChange={(e) => setSelectedServiceId(e.target.value)}
                 >
-                  {servicesList.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                    </option>
-                  ))}
+                  <optgroup label="🎽 DỤNG CỤ CHO THUÊ">
+                    {servicesList.filter(s => s.category === 'rental').map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🥤 ĂN UỐNG & GIẢI KHÁT">
+                    {servicesList.filter(s => s.category === 'fnb' || s.category === 'drink' || s.category === 'snack').map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🩹 Y TẾ & PHỤC HỒI">
+                    {servicesList.filter(s => s.category === 'medical').map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🏆 NHÂN SỰ & GIẢI ĐẤU">
+                    {servicesList.filter(s => s.category === 'event').map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {servicesList.some(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)) && (
+                    <optgroup label="✨ DỊCH VỤ KHÁC">
+                      {servicesList.filter(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)).map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
 
                 <input
@@ -2411,6 +2527,15 @@ function StaffDashboard() {
                 {actionModal.bookingData.status === 'checked_in' && (
                   <button className="btn-action-primary" onClick={() => handleUpdateStatus('completed')}>🏁 Hoàn Tất Ca Đá</button>
                 )}
+                {['confirmed', 'checked_in'].includes(actionModal.bookingData.status) && (
+                  <button
+                    type="button"
+                    style={{ backgroundColor: '#f59e0b', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                    onClick={() => handleOpenExtendModal(actionModal.bookingData)}
+                  >
+                    ⏱️ Gia Hạn Trận Đấu
+                  </button>
+                )}
                 {actionModal.bookingData.status !== 'cancelled' && actionModal.bookingData.status !== 'completed' && (
                   <button className="btn-danger" onClick={() => handleUpdateStatus('cancelled')}>✕ Hủy Đơn</button>
                 )}
@@ -2430,6 +2555,17 @@ function StaffDashboard() {
           </div>
         </div>
       )}
+
+      {/* MODAL GIA HẠN TRẬN ĐẤU (EXTEND MATCH / ĐÁ THÊM GIỜ - PHASE 14 NÂNG CẤP) */}
+      <ExtendBookingModal
+        isOpen={extendModal.isOpen}
+        booking={extendModal.booking}
+        onClose={() => setExtendModal(prev => ({ ...prev, isOpen: false, booking: null }))}
+        onSuccess={() => {
+          setActionModal(prev => ({ ...prev, isOpen: false }));
+          fetchAvailability();
+        }}
+      />
 
       {/* MODAL QUẢN LÝ ẢNH MÔ TẢ GÓC SÂN (PITCH GALLERY) DÀNH CHO NHÂN VIÊN */}
       {galleryModal.isOpen && galleryModal.pitch && (

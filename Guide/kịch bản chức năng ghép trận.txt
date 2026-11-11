@@ -1,0 +1,108 @@
+
+1. PHÂN LOẠI NHU CẦU GHÉP TRẬN (HAI LUỒNG CHÍNH)
+Khi người dùng bấm vào mục "Ghép trận / Tìm bạn đá", hệ thống sẽ cho phép họ chọn 1 trong 2 loại bài đăng:
+
+📌 Luồng 1: Tìm Đội / Tìm Đối Thủ Giao Lưu (Đội vs Đội)
+Dành cho các đội bóng đã có sân hoặc đang cần tìm một đội khác để đá giao hữu.
+
+Hình thức thanh toán tiền sân (Rất quan trọng):
+
+Chia đều (50/50): Hai bên cưa đôi tiền sân.
+
+Thua chịu toàn bộ: Đội thua trận thanh toán toàn bộ tiền sân của buổi hôm đó.
+
+Thua chịu phần hơn: Thỏa thuận chia theo tỷ lệ (ví dụ: 60/40).
+
+Bao sân / Đá hữu nghị: Đội tạo bài đăng tự thanh toán hết, đội khách đến chỉ việc đá giao lưu không mất tiền.
+
+Tiêu chí ghép: Trình độ đội (Yếu/Mới chơi, Trung bình, Khá, Phong trào/Phủ bụi), độ tuổi trung bình, và tính chất trận đấu (vui vẻ, nhẹ nhàng hay đá căng có thưởng).
+
+📌 Luồng 2: Tìm Người Đá Ghép / Tuyển Quân (Cá nhân vào đội)
+Dành cho các đội bóng bị thiếu người (thiếu thủ môn, thiếu hậu vệ, tiền đạo...) hoặc cá nhân rảnh rỗi muốn tìm đội ké.
+
+Hình thức chia tiền: Chia đều đầu người hoặc miễn phí (nếu đội chủ nhà đã bao sân).
+
+Tiêu chí ghép: Vị trí cần tuyển cụ thể (Thủ môn, Trung vệ, Tiền vệ cánh, Tiền đạo...) và trình độ cá nhân.
+
+2. NỘI DUNG CHI TIẾT CỦA MỘT BÀI ĐĂNG (CÁC TRƯỜNG DỮ LIỆU)
+Khi một người dùng đăng tin tìm trận, họ phải điền các thông tin sau để người khác dễ nắm bắt:
+
+Thông tin thời gian & địa điểm:
+
+Tên sân bóng (có thể chọn trực tiếp từ danh sách sân trong hệ thống của bạn).
+
+Ngày đá & Khung giờ cụ thể (Ví dụ: 18:00 - 19:30, ngày 15/11/2026).
+
+Trạng thái sân: Đã đặt sân thành công hoặc Chưa có sân (cần tìm chung).
+
+Loại kèo & Chi phí:
+
+Chọn loại: Tìm Đối hay Tìm Người.
+
+Hình thức chia tiền (50/50, Thua chịu, v.v.).
+
+Dự trù chi phí mỗi bên/mỗi người (Ví dụ: Khoảng 200k - 300k).
+
+Yêu cầu & Ghi chú:
+
+Trình độ mong muốn.
+
+Vị trí cần (nếu là tìm người).
+
+Lời nhắn kèm theo (Ví dụ: "Đội mình chủ yếu U25, đá giữ chân không xoạc thô bạo, đá xong có đi nước nôi nhẹ nhàng").
+
+Thông tin liên lạc (Phần cốt lõi để kết nối):
+
+Link Facebook cá nhân hoặc Fanpage đội.
+
+Số điện thoại / Link Zalo hoặc mã QR Zalo.
+
+(Người xem chỉ cần bấm vào là ứng dụng mở trực tiếp Zalo/Messenger/Cuộc gọi để liên hệ ngay lập tức).
+
+3. LUỒNG TRẢI NGHIỆM NGƯỜI DÙNG (USER FLOW)
+Bước 1: Lướt xem và Tìm kiếm (Bảng tin chung)
+Người dùng mở mục Ghép trận trên Web hoặc App Flutter.
+
+Giao diện hiển thị danh sách các bài đăng mới nhất dạng thẻ (Card).
+
+Bộ lọc (Filter): Cho phép người dùng lọc nhanh theo:
+
+Khu vực / Tên sân.
+
+Ngày đá.
+
+Loại kèo (Tìm đối vs Tìm người).
+
+Mức chi phí.
+
+Bước 2: Tương tác và Liên lạc
+Người dùng lướt thấy kèo phù hợp, bấm vào xem chi tiết bài đăng.
+
+Hệ thống hiển thị rõ thông tin và các nút liên hệ:
+
+Nút "Gọi điện / SMS" (bấm vào gọi trực tiếp trên điện thoại).
+
+Nút "Nhắn tin Zalo" (bấm vào tự động mở app Zalo tới số điện thoại đó).
+
+Nút "Nhắn tin Facebook" (mở link Facebook cá nhân).
+
+Người dùng cũng có thể để lại bình luận ngay dưới bài đăng đó để hỏi thêm chi tiết (Ví dụ: "Sân số mấy vậy bạn ơi?").
+
+Bước 3: Đăng tin nhanh (Dành cho chủ bài đăng)
+Trường hợp thông minh: Nếu người dùng vừa đặt thành công một lịch sân bóng trên hệ thống của bạn, app sẽ hiện ra một gợi ý nhỏ: "Bạn có muốn tạo kèo ghép trận cho lịch sân này không?".
+
+Nếu bấm "Có", hệ thống tự động điền sẵn Tên sân, Ngày và Giờ vào form đăng tin, người dùng chỉ cần chọn hình thức chia tiền và điền link liên hệ là xong (tiết kiệm thời gian gõ phím).
+
+Trường hợp tự do: Người dùng vào mục Đăng tin và tự điền toàn bộ thông tin từ đầu nếu họ tự đặt sân ở chỗ khác hoặc muốn tìm sân chung.
+
+Bước 4: Quản lý tin đăng
+Chủ bài đăng có quyền Sửa hoặc Đóng bài đăng (Đã tìm đủ người / Đã tìm được đối) bất cứ lúc nào. Khi đóng, bài đăng sẽ chuyển sang trạng thái mờ hoặc ẩn đi để người khác không liên hệ làm phiền nữa.
+
+Hệ thống tự động ẩn các bài đăng đã quá giờ đá (hết hạn).
+
+4. QUY ĐỊNH VÀ ĐIỀU KIỆN ĐĂNG BÀI (CHỐNG SPAM)
+Yêu cầu: Người dùng bắt buộc phải đăng nhập tài khoản thì mới được bấm đăng tin hoặc bình luận.
+
+Giới hạn: Mỗi tài khoản chỉ được phép tạo tối đa 3 bài đăng đang hoạt động trong cùng một ngày để tránh tình trạng spam rác bảng tin.
+
+Kiểm duyệt sơ bộ: Nếu có tính năng báo cáo bài đăng (Report), người dùng khác có thể báo cáo các bài đăng lừa đảo hoặc không đúng sự thật để quản trị viên xử lý.

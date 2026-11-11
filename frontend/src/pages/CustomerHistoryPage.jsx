@@ -29,7 +29,7 @@ function CustomerHistoryPage() {
         title: 'Yêu cầu đăng nhập',
         message: 'Vui lòng đăng nhập tài khoản Khách hàng để xem lịch sử đặt sân của bạn!',
         type: 'warning'
-      }).then(() => navigate('/customer/auth'));
+      }).then(() => navigate('/login', { state: { from: '/my-bookings' } }));
       return;
     }
     fetchMyBookings();
@@ -50,7 +50,7 @@ function CustomerHistoryPage() {
           title: 'Hết phiên đăng nhập',
           message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!',
           type: 'warning'
-        }).then(() => navigate('/customer/auth'));
+        }).then(() => navigate('/login', { state: { from: '/my-bookings' } }));
       }
     } finally {
       setLoading(false);

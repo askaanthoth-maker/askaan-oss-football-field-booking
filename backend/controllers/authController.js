@@ -277,10 +277,18 @@ async function customerLogin(req, res) {
         message: 'Đăng nhập thành công.',
         data: {
           token: token,
+          role: 'customer',
           customer: {
             id: customer.id,
             phone: customer.phone,
             username: customer.phone,
+            full_name: customer.full_name,
+            role: 'customer'
+          },
+          user: {
+            id: customer.id,
+            username: customer.phone,
+            phone: customer.phone,
             full_name: customer.full_name,
             role: 'customer'
           }
@@ -327,6 +335,13 @@ async function customerLogin(req, res) {
         message: 'Đăng nhập thành công.',
         data: {
           token: token,
+          role: u.role,
+          user: {
+            id: u.id,
+            username: u.username,
+            full_name: u.full_name,
+            role: u.role
+          },
           customer: {
             id: u.id,
             phone: u.username,
@@ -424,6 +439,259 @@ async function updateStaffShift(req, res) {
   }
 }
 
+// ==============================================================================
+// 9. BỘ API QUÊN MẬT KHẨU & ĐẶT LẠI MẬT KHẨU BẰNG MÃ XÁC THỰC OTP (PHASE 13)
+// ==============================================================================
+
+// Bộ nhớ đệm lưu trữ mã OTP tạm thời: phone -> { otp, expiresAt, verified, customerId }
+const otpStore = new Map();
+
+// Tự động dọn dẹp mã OTP đã hết hạn định kỳ mỗi 10 phút
+setInterval(() => {
+  const now = Date.now();
+  for (const [phone, record] of otpStore.entries()) {
+    if (record.expiresAt < now) {
+      otpStore.delete(phone);
+    }
+  }
+}, 10 * 60 * 1000);
+
+// 9.1 Gửi mã OTP Quên Mật Khẩu
+async function sendForgotPasswordOtp(req, res) {
+  try {
+    const { phone } = req.body;
+
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng cung cấp số điện thoại để nhận mã xác thực OTP.'
+      });
+    }
+
+    const normalizedPhone = phone.trim();
+
+    // 1. Kiểm tra trong bảng customers
+    const [customers] = await pool.query(
+      'SELECT id, phone, full_name, is_active FROM customers WHERE phone = ?',
+      [normalizedPhone]
+    );
+
+    if (customers.length === 0) {
+      // Kiểm tra xem đây có phải tài khoản nội bộ users hay không
+      const [internalUsers] = await pool.query(
+        'SELECT id, username, role FROM users WHERE username = ?',
+        [normalizedPhone]
+      );
+
+      if (internalUsers.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Tài khoản Quản trị / Nhân viên không hỗ trợ tự cấp lại mật khẩu qua OTP. Vui lòng liên hệ Quản trị viên tối cao.'
+        });
+      }
+
+      return res.status(404).json({
+        success: false,
+        message: 'Số điện thoại này chưa được đăng ký tài khoản trên hệ thống.'
+      });
+    }
+
+    const customer = customers[0];
+
+    if (customer.is_active !== 1) {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản khách hàng này đang bị tạm khóa. Vui lòng liên hệ Lễ tân sân bóng.'
+      });
+    }
+
+    // Sinh mã ngẫu nhiên 6 chữ số
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresInSeconds = 300; // 5 phút
+
+    // Lưu vào bộ nhớ tạm
+    otpStore.set(normalizedPhone, {
+      otp,
+      expiresAt: Date.now() + expiresInSeconds * 1000,
+      verified: false,
+      customerId: customer.id
+    });
+
+    // In log nổi bật trên Console Backend phục vụ quan sát & demo
+    console.log('\n======================================================');
+    console.log('[OTP SERVICE] YÊU CẦU CẤP LẠI MẬT KHẨU!');
+    console.log(`-> Khách hàng: ${customer.full_name}`);
+    console.log(`-> Số điện thoại: ${normalizedPhone}`);
+    console.log(`-> MÃ OTP XÁC NHẬN: [ ${otp} ] (Hiệu lực 5 phút)`);
+    console.log('======================================================\n');
+
+    return res.status(200).json({
+      success: true,
+      message: 'Mã xác thực OTP đã được gửi thành công.',
+      data: {
+        phone: normalizedPhone,
+        mock_otp: otp,
+        expires_in_seconds: expiresInSeconds,
+        customer_name: customer.full_name
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi gửi mã OTP: ' + error.message
+    });
+  }
+}
+
+// 9.2 Kiểm tra tính hợp lệ của mã OTP
+async function verifyForgotPasswordOtp(req, res) {
+  try {
+    const { phone, otp } = req.body;
+
+    if (!phone || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng cung cấp đầy đủ số điện thoại và mã OTP.'
+      });
+    }
+
+    const normalizedPhone = phone.trim();
+    const record = otpStore.get(normalizedPhone);
+
+    if (!record || record.expiresAt < Date.now()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã OTP không tồn tại hoặc đã hết hạn (quá 5 phút). Vui lòng bấm gửi lại mã mới.'
+      });
+    }
+
+    if (record.otp !== otp.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã xác thực OTP không chính xác. Vui lòng kiểm tra lại.'
+      });
+    }
+
+    // Đánh dấu mã OTP đã được xác minh thành công
+    record.verified = true;
+
+    return res.status(200).json({
+      success: true,
+      message: 'Xác thực mã OTP thành công! Bạn có thể đặt mật khẩu mới.'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi xác minh mã OTP: ' + error.message
+    });
+  }
+}
+
+// 9.3 Đặt lại mật khẩu mới
+async function resetForgotPassword(req, res) {
+  try {
+    const { phone, otp, new_password } = req.body;
+
+    if (!phone || !otp || !new_password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng điền đầy đủ số điện thoại, mã OTP và mật khẩu mới.'
+      });
+    }
+
+    if (new_password.trim().length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.'
+      });
+    }
+
+    const normalizedPhone = phone.trim();
+    const record = otpStore.get(normalizedPhone);
+
+    if (!record || record.expiresAt < Date.now()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phiên xác thực đã hết hạn. Vui lòng thực hiện lại từ đầu.'
+      });
+    }
+
+    if (record.otp !== otp.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã OTP không khớp.'
+      });
+    }
+
+    // Băm mật khẩu mới bằng bcrypt
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(new_password.trim(), salt);
+
+    // Cập nhật vào CSDL
+    await pool.query(
+      'UPDATE customers SET password = ? WHERE id = ?',
+      [hashedPassword, record.customerId]
+    );
+
+    // Xóa mã OTP khỏi bộ nhớ sau khi hoàn thành
+    otpStore.delete(normalizedPhone);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới.'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi đặt lại mật khẩu: ' + error.message
+    });
+  }
+}
+
+// 9.4 Nhân viên / Admin cấp lại mật khẩu mặc định cho khách hàng tại quầy
+async function staffResetCustomerPassword(req, res) {
+  try {
+    const { phone, customer_id, default_password } = req.body;
+
+    let targetCustomer = null;
+    if (customer_id) {
+      const [rows] = await pool.query('SELECT id, phone, full_name FROM customers WHERE id = ?', [customer_id]);
+      if (rows.length > 0) targetCustomer = rows[0];
+    } else if (phone) {
+      const [rows] = await pool.query('SELECT id, phone, full_name FROM customers WHERE phone = ?', [phone.trim()]);
+      if (rows.length > 0) targetCustomer = rows[0];
+    }
+
+    if (!targetCustomer) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy thông tin khách hàng.'
+      });
+    }
+
+    const newPass = default_password && default_password.trim() ? default_password.trim() : '123456';
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPass, salt);
+
+    await pool.query('UPDATE customers SET password = ? WHERE id = ?', [hashedPassword, targetCustomer.id]);
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã đặt lại mật khẩu của khách hàng "${targetCustomer.full_name}" (${targetCustomer.phone}) về mặc định: "${newPass}".`,
+      data: {
+        customer_id: targetCustomer.id,
+        phone: targetCustomer.phone,
+        default_password: newPass
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi đặt lại mật khẩu: ' + error.message
+    });
+  }
+}
+
 module.exports = {
   login,
   getProfile,
@@ -432,5 +700,9 @@ module.exports = {
   customerLogin,
   getAllStaff,
   deleteStaff,
-  updateStaffShift
+  updateStaffShift,
+  sendForgotPasswordOtp,
+  verifyForgotPasswordOtp,
+  resetForgotPassword,
+  staffResetCustomerPassword
 };

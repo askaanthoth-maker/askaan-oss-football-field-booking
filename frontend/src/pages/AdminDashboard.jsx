@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
+import ExtendBookingModal from '../components/ExtendBookingModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -37,6 +38,12 @@ function AdminDashboard() {
     bookingData: null,
     servicesOrder: [],
     totalServiceAmount: 0
+  });
+
+  // Modal gia hạn trận đấu (Phase 14)
+  const [extendModal, setExtendModal] = useState({
+    isOpen: false,
+    booking: null
   });
 
   // State chỉnh sửa hệ số khung giờ (Ngày thường & Cuối tuần T7/CN)
@@ -91,9 +98,20 @@ function AdminDashboard() {
 
   const [serviceForm, setServiceForm] = useState({
     name: '',
-    category: 'drink',
+    category: 'fnb',
     price: 15000,
     unit: 'chai'
+  });
+
+  // State quản lý & lọc dịch vụ đa danh mục (Phase 15)
+  const [serviceFilterCategory, setServiceFilterCategory] = useState('all');
+  const [editingService, setEditingService] = useState(null);
+  const [editServiceForm, setEditServiceForm] = useState({
+    name: '',
+    category: 'fnb',
+    price: 15000,
+    unit: 'chai',
+    is_active: 1
   });
 
   const { socket, isConnected, on, off } = useSocket();
@@ -125,7 +143,7 @@ function AdminDashboard() {
       const [resBookings, resPitches, resServices, resStaff, resRules] = await Promise.all([
         axiosClient.get('/bookings'),
         axiosClient.get('/pitches?all=true'),
-        axiosClient.get('/services'),
+        axiosClient.get('/services?all=true'),
         axiosClient.get('/auth/staff'),
         axiosClient.get('/pitches/time-rules')
       ]);
@@ -879,14 +897,14 @@ function AdminDashboard() {
     }
   };
 
-  // Thêm dịch vụ
+  // Thêm dịch vụ mới (Lựa chọn [A] - Tự do đặt tên, giá, đơn vị tính)
   const handleCreateService = async (e) => {
     e.preventDefault();
     try {
       const res = await axiosClient.post('/services', serviceForm);
       if (res.data.success) {
-        await showAlert({ title: 'Thành công', message: 'Thêm món tiện ích thành công!', type: 'success' });
-        setServiceForm({ name: '', category: 'drink', price: 15000, unit: 'chai' });
+        await showAlert({ title: 'Thành công', message: res.data.message || 'Thêm dịch vụ thành công!', type: 'success' });
+        setServiceForm({ name: '', category: 'fnb', price: 15000, unit: 'chai' });
         fetchDashboardData();
       }
     } catch (err) {
@@ -894,6 +912,86 @@ function AdminDashboard() {
         title: 'Có lỗi xảy ra',
         message: err.response?.data?.message || 'Lỗi khi thêm tiện ích.',
         type: 'danger',
+      });
+    }
+  };
+
+  // Mở popup chỉnh sửa dịch vụ (Lựa chọn [C])
+  const handleOpenEditService = (s) => {
+    setEditingService(s);
+    setEditServiceForm({
+      name: s.name,
+      category: s.category || 'fnb',
+      price: s.price,
+      unit: s.unit,
+      is_active: s.is_active
+    });
+  };
+
+  // Lưu chỉnh sửa dịch vụ
+  const handleUpdateServiceSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingService) return;
+
+    try {
+      const res = await axiosClient.put(`/services/${editingService.id}`, editServiceForm);
+      if (res.data.success) {
+        await showAlert({ title: 'Thành công', message: res.data.message || 'Cập nhật dịch vụ thành công!', type: 'success' });
+        // Cập nhật ngay trong state hiện tại
+        setServices(prev => prev.map(s => {
+          if (s.id === editingService.id) {
+            return {
+              ...s,
+              name: editServiceForm.name,
+              category: editServiceForm.category,
+              price: editServiceForm.price,
+              unit: editServiceForm.unit,
+              is_active: Number(editServiceForm.is_active)
+            };
+          }
+          return s;
+        }));
+        setEditingService(null);
+        fetchDashboardData();
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Có lỗi xảy ra',
+        message: err.response?.data?.message || 'Lỗi khi cập nhật dịch vụ.',
+        type: 'danger'
+      });
+    }
+  };
+
+  // Bật/Tắt trạng thái hoạt động (Đang bán / Tạm ngưng) (Lựa chọn [C])
+  const handleToggleServiceStatus = async (serviceId) => {
+    // Cập nhật giao diện ngay lập tức (Optimistic Update)
+    setServices(prev => prev.map(s => {
+      if (s.id === serviceId) {
+        const nextActive = Number(s.is_active) === 1 ? 0 : 1;
+        return { ...s, is_active: nextActive };
+      }
+      return s;
+    }));
+
+    try {
+      const res = await axiosClient.patch(`/services/${serviceId}/toggle-status`);
+      if (res.data.success && res.data.data) {
+        // Đồng bộ lại với giá trị server trả về
+        setServices(prev => prev.map(s => {
+          if (s.id === serviceId) {
+            return { ...s, is_active: Number(res.data.data.is_active) };
+          }
+          return s;
+        }));
+      }
+    } catch (err) {
+      // Hoàn tác lại nếu có lỗi xảy ra
+      fetchDashboardData();
+      await showAlert({
+        title: 'Có lỗi xảy ra',
+        message: err.response?.data?.message || 'Không thể đổi trạng thái dịch vụ.',
+        type: 'danger'
       });
     }
   };
@@ -1557,15 +1655,35 @@ function AdminDashboard() {
                                 </button>
                               )}
                               {b.status === 'checked_in' && (
-                                <button
-                                  type="button"
-                                  className="btn-action-primary"
-                                  style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
-                                  onClick={() => handleQuickStatus(b.id, 'completed')}
-                                  title="Kết thúc ca đá, hoàn tất đơn"
-                                >
-                                  🏁 Hoàn tất
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    style={{
+                                      padding: '4px 8px',
+                                      fontSize: '11px',
+                                      whiteSpace: 'nowrap',
+                                      backgroundColor: '#f59e0b',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '4px',
+                                      fontWeight: 'bold',
+                                      cursor: 'pointer'
+                                    }}
+                                    onClick={() => setExtendModal({ isOpen: true, booking: b })}
+                                    title="Gia hạn thêm giờ cho trận đấu đang đá"
+                                  >
+                                    ⏱️ Gia hạn
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-action-primary"
+                                    style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                                    onClick={() => handleQuickStatus(b.id, 'completed')}
+                                    title="Kết thúc ca đá, hoàn tất đơn"
+                                  >
+                                    🏁 Hoàn tất
+                                  </button>
+                                </>
                               )}
                               {b.status !== 'cancelled' && b.status !== 'completed' && (
                                 <button
@@ -2141,75 +2259,308 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 5: SERVICES */}
+        {/* TAB 5: SERVICES (PHASE 15: QUẢN LÝ TIỆN ÍCH ĐA DANH MỤC) */}
         {activeTab === 'services' && (
           <div>
-            <div className="panel-card">
-              <h3 className="panel-title" style={{ marginBottom: '14px' }}>🥤 Danh Mục Quầy Nước & Dịch Vụ</h3>
-              <table className="custom-table">
-                <thead>
-                  <tr>
-                    <th>Tên Món</th>
-                    <th>Loại</th>
-                    <th>Đơn Vị</th>
-                    <th>Đơn Giá</th>
-                    <th style={{ textAlign: 'center', width: '100px' }}>Thao Tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {services.map(s => (
-                    <tr key={s.id}>
-                      <td><b>{s.name}</b></td>
-                      <td>{s.category === 'drink' ? 'Nước uống' : s.category === 'rental' ? 'Thuê đồ' : 'Đồ ăn nhẹ'}</td>
-                      <td>{s.unit}</td>
-                      <td><b style={{ color: '#059669' }}>{Number(s.price).toLocaleString('vi-VN')} đ</b></td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteService(s.id, s.name)}
-                          style={{
-                            backgroundColor: '#ef4444',
-                            color: 'white',
-                            padding: '4px 10px',
-                            fontSize: '12px',
-                            borderRadius: '6px'
-                          }}
-                        >
-                          🗑️ Xóa
-                        </button>
-                      </td>
-                    </tr>
+            {/* THANH LỌC DANH MỤC TIỆN ÍCH */}
+            <div className="panel-card" style={{ marginBottom: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 className="panel-title" style={{ margin: 0 }}>🥤 Quản Lý Quầy Nước & Tiện Ích Dịch Vụ</h3>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748b' }}>
+                    Tự do tạo mới, chỉnh sửa giá và bật/tắt kinh doanh theo 4 nhóm danh mục thực tế
+                  </p>
+                </div>
+
+                {/* BỘ LỌC TAB DANH MỤC */}
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'all', label: `Tất cả (${services.length})` },
+                    { id: 'rental', label: '🎽 Dụng Cụ Thuê' },
+                    { id: 'fnb', label: '🥤 Ăn Uống' },
+                    { id: 'medical', label: '🩹 Y Tế' },
+                    { id: 'event', label: '🏆 Sự Kiện / Trọng Tài' }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setServiceFilterCategory(tab.id)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '20px',
+                        border: serviceFilterCategory === tab.id ? '2px solid #059669' : '1px solid #cbd5e1',
+                        background: serviceFilterCategory === tab.id ? '#ecfdf5' : '#ffffff',
+                        color: serviceFilterCategory === tab.id ? '#064e3b' : '#475569',
+                        fontWeight: serviceFilterCategory === tab.id ? '700' : '500',
+                        fontSize: '12px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
             </div>
 
-            <div className="panel-card" style={{ maxWidth: '500px' }}>
-              <h3 className="panel-title">➕ Thêm Món Vào Quầy</h3>
-              <form onSubmit={handleCreateService} style={{ marginTop: '14px' }}>
-                <div className="form-group">
-                  <label>Tên món / dịch vụ:</label>
-                  <input type="text" required value={serviceForm.name} onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label>Phân loại:</label>
-                  <select value={serviceForm.category} onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })}>
-                    <option value="drink">Nước uống</option>
-                    <option value="rental">Thuê đồ (Áo bib, bóng...)</option>
-                    <option value="snack">Đồ ăn nhẹ</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Đơn giá (VNĐ):</label>
-                  <input type="number" required value={serviceForm.price} onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label>Đơn vị tính:</label>
-                  <input type="text" required placeholder="chai, lon, bộ, quả..." value={serviceForm.unit} onChange={(e) => setServiceForm({ ...serviceForm, unit: e.target.value })} />
-                </div>
-                <button type="submit" className="btn-action-primary">Lưu Món</button>
-              </form>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: '20px', alignItems: 'start' }}>
+              {/* BẢNG DANH SÁCH DỊCH VỤ */}
+              <div className="panel-card">
+                <table className="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Tên Dịch Vụ / Món</th>
+                      <th>Phân Loại</th>
+                      <th>Đơn Vị Tính</th>
+                      <th>Đơn Giá</th>
+                      <th style={{ textAlign: 'center' }}>Trạng Thái</th>
+                      <th style={{ textAlign: 'center', width: '120px' }}>Thao Tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {services
+                      .filter(s => {
+                        if (serviceFilterCategory === 'all') return true;
+                        if (serviceFilterCategory === 'fnb') return s.category === 'fnb' || s.category === 'drink' || s.category === 'snack';
+                        return s.category === serviceFilterCategory;
+                      })
+                      .map(s => (
+                        <tr key={s.id} style={{ opacity: s.is_active === 0 ? 0.6 : 1 }}>
+                          <td>
+                            <b>{s.name}</b>
+                            {s.is_active === 0 && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#94a3b8' }}>(Tạm ngưng)</span>}
+                          </td>
+                          <td>
+                            {s.category === 'rental' && (
+                              <span style={{ background: '#e0e7ff', color: '#3730a3', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
+                                🎽 Dụng Cụ Thuê
+                              </span>
+                            )}
+                            {(s.category === 'fnb' || s.category === 'drink' || s.category === 'snack') && (
+                              <span style={{ background: '#ecfdf5', color: '#065f46', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
+                                🥤 Ăn Uống & Giải Khát
+                              </span>
+                            )}
+                            {s.category === 'medical' && (
+                              <span style={{ background: '#fef2f2', color: '#991b1b', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
+                                🩹 Y Tế Phục Hồi
+                              </span>
+                            )}
+                            {s.category === 'event' && (
+                              <span style={{ background: '#fef3c7', color: '#92400e', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
+                                🏆 Trọng Tài & Sự Kiện
+                              </span>
+                            )}
+                            {!['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category) && (
+                              <span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
+                                {s.category}
+                              </span>
+                            )}
+                          </td>
+                          <td><code>{s.unit}</code></td>
+                          <td><b style={{ color: '#059669' }}>{Number(s.price).toLocaleString('vi-VN')} đ</b></td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleServiceStatus(s.id)}
+                              title={s.is_active === 1 ? 'Bấm để tạm ngưng món này khi hết hàng' : 'Bấm để mở bán lại'}
+                              style={{
+                                background: s.is_active === 1 ? '#ecfdf5' : '#f1f5f9',
+                                color: s.is_active === 1 ? '#047857' : '#64748b',
+                                border: s.is_active === 1 ? '1px solid #10b981' : '1px solid #cbd5e1',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                fontSize: '11px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {s.is_active === 1 ? '🟢 Đang Bán' : '⏸️ Tạm Ngưng'}
+                            </button>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditService(s)}
+                                style={{
+                                  backgroundColor: '#3b82f6',
+                                  color: 'white',
+                                  border: 'none',
+                                  padding: '4px 8px',
+                                  fontSize: '11px',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer'
+                                }}
+                                title="Chỉnh sửa thông tin món"
+                              >
+                                ✏️ Sửa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteService(s.id, s.name)}
+                                style={{
+                                  backgroundColor: '#ef4444',
+                                  color: 'white',
+                                  border: 'none',
+                                  padding: '4px 8px',
+                                  fontSize: '11px',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer'
+                                }}
+                                title="Xóa món"
+                              >
+                                🗑️ Xóa
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* FORM THÊM MÓN VÀO QUẦY (LỰA CHỌN [A]) */}
+              <div className="panel-card">
+                <h3 className="panel-title">➕ Thêm Món Vào Quầy</h3>
+                <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 14px 0' }}>
+                  Admin tự do đặt tên, giá và đơn vị tính tùy mặt hàng
+                </p>
+
+                <form onSubmit={handleCreateService}>
+                  <div className="form-group" style={{ marginBottom: '12px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Tên món / dịch vụ:</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ví dụ: Áo bib, Nước suối, Thuê trọng tài..."
+                      value={serviceForm.name}
+                      onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: '12px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Phân loại danh mục:</label>
+                    <select
+                      value={serviceForm.category}
+                      onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })}
+                    >
+                      <option value="rental">🎽 Dụng Cụ Cho Thuê (Áo bib, bóng...)</option>
+                      <option value="fnb">🥤 Ăn Uống & Giải Khát (Nước, mì, snack...)</option>
+                      <option value="medical">🩹 Y Tế & Phục Hồi (Băng keo, xịt lạnh...)</option>
+                      <option value="event">🏆 Nhân Sự & Giải Đấu (Trọng tài, Livestream...)</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: '12px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Đơn giá (VNĐ):</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      step={1000}
+                      placeholder="Ví dụ: 15000, 30000, 250000..."
+                      value={serviceForm.price}
+                      onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: '16px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Đơn vị tính:</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="chai, lon, bộ/trận, quả/trận, cuộn, trận, giờ, giải..."
+                      value={serviceForm.unit}
+                      onChange={(e) => setServiceForm({ ...serviceForm, unit: e.target.value })}
+                    />
+                  </div>
+
+                  <button type="submit" className="btn-action-primary" style={{ width: '100%', padding: '10px' }}>
+                    💾 Lưu Dịch Vụ Mới
+                  </button>
+                </form>
+              </div>
             </div>
+
+            {/* MODAL CHỈNH SỬA DỊCH VỤ (LỰA CHỌN [C]) */}
+            {editingService && (
+              <div className="modal-overlay" style={{ zIndex: 9999 }}>
+                <div className="modal-box" style={{ maxWidth: '440px' }}>
+                  <div className="modal-header">
+                    <h3 style={{ margin: 0, color: '#064e3b' }}>✏️ Chỉnh Sửa Dịch Vụ</h3>
+                    <button className="btn-close" onClick={() => setEditingService(null)}>&times;</button>
+                  </div>
+
+                  <form onSubmit={handleUpdateServiceSubmit}>
+                    <div className="form-group" style={{ marginBottom: '12px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Tên món / dịch vụ:</label>
+                      <input
+                        type="text"
+                        required
+                        value={editServiceForm.name}
+                        onChange={(e) => setEditServiceForm({ ...editServiceForm, name: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '12px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Phân loại:</label>
+                      <select
+                        value={editServiceForm.category}
+                        onChange={(e) => setEditServiceForm({ ...editServiceForm, category: e.target.value })}
+                      >
+                        <option value="rental">🎽 Dụng Cụ Cho Thuê (Áo bib, bóng...)</option>
+                        <option value="fnb">🥤 Ăn Uống & Giải Khát (Nước, mì, snack...)</option>
+                        <option value="medical">🩹 Y Tế & Phục Hồi (Băng keo, xịt lạnh...)</option>
+                        <option value="event">🏆 Nhân Sự & Giải Đấu (Trọng tài, Livestream...)</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '12px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Đơn giá (VNĐ):</label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        step={1000}
+                        value={editServiceForm.price}
+                        onChange={(e) => setEditServiceForm({ ...editServiceForm, price: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '14px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Đơn vị tính:</label>
+                      <input
+                        type="text"
+                        required
+                        value={editServiceForm.unit}
+                        onChange={(e) => setEditServiceForm({ ...editServiceForm, unit: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '18px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Trạng thái hoạt động:</label>
+                      <select
+                        value={String(editServiceForm.is_active ?? 1)}
+                        onChange={(e) => setEditServiceForm({ ...editServiceForm, is_active: Number(e.target.value) })}
+                      >
+                        <option value="1">🟢 Đang Bán (Hiển thị tại quầy & web)</option>
+                        <option value="0">⏸️ Tạm Ngưng (Ẩn khỏi quầy khi hết hàng)</option>
+                      </select>
+                    </div>
+
+                    <div className="modal-actions">
+                      <button type="button" className="btn-secondary" onClick={() => setEditingService(null)}>
+                        Hủy
+                      </button>
+                      <button type="submit" className="btn-action-primary">
+                        💾 Lưu Cập Nhật
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2686,9 +3037,25 @@ function AdminDashboard() {
                   </button>
                 )}
                 {detailModal.bookingData.status === 'checked_in' && (
-                  <button className="btn-action-primary" onClick={() => handleQuickStatus(detailModal.bookingId, 'completed')}>
-                    🏁 Hoàn Tất Ca Đá
-                  </button>
+                  <>
+                    <button
+                      style={{
+                        backgroundColor: '#f59e0b',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '8px 14px',
+                        fontWeight: 'bold',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => setExtendModal({ isOpen: true, booking: detailModal.bookingData })}
+                    >
+                      ⏱️ Gia Hạn Trận Đấu
+                    </button>
+                    <button className="btn-action-primary" onClick={() => handleQuickStatus(detailModal.bookingId, 'completed')}>
+                      🏁 Hoàn Tất Ca Đá
+                    </button>
+                  </>
                 )}
                 {detailModal.bookingData.status !== 'cancelled' && detailModal.bookingData.status !== 'completed' && (
                   <button className="btn-danger" onClick={() => handleQuickStatus(detailModal.bookingId, 'cancelled')}>
@@ -2719,6 +3086,19 @@ function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {/* MODAL GIA HẠN TRẬN ĐẤU THAO TÁC NHANH TRÊN ADMIN (PHASE 14) */}
+      <ExtendBookingModal
+        isOpen={extendModal.isOpen}
+        booking={extendModal.booking}
+        onClose={() => setExtendModal({ isOpen: false, booking: null })}
+        onSuccess={() => {
+          fetchDashboardData();
+          if (detailModal.isOpen && detailModal.bookingId === extendModal.booking?.id) {
+            handleOpenDetailModal(extendModal.booking.id);
+          }
+        }}
+      />
       </main>
     </div>
   );

@@ -255,6 +255,31 @@ function broadcastBookingCancelled(data) {
   console.log(`📡 [BROADCAST] booking_cancelled tới ${room}: Sân #${payload.pitch_id} (${payload.start_time} - ${payload.end_time})`);
 }
 
+// 2.1 Phát sóng khi gia hạn trận đấu thành công (Tô màu ĐỎ cho các slot vừa gia hạn thêm)
+function broadcastBookingExtended(data) {
+  if (!io) return;
+  const date = data.date || data.booking_date;
+  const room = `pitch_channel_${date}`;
+  const payload = {
+    ...data,
+    date,
+    booking_date: date
+  };
+
+  // Bắn sự kiện booking_extended cho các Client nghe riêng
+  io.to(room).emit('booking_extended', payload);
+
+  // Đồng thời bắn booking_created cho khoảng thời gian gia hạn [old_end_time, new_end_time]
+  // để toàn bộ Web và App tự động tô màu ĐỎ cho các ô mới mà không cần F5
+  io.to(room).emit('booking_created', {
+    ...payload,
+    start_time: data.old_end_time,
+    end_time: data.new_end_time
+  });
+
+  console.log(`📡 [BROADCAST] booking_extended tới ${room}: Sân #${payload.pitch_id} (${payload.old_end_time} -> ${payload.new_end_time})`);
+}
+
 // 3. Phát sóng khi nhân viên quét mã QR Check-in thành công
 function broadcastCheckInSuccess(data) {
   if (!io) return;
@@ -286,6 +311,7 @@ module.exports = {
   releaseHold,
   broadcastBookingCreated,
   broadcastBookingCancelled,
+  broadcastBookingExtended,
   broadcastCheckInSuccess,
   broadcastPitchStatusChanged
 };

@@ -122,6 +122,202 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     );
   }
 
+  void _openAdminExtendDialog(dynamic bookingId, String pitchName, String currentEndTime) {
+    int selectedMinutes = 30;
+    bool isSubmitting = false;
+    String? conflictError;
+    List<dynamic> suggestedPitches = [];
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final end5 = currentEndTime.length >= 5 ? currentEndTime.substring(0, 5) : currentEndTime;
+
+            return AlertDialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Row(
+                children: [
+                  const Icon(Icons.more_time, color: Colors.orange),
+                  const SizedBox(width: 8),
+                  Text('Gia Hạn #$bookingId', style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Sân: $pitchName (Đang đá đến: $end5)', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    const SizedBox(height: 14),
+                    const Text('Thời gian muốn đá thêm:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [30, 60].map((m) {
+                        final isSel = selectedMinutes == m;
+                        return Expanded(
+                          child: Container(
+                            margin: EdgeInsets.only(right: m == 30 ? 8 : 0),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                setDialogState(() {
+                                  selectedMinutes = m;
+                                  conflictError = null;
+                                  suggestedPitches = [];
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text('+$m phút', style: TextStyle(color: isSel ? AppColors.primary : AppColors.textPrimary, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 2),
+                                    Text(m == 60 ? '(1 tiếng)' : '(Nửa tiếng)', style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    // Tùy chọn mở rộng: 90p, 120p (Phase 14)
+                    Row(
+                      children: [90, 120].map((m) {
+                        final isSel = selectedMinutes == m;
+                        return Expanded(
+                          child: Container(
+                            margin: EdgeInsets.only(right: m == 90 ? 8 : 0),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                setDialogState(() {
+                                  selectedMinutes = m;
+                                  conflictError = null;
+                                  suggestedPitches = [];
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text('+$m phút', style: TextStyle(color: isSel ? AppColors.primary : AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
+                                    const SizedBox(height: 2),
+                                    Text(m == 90 ? '(1.5 tiếng)' : '(2 tiếng)', style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    if (conflictError != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade900.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.redAccent),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(conflictError!, style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                            if (suggestedPitches.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              const Text('💡 Gợi ý sân khác đang trống cùng giờ:', style: TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              ...suggestedPitches.map((p) => Text('• ${p['pitch_name']} (${p['pitch_type']})', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary))),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Hủy', style: TextStyle(color: AppColors.textMuted)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange.shade800,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: isSubmitting ? null : () async {
+                    setDialogState(() {
+                      isSubmitting = true;
+                      conflictError = null;
+                      suggestedPitches = [];
+                    });
+
+                    try {
+                      final res = await _dio.post(
+                        '/bookings/$bookingId/extend',
+                        data: {'additional_minutes': selectedMinutes},
+                      );
+
+                      if (!mounted) return;
+                      Navigator.of(dialogCtx).pop();
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(res.data['message'] ?? 'Gia hạn trận đấu thành công!'),
+                          backgroundColor: AppColors.success,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+
+                      _fetchBookings();
+                    } on DioException catch (e) {
+                      setDialogState(() {
+                        isSubmitting = false;
+                        if (e.response?.statusCode == 409) {
+                          conflictError = e.response?.data['message'] ?? 'Khung giờ kế tiếp đã có người đặt trước!';
+                          suggestedPitches = e.response?.data['suggested_pitches'] ?? [];
+                        } else {
+                          conflictError = e.response?.data['message'] ?? 'Lỗi khi gia hạn.';
+                        }
+                      });
+                    } catch (e) {
+                      setDialogState(() {
+                        isSubmitting = false;
+                        conflictError = 'Lỗi không xác định: $e';
+                      });
+                    }
+                  },
+                  child: isSubmitting
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Gia hạn ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _confirmCancelBooking(int bookingId, String pitchName) {
     showDialog(
       context: context,
@@ -669,12 +865,28 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
               ],
             ),
           ]
-          // 3. Nếu Đang đá (checked_in): HOÀN THÀNH ĐƠN
+          // 3. Nếu Đang đá (checked_in): HOÀN THÀNH ĐƠN HOẶC GIA HẠN
           else if (isCheckedIn) ...[
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () => _openAdminExtendDialog(b['id'], b['pitch_name'] ?? 'Sân bóng', b['end_time'] ?? ''),
+                  icon: const Icon(Icons.more_time, size: 16),
+                  label: const Text(
+                    'Gia hạn',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.teal.shade700,

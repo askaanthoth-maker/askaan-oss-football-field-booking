@@ -102,3 +102,151 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `TASK-P8-01` | **Sửa lỗi Modal "Đặt Sân Tại Quầy" không tắt được và Trắng trang khi đổi thời lượng (Web Admin)** | `[@frontend]` | `[DONE]` | **Hiện tượng lỗi:**<br>1. Khi nhân viên bấm mở popup "Đặt Sân Tại Quầy" trên trang Web Quản lý, sau đó bấm nút đóng (dấu `X` hoặc nút "Hủy") thì popup không biến mất.<br>2. Khi bấm vào danh sách chọn thời lượng thuê khác (ví dụ từ 60 phút sang 90 phút hay 120 phút), toàn bộ trang web lập tức biến thành màu trắng (React bị lỗi crash component).<br><br>**Cách sửa:**<br>- Soát lại hàm đóng modal (`handleCloseDeskBooking`) trong `StaffDashboard.jsx`: đảm bảo tham số truyền vào hàm nhả slot và hàm format thời gian luôn hợp lệ, không gây lỗi logic.<br>- Soát lại hàm đổi thời lượng (`handleDeskDurationChange`): xử lý an toàn phép tính giờ kết thúc (`calculateEndTime`) và giá tiền ước tính (`deskEstimated`), ngăn chặn giá trị null/undefined gây crash màn hình, giúp việc đổi thời lượng hiển thị mượt mà. |
 | `TASK-P8-02` | **Sửa lỗi slot vẫn chiếm ô vàng khi khách hàng giảm thời lượng thuê xuống** | `[@backend]` `[@frontend]` `[@mobile]` | `[DONE]` | **Hiện tượng lỗi:**<br>Khi khách hàng A chọn khung giờ và tăng thời lượng lên (ví dụ 90 phút hoặc 120 phút), hệ thống giữ đúng 3 - 4 ô màu vàng. Tuy nhiên, khi khách hàng A đổi ý giảm thời lượng xuống lại (ví dụ từ 90 phút về 60 phút - chỉ còn 2 ô), thì ô thứ 3 (và thứ 4) trước đó vẫn bị chiếm màu vàng trên màn hình của mọi người, không tự động nhả về màu xanh.<br><br>**Cách sửa:**<br>- **Phía Server (Backend):** Khi nhận sự kiện `hold_slot` mới từ cùng 1 người dùng mà giờ kết thúc ngắn hơn giờ kết thúc cũ, Server sẽ tự động tính ra các khung giờ dôi dư bị cắt bớt và phát sóng sự kiện `slot_unlocked` cho các ô đó ngay lập tức.<br>- **Phía Client (Web & App):** Khi giảm thời lượng, giao diện tự động xóa các ô vượt quá thời lượng mới ra khỏi danh sách đang chọn, cập nhật màu slot tức thì, giải phóng hoàn toàn các ô trống cho khách hàng khác đặt. |
+
+
+---
+
+## ⚙️ PHASE 9: CẤU HÌNH BIẾN MÔI TRƯỜNG (.ENV) CHO FRONTEND WEB & MOBILE APP (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Loại bỏ hoàn toàn việc "viết cứng" (hardcode) các đường link máy chủ, địa chỉ IP (như `localhost:5000`, `10.0.2.2:5000`, `192.168.x.x`) trực tiếp trong mã nguồn. Giúp đồng nghiệp và lập trình viên dễ dàng chuyển đổi môi trường chạy (máy tính cá nhân $\longleftrightarrow$ máy ảo Android $\longleftrightarrow$ điện thoại thật qua Wi-Fi $\longleftrightarrow$ máy chủ triển khai) chỉ bằng việc sửa 1 file cấu hình `.env` duy nhất mà không cần động chạm vào code.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P9-01` | **Cấu hình file `.env` cho Frontend Web (React.js + Vite)** | `[@frontend]` | `[DONE]` | **Vấn đề trước đây:**<br>Đường dẫn API backend (`http://localhost:5000/api`) và cổng kết nối Socket đang bị ghi cứng trong code Web. Khi đổi cổng hoặc đưa lên mạng thì phải vào từng file để sửa tay.<br><br>**Cách làm dễ hiểu:**<br>1. Tạo file cấu hình `frontend/.env` và file mẫu hướng dẫn `frontend/.env.example` chứa các biến môi trường chuẩn Vite (`VITE_API_BASE_URL`, `VITE_SOCKET_URL`).<br>2. Sửa file kết nối API (`axiosClient.js`) và Socket để lấy địa chỉ từ `import.meta.env.VITE_...`, kèm giá trị dự phòng tự động (fallback) nếu chưa có file `.env`.<br>3. Đưa file `frontend/.env` vào `.gitignore` để không bị lộ thông tin riêng tư lên GitHub. |
+| `TASK-P9-02` | **Tích hợp `flutter_dotenv` và cấu hình `.env` cho Mobile App (Flutter)** | `[@mobile]` | `[DONE]` | **Vấn đề trước đây:**<br>Khi test ứng dụng điện thoại, mỗi loại thiết bị lại cần một đường link IP khác nhau (máy ảo Android dùng `10.0.2.2`, máy ảo iOS dùng `localhost`, điện thoại thật qua Wi-Fi dùng `192.168.x.x`). Mỗi lần đổi thiết bị lại phải vào sửa code trong `constants.dart`.<br><br>**Cách làm dễ hiểu:**<br>1. Cài đặt thư viện `flutter_dotenv` vào `mobile_app/pubspec.yaml` và khai báo nhận file `.env` làm tài nguyên ứng dụng (asset).<br>2. Tạo file `mobile_app/.env` và file mẫu `mobile_app/.env.example` cho phép bật/tắt chế độ máy ảo hoặc điện thoại thật chỉ bằng 1 dòng cấu hình.<br>3. Khởi tạo nạp `.env` trong `main.dart` và cập nhật `constants.dart` tự động chọn đúng link API theo file cấu hình.<br>4. Đưa file `mobile_app/.env` vào `.gitignore` để bảo mật. |
+
+
+---
+
+## 🔐 PHASE 10: HỢP NHẤT GIAO DIỆN ĐĂNG NHẬP (UNIVERSAL LOGIN CHO WEB & MOBILE) (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Thay vì chia thành 2 nơi đăng nhập riêng biệt gây nhầm lẫn (`/customer/auth` cho khách và `/login` cho nhân viên/admin), Phase 10 sẽ **gộp toàn bộ thành 1 trang Đăng nhập thông minh duy nhất**. Người dùng chỉ cần nhập Số điện thoại hoặc Tên tài khoản + Mật khẩu, hệ thống sẽ tự động nhận diện vai trò và đưa vào đúng nơi:
+> - **Khách hàng:** Tự động chuyển đến trang **Đặt Sân (`/booking`)** hoặc Lịch sử vé.
+> - **Nhân viên trực sân:** Tự động chuyển đến **Bàn Lễ Tân (`/staff`)**.
+> - **Chủ sân (Admin):** Tự động chuyển đến **Bảng Quản Trị Hệ Thống (`/admin`)**.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P10-01` | **Hợp nhất giao diện Đăng nhập thông minh (Universal Login) trên Web** | `[@frontend]` | `[DONE]` | **Vấn đề trước đây:**<br>Trên Web có 2 trang đăng nhập riêng biệt, khách hàng và nhân viên mới hay bị vào nhầm link của nhau.<br><br>**Cách làm dễ hiểu:**<br>1. Xây dựng lại trang đăng nhập duy nhất tại đường dẫn `/login` (tự động chuyển hướng link cũ `/customer/auth` về `/login` để không bị đứt liên kết cũ).<br>2. Thiết kế 2 Tab rõ ràng: Tab "Đăng nhập" (dùng chung cho cả Khách, Nhân viên, Admin) và Tab "Đăng ký" (dành riêng cho khách hàng mới tạo tài khoản).<br>3. Sau khi bấm Đăng nhập, hệ thống tự động kiểm tra quyền (`role`) để chuyển hướng chuẩn xác: Admin $\rightarrow$ `/admin`, Staff $\rightarrow$ `/staff`, Khách $\rightarrow$ `/booking`.<br>4. Đồng bộ tất cả nút "Đăng nhập" trên thanh menu (Header) ở mọi trang về đúng 1 cổng duy nhất này. |
+| `TASK-P10-02` | **Đồng bộ chuyển hướng theo vai trò (Role-based Routing) trên Mobile App** | `[@mobile]` | `[DONE]` | **Vấn đề trước đây:**<br>Trên Mobile App đã có 1 khung đăng nhập, nhưng sau khi Admin hoặc Staff đăng nhập thành công thì vẫn bị đưa vào màn hình đặt sân của khách hàng thay vì vào màn hình quản lý sân.<br><br>**Cách làm dễ hiểu:**<br>1. Tại màn hình `login_screen.dart`, sau khi đăng nhập thành công, kiểm tra vai trò của tài khoản.<br>2. Nếu là Admin hoặc Nhân viên trực sân $\rightarrow$ Tự động chuyển vào màn hình Quản lý đặt sân của Mobile (`AdminDashboardScreen`).<br>3. Nếu là Khách hàng $\rightarrow$ Giữ nguyên đưa vào màn hình Đặt sân & Lịch sử vé (`MainTabScreen`). |
+
+
+---
+
+## ⏱️ PHASE 11: TÍNH NĂNG GIA HẠN TRẬN ĐẤU (EXTEND MATCH / ĐÁ THÊM GIỜ) (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Xử lý tình huống thực tế khi một đội bóng đang đá nhưng muốn đá thêm hiệp phụ / đá tiếp (thêm 30 phút hoặc 60 phút):
+> - **Nếu khung giờ tiếp theo của sân đó đang trống:** Hệ thống cho phép bấm 1 chạm để gia hạn ngay lập tức, tự động kéo dài giờ đá, cộng thêm tiền sân vào đơn và khóa ô giờ đó lại trên toàn hệ thống (Web & App) để người khác không đặt đè vào.
+> - **Nếu khung giờ tiếp theo của sân đó đã có người đặt:** Hệ thống sẽ ngăn chặn không cho gia hạn trên sân đó, đồng thời tự động tìm và gợi ý xem các sân bên cạnh có sân nào đang trống cùng giờ không để nhân viên đề xuất cho đội bóng đổi sân đá tiếp.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P11-01` | **Xây dựng API Backend kiểm tra & Gia hạn giờ đá (`/api/bookings/:id/extend`)** | `[@backend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Viết API `POST /api/bookings/:id/extend` nhận số phút muốn đá thêm (30 phút hoặc 60 phút).<br>2. Kiểm tra xem khoảng thời gian cộng thêm trên sân đó có bị ai đặt trước hoặc đang giữ chỗ hay không (dùng khóa MySQL Transaction chống trùng giờ).<br>3. Nếu trống: Cập nhật giờ kết thúc mới (`end_time`), tự động tính thêm tiền theo biểu giá ca đó và cộng vào tổng tiền đơn đặt sân.<br>4. Nếu đã có người đặt: Trả về lỗi rõ ràng và kèm theo danh sách các sân khác đang trống cùng khung giờ để gợi ý đổi sân.<br>5. Phát sóng sự kiện Socket.io thời gian thực để Web và App lập tức tô màu đỏ các ô vừa gia hạn. |
+| `TASK-P11-02` | **Giao diện nút "Gia Hạn Giờ Đá" trên Web Quản trị (Bàn Lễ Tân `StaffDashboard.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Tại Bàn Lễ Tân, trên các trận đấu đang đá (`in_progress`), bổ sung nút bấm nhanh **"⚡ Gia Hạn (+30p / +60p)"**.<br>2. Bấm vào sẽ hiện popup xem trước: giờ kết thúc mới và số tiền tạm tính thêm.<br>3. Bấm xác nhận: Hệ thống gọi API gia hạn, ma trận sân đổi màu ô tiếp theo sang màu Đỏ ngay lập tức mà không cần F5.<br>4. Nếu sân bị bận: Hiển thị thông báo *"Sân này khung giờ tiếp theo đã có khách đặt"* và liệt kê nhanh các sân khác đang trống. |
+| `TASK-P11-03` | **Giao diện "Gia Hạn Giờ Đá" trên Mobile App (Chi tiết vé & Màn hình Quản lý)** | `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Trên màn hình vé của khách ([`ticket_detail_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/ticket_detail_screen.dart)) và màn hình Quản lý của nhân viên ([`admin_bookings_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/admin_bookings_screen.dart)), khi trận đấu đang diễn ra, hiển thị nút **"Gia Hạn Trận Đấu"**.<br>2. Cho phép người dùng chọn gia hạn thêm 30 phút hoặc 60 phút.<br>3. Hiển thị thông báo kết quả thành công hoặc gợi ý nếu khung giờ đó đã kín sân. |
+
+
+---
+
+## ⚡ PHASE 12: ĐỒNG BỘ ĐĂNG NHẬP NHANH THÔNG MINH TRÊN TRANG CHỦ (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Khung đăng nhập nhanh tại trang chủ ([`HomePage.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/HomePage.jsx)) trước đây chỉ dành riêng cho khách hàng nhập số điện thoại, nếu nhân viên hoặc quản trị viên gõ tài khoản nội bộ vào thì sẽ bị lỗi. Phase 12 sẽ nâng cấp khung này thành **Khung Đăng Nhập Nhanh Thông Minh (Universal Quick Login)**:
+> - Người dùng có thể nhập cả Số điện thoại khách hàng hoặc Tên tài khoản quản trị (`admin`, `staff`).
+> - **Nếu là Khách hàng:** Đăng nhập thành công sẽ hiện thẻ chào mừng thân thiện kèm nút *"⚽ Đặt Sân Ngay"*.
+> - **Nếu là Quản trị hoặc Nhân viên:** Hệ thống tự động nhận diện quyền hạn và đưa thẳng vào trang Quản trị ([`/admin`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/AdminDashboard.jsx) hoặc [`/staff`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/StaffDashboard.jsx)) ngay lập tức.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P12-01` | **Nâng cấp khung đăng nhập nhanh trên Trang Chủ thành Universal Quick Login (`HomePage.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Đổi nhãn ô nhập tại khung Banner trang chủ thành: *"Số điện thoại hoặc Tên tài khoản"* (gợi ý: `VD: 0987654321 hoặc admin...`).<br>2. Cập nhật hàm xử lý đăng nhập (`handleAuthSubmit`): gửi cả `phone` và `username` lên API đăng nhập thông minh `/api/auth/customer/login`.<br>3. Tự động phân luồng điều hướng: Admin $\rightarrow$ `/admin`, Staff $\rightarrow$ `/staff`, Khách hàng $\rightarrow$ Lưu phiên và hiển thị thẻ chào mừng đặt sân.<br>4. Đồng bộ lưu trữ phiên làm việc đầy đủ (`token`, `customer_token`, `user`, `customer_info`) vào LocalStorage để các trang khác tự động nhận diện. |
+
+---
+
+## 🔑 PHASE 13: TÍNH NĂNG QUÊN MẬT KHẨU & ĐẶT LẠI MẬT KHẨU BẰNG MÃ OTP (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Giúp người dùng khi lỡ quên mật khẩu có thể tự lấy lại mật khẩu mới nhanh chóng thông qua quy trình xác thực mã OTP 3 bước bảo mật (hoặc được nhân viên Lễ tân hỗ trợ cấp lại tại quầy).
+> - **Dành cho Khách hàng:** Nhập số điện thoại $\rightarrow$ Nhận mã xác thực OTP (chế độ Mock OTP an toàn, hiển thị mã tiện lợi khi demo đồ án mà không mất phí SMS) $\rightarrow$ Nhập mật khẩu mới $\rightarrow$ Đăng nhập thành công.  
+> - **Dành cho Nhân viên / Admin:** Màn hình quên mật khẩu hiển thị thông báo hướng dẫn liên hệ Chủ sân / Quản trị viên cấp cao. Đồng thời trên trang Quản trị Lễ tân bổ sung nút bấm hỗ trợ đặt lại mật khẩu nhanh cho khách.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P13-01` | **Backend: Xây dựng bộ API Quên Mật Khẩu & Xác Thực OTP (`authController.js` & `authRoutes.js`)** | `[@backend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. API `POST /api/auth/forgot-password/send-otp`: Nhận `phone`, kiểm tra tài khoản tồn tại trong bảng `customers`, tạo mã OTP ngẫu nhiên 6 chữ số (hạn 5 phút), lưu bộ nhớ tạm và trả về mã OTP phục vụ môi trường Dev/Đồ án.<br>2. API `POST /api/auth/forgot-password/verify-otp`: Kiểm tra mã OTP khách nhập có trùng khớp và còn hạn hay không.<br>3. API `POST /api/auth/forgot-password/reset`: Nhận `phone`, `otp`, `new_password`, băm mật khẩu mới bằng `bcrypt` và cập nhật vào CSDL.<br>4. API `POST /api/auth/staff-reset-customer-password`: Cho phép Nhân viên lễ tân hoặc Admin chủ động đặt lại mật khẩu về mặc định cho khách hàng khi khách yêu cầu tại quầy. |
+| `TASK-P13-02` | **Frontend Web: Giao diện Modal Quên Mật Khẩu & Đổi Mật Khẩu Mới (`LoginPage.jsx` & `HomePage.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Bổ sung nút bấm nhỏ *"Quên mật khẩu?"* dưới ô nhập mật khẩu trên cả trang đăng nhập chính [`LoginPage.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/LoginPage.jsx) và khung đăng nhập nhanh [`HomePage.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/HomePage.jsx).<br>2. Xây dựng Modal quy trình 3 bước trực quan: (1) Nhập số điện thoại $\rightarrow$ (2) Nhập mã xác nhận OTP (kèm nút Sao Chép/Điền Nhanh mã Demo) $\rightarrow$ (3) Nhập mật khẩu mới & xác nhận.<br>3. Tự động chuyển về trạng thái đăng nhập và thông báo chúc mừng khi hoàn tất. |
+| `TASK-P13-03` | **Mobile App Flutter: Màn hình Quên Mật Khẩu Xác Thực OTP (`forgot_password_screen.dart`)** | `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Thêm dòng chữ *"Quên mật khẩu?"* trên màn hình đăng nhập Flutter [`login_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/login_screen.dart).<br>2. Tạo màn hình mới `forgot_password_screen.dart`: giao diện nhập SĐT, ô nhập mã OTP 6 ô tròn hiện đại, ô nhập mật khẩu mới.<br>3. Kết nối API backend để hoàn tất quá trình đổi mật khẩu trên điện thoại di động. |
+
+---
+
+## ⚡ PHASE 14: THAO TÁC NHANH GIA HẠN TRÊN TRANG ADMIN & TÙY CHỌN MỞ RỘNG GIỜ ĐÁ LINH HOẠT (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** 
+> 1. **Thao tác nhanh trên Trang Quản Trị Admin ([`AdminDashboard.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/AdminDashboard.jsx)):** Bổ sung nút bấm **"⏱️ Gia Hạn"** trực tiếp ngay tại bảng danh sách đơn đặt và trong hộp thoại chi tiết đơn đối với các trận đấu đang diễn ra (`checked_in`), giúp Admin xử lý ngay mà không cần phải chuyển sang trang Bàn Lễ Tân.
+> 2. **Nút Mở Rộng Thời Gian Đá (Custom Duration):** Hiện tại hệ thống chỉ mới có 2 nút gợi ý cố định là `+30 phút` và `+60 phút`. Phase này sẽ bổ sung thêm **"Nút Mở Rộng / Tùy Chọn Khác"** cho phép chọn thêm các mốc dài hơn (`+90 phút`, `+120 phút`) hoặc nhập số phút tùy thích (ví dụ khách muốn đá thêm 45 phút, 90 phút...), hệ thống sẽ tự động tính lại giờ kết thúc và tiền sân chính xác.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P14-01` | **Web Frontend: Thêm nút Gia Hạn thao tác nhanh trên Trang Quản Trị Admin (`AdminDashboard.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Tại bảng danh sách đơn đặt sân trên Admin (cột Thao tác nhanh) và trong modal chi tiết đơn, khi trận đấu đang diễn ra (`checked_in`), bổ sung nút bấm nổi bật **"⏱️ Gia Hạn"**.<br>2. Mở Modal Gia Hạn đồng bộ: hiển thị thông tin sân, giờ đang đá và giờ kết thúc mới dự kiến.<br>3. Khi xác nhận gia hạn: Tự động cập nhật lại danh sách đơn và thống kê doanh thu ngay lập tức mà không cần F5 lại trang. |
+| `TASK-P14-02` | **Web Frontend: Bổ sung Nút Mở Rộng giờ đá ngoài gợi ý vào Modal Gia Hạn (`StaffDashboard.jsx` & `AdminDashboard.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Trong Modal Gia Hạn, bên cạnh 2 nút gợi ý `+30 phút` và `+60 phút`, bổ sung nút **"⏱️ Mở Rộng / Tùy Chọn Khác"**.<br>2. Cho phép người dùng bấm chọn nhanh `+90 phút (1.5 tiếng)`, `+120 phút (2 tiếng)` hoặc nhập số phút tùy chỉnh bất kỳ.<br>3. Tự động tính toán giờ kết thúc mới tương ứng, tạm tính số tiền phụ thu theo số phút và kiểm tra xung đột khung giờ kế tiếp. |
+| `TASK-P14-03` | **Mobile App Flutter: Đồng bộ tùy chọn Mở Rộng giờ đá vào Dialog Gia Hạn (`ticket_detail_screen.dart` & `admin_bookings_screen.dart`)** | `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Trên màn hình quản lý đơn đặt của Mobile App, bổ sung các nút chọn mốc mở rộng `+90 phút`, `+120 phút` hoặc ô nhập thời gian tùy chọn.<br>2. Tự động hiển thị giờ kết thúc mới và gọi API gia hạn đồng bộ với Web. |
+
+---
+
+## 🥤 PHASE 15: ADMIN TỰ TẠO & QUẢN LÝ TIỆN ÍCH DỊCH VỤ ĐA DẠNG (F&B, DỤNG CỤ, Y TẾ, TRỌNG TÀI & LIVESTREAM) (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** Nâng cấp toàn diện Quầy Nước & Dịch Vụ của hệ thống, trao toàn quyền cho Admin tự tạo và quản lý mọi mặt hàng tiện ích thể thao với 4 nhóm danh mục thực tế:
+> 1. 🎽 **Dụng cụ cho thuê (Rental):** Áo bib phân đội (tính theo trận), Bóng thi đấu số 4/số 5, Giày đá banh, Găng tay thủ môn.
+> 2. 🥤 **Ăn uống & Giải khát (F&B):** Nước suối đóng chai (Aquafina/Lavie 500ml), Nước điện giải Revive chanh muối/Pocari, Nước tăng lực Redbull/Monster/Sting, Mì ly trứng xúc xích, Snack khoai tây.
+> 3. 🩹 **Y tế & Chăm sóc sức khỏe (Medical):** Băng keo thể thao cuốn cơ/cổ chân (cuộn 3cm, 5cm), Chai xịt lạnh giảm đau tức thì, Túi chườm đá lạnh cấp tốc.
+> 4. 🏆 **Dịch vụ nhân sự & Tổ chức giải đấu (Event & Media):** Thuê trọng tài bắt chính/bắt biên, Quay phát trực tiếp Livestream có Bình luận viên (BLV) + Video Highlight sau trận, Thợ chụp ảnh thể thao (Photo match), Gói tổ chức giải đấu trọn gói (Lịch thi đấu, Cúp vô địch, Cờ lưu niệm, Huy chương).
+>
+> 💡 **2 Tính năng trọng tâm được chọn (A & C):**
+> - **[A] Admin tự do tạo mới không giới hạn:** Tự đặt tên món, đơn giá tùy ý, tự nhập đơn vị tính linh hoạt (`chai`, `lon`, `bộ/trận`, `quả/trận`, `cuộn`, `trận`, `giờ`, `gói`...) thuộc 4 nhóm danh mục chuẩn.
+> - **[C] Quản lý Chỉnh sửa & Bật/Tắt (Tạm ngưng):** Admin có thể chỉnh sửa thông tin/giá tiền và bật/tắt trạng thái (Đang bán / Tạm ngưng khi hết hàng) mà không cần xóa dịch vụ khỏi CSDL.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P15-01` | **Backend & Database: Chuẩn hóa 4 phân loại danh mục, API Sửa & Bật/Tắt dịch vụ (`serviceController.js`)** | `[@backend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Chuẩn hóa 4 mã danh mục trong CSDL: `rental` (Cho thuê dụng cụ), `fnb` (Ăn uống giải khát), `medical` (Y tế phục hồi), `event` (Nhân sự & giải đấu).<br>2. Bổ sung API `PUT /api/services/:id`: Cho phép Admin cập nhật tên món, đơn giá, danh mục, đơn vị tính.<br>3. Bổ sung API `PATCH /api/services/:id/toggle-status`: Bật/Tắt trạng thái hoạt động (`is_active: 1` hoặc `0` - tạm ngưng khi hết hàng).<br>4. Viết hàm tự động nạp dữ liệu mẫu (Seed Data) các mặt hàng thực tế nếu CSDL chưa có. |
+| `TASK-P15-02` | **Web Frontend Admin: Giao diện Tự Tạo, Chỉnh Sửa & Bật/Tắt Tiện Ích (`AdminDashboard.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Tại trang Admin, nâng cấp form tạo mới: Hỗ trợ tự do nhập tên, giá, đơn vị tính tùy ý (`chai`, `lon`, `bộ/trận`, `quả/trận`, `cuộn`, `trận/giờ`, `gói`...) và chọn 4 nhóm danh mục.<br>2. Bổ sung nút bấm **"✏️ Sửa"** (mở popup chỉnh sửa thông tin món) và nút gạt/bấm **"🟢 Đang Bán / ⏸️ Tạm Ngưng"** trực tiếp trên bảng quản lý.<br>3. Bổ sung bộ lọc danh sách theo danh mục để Admin quản lý kho dịch vụ ngăn nắp. |
+| `TASK-P15-03` | **Web & Mobile: Bảng Giá 4 Tab trên Trang Chủ (`HomePage.jsx`) & Menu POS Quầy Lễ Tân (`StaffDashboard.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Trên Trang Chủ [`HomePage.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/HomePage.jsx): Nâng cấp Bảng Giá Tiện Ích thành **4 Tab lọc sinh động** có icon trực quan (chỉ hiển thị các món đang bật bán).<br>2. Trên Bàn Lễ Tân [`StaffDashboard.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/StaffDashboard.jsx): Quầy POS chia 4 tab để nhân viên thêm nhanh nước, áo bib, băng keo, trọng tài vào hóa đơn đơn ca đá của khách chỉ bằng 1 cú click.<br>3. Đồng bộ hiển thị đúng tên danh mục trên Mobile App Flutter. |
+
+---
+
+## 🛒 PHASE 16: TÍCH HỢP CHỌN TIỆN ÍCH & DỊCH VỤ TRỰC TIẾP KHI ĐẶT SÂN ONLINE (10/11/2026)
+
+> **Mục tiêu dễ hiểu:** 
+> Giải quyết triệt để vấn đề: Trước đây khi khách đặt sân chỉ có duy nhất ô văn bản "Ghi chú" tự do, khách không biết sân có những dịch vụ gì, giá bao nhiêu và không chọn được số lượng cụ thể. 
+> Phase này nâng cấp form đặt sân online thành **bộ chọn tiện ích tương tác trực quan**:
+> 1. **Khách hàng tự do chọn số lượng từng món** (`[-] [Số lượng] [+]`) theo 4 nhóm danh mục (Áo bib, bóng thuê, nước suối, Revive, băng keo, thuê trọng tài...).
+> 2. **Hệ thống tự động cộng dồn tiền dịch vụ vào tổng hóa đơn đặt sân** theo thời gian thực (Live Price Calculation: `Tiền Sân + Tiền Dịch Vụ = Tổng Thanh Toán`).
+> 3. **Backend Transaction tự động lưu danh sách món khách chọn vào đơn đặt sân** (`booking_services`), giúp Nhân viên và Admin thấy ngay để chuẩn bị chu đáo trước khi khách đến sân thi đấu.
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P16-01` | **Backend: Nâng cấp API Đặt Sân Online nhận kèm danh sách Tiện Ích (`bookingController.js`)** | `[@backend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. API `POST /api/bookings/online` nhận thêm mảng `services: [{ service_id, quantity }]`.<br>2. Trong Transaction tạo đơn: Kiểm tra tính hợp lệ của các món tiện ích (đang mở bán, giá tiền).<br>3. Tự động chèn các món đã chọn vào bảng `booking_services` gắn với mã `booking_id` vừa tạo.<br>4. Trả về chi tiết tổng tiền sân, tổng tiền dịch vụ và tổng hóa đơn hoàn chỉnh. |
+| `TASK-P16-02` | **Web Frontend: Bộ Chọn Tiện Ích Động & Tính Tổng Tiền Trên Modal Đặt Sân (`CustomerBookingPage.jsx`)** | `[@frontend]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Tải danh sách các dịch vụ đang mở bán (`is_active = 1`) theo 4 nhóm danh mục.<br>2. Thêm khu vực chọn món trực quan ngay trong hộp thoại Đặt Sân: Mỗi món có hình/icon, tên, đơn giá và cụm nút tăng/giảm số lượng `[-] [Số lượng] [+]`.<br>3. Tự động tính toán và hiển thị minh bạch bảng giá tạm tính: `Tiền sân + Tiền tiện ích đã chọn = Tổng cộng`.<br>4. Gửi kèm danh sách món đã chọn khi bấm nút "Xác Nhận Đặt Sân". |
+| `TASK-P16-03` | **Mobile App & Hiển Thị Đơn: Đồng bộ chọn dịch vụ trên Flutter (`booking_screen.dart`) & Hiển thị trên Dashboard** | `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Trên Mobile App Flutter ([`booking_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/booking_screen.dart)): Bổ sung mục chọn dịch vụ đính kèm với bộ đếm số lượng tương tự bản Web.<br>2. Đồng bộ hiển thị: Khi Admin hoặc Nhân viên mở chi tiết đơn đặt mới trên Web/App, hệ thống hiển thị rõ ràng danh sách các món khách đã đặt trước để chuẩn bị sẵn sàng. |
+
+---
+
+## 🤝 PHASE 17: SÀN GHÉP TRẬN & TÌM BẠN ĐÁ BÓNG GIAO HỮU (CỘNG ĐỒNG BÓNG ĐÁ PHỦI) (11/11/2026)
+
+> **Mục tiêu dễ hiểu:** 
+> Xây dựng mạng xã hội thể thao thu nhỏ ngay trên hệ thống, giúp các đội bóng và người chơi cá nhân giải quyết triệt để bài toán: *"Có sân nhưng không có đối thủ đá cùng"* hoặc *"Đến giờ đá mà đội bị thiếu người / thiếu thủ môn"*.
+>
+> ⚽ **1. Phân loại 2 Luồng Kèo Chuẩn Bóng Đá Phủi:**
+> - 📌 **Luồng 1 - Tìm Đối Thủ Giao Lưu (Đội vs Đội):** Đội bóng cần tìm đội bạn so tài. Hỗ trợ 4 kiểu cưa tiền sân thực tế: `Chia đôi (50/50)`, `Thua chịu toàn bộ (100%)`, `Thua chịu phần hơn (60/40)`, `Bao sân / Đá hữu nghị (Chủ nhà bao 100%)`. Kèm phân loại trình độ: *Vui vẻ/Dưỡng sinh (không xoạc)*, *Trung bình*, *Khá*, *Bán chuyên/Phủ bụi*.
+> - 📌 **Luồng 2 - Tìm Người Đá Ghép / Tuyển Quân (Cá nhân vào đội):** Dành cho đội thiếu vị trí cụ thể (*Thủ môn, Trung vệ, Tiền đạo...*) hoặc cá nhân rảnh rỗi muốn tìm đội đá ké. Hình thức: Chia tiền đầu người hoặc Miễn phí.
+>
+> 📍 **2. Ba Vị Trí Kích Hoạt (Touchpoints) Thông Minh:**
+> - **Vị trí A (Menu chính / Bottom Nav):** Nút **"🤝 Ghép Trận / Tìm Đối"** mở Bảng tin (Feed) lướt xem các kèo nóng hổi với bộ lọc nhanh theo Ngày đá, Tên sân, Trình độ và Kèo cưa tiền.
+> - **Vị trí B (Gợi ý sau khi Đặt sân thành công):** Khách vừa đặt sân xong trên Web/App, hệ thống hiện ngay nút: *"Bạn chưa có đội đá cùng? Bấm để tạo kèo tìm đối cho ca này!"* $\rightarrow$ Tự động điền Tên sân, Ngày, Giờ, có gắn huy hiệu **"✅ Sân Đã Đặt Trước"** uy tín.
+> - **Vị trí C (Tab Chi tiết sân bóng):** Xem nhanh các đội đang cần đối tại chính sân bóng đó để ghép ca đá tiện lợi.
+>
+> 📲 **3. Kết Nối Nhanh 1-Chạm & Quản Lý Kèo Tiện Lợi:**
+> - Nút **"🟢 Nhắn Zalo"** (mở trực tiếp Zalo chat hoặc quét mã QR), **"🔵 Messenger"** và **"📞 Gọi Điện Thoại"** để 2 bên tự chốt kèo nhanh chóng ngoài đời.
+> - Chủ bài đăng có nút **"🔒 Đã Tìm Thấy Đối / Đóng Kèo"** để bài chuyển sang màu xám mờ, tránh bị gọi làm phiền.
+> - Hệ thống tự động ẩn các bài viết đã quá giờ đá (hết hạn) và chống spam (mỗi người tối đa 3 bài/ngày).
+
+| Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK-P17-01` | **Backend & Database: Bảng CSDL Bài Đăng Ghép Trận & Bộ API Quản Lý Kèo (`matchmakingController.js` & `matchmakingRoutes.js`)** | `[@backend]` | `[TODO]` | **Nghiệp vụ chi tiết:**<br>1. Tạo bảng CSDL `match_posts`: Lưu thông tin người đăng (`customer_id`), liên kết đơn đặt sân (`booking_id`), loại kèo (`team_vs_team` / `need_players`), ngày giờ đá, hình thức cưa tiền sân, trình độ, vị trí cần tuyển, SĐT, link Zalo/FB, trạng thái (`open`, `matched`, `expired`).<br>2. API `GET /api/matchmaking`: Lấy danh sách các kèo đang mở (`status = 'open'`), hỗ trợ lọc theo ngày, sân, loại kèo, tự động đánh dấu hết hạn nếu giờ đá đã qua.<br>3. API `POST /api/matchmaking`: Khách hàng đăng tin mới (kiểm tra giới hạn tối đa 3 bài/ngày/người). Tự động lấy dữ liệu từ đơn đặt sân nếu có truyền `booking_id`.<br>4. API `PATCH /api/matchmaking/:id/close`: Cho phép chính chủ bài đăng bấm "Đã tìm thấy đối" để đóng bài viết.<br>5. API `DELETE /api/matchmaking/:id`: Cho phép chủ bài hoặc Admin xóa bài đăng. |
+| `TASK-P17-02` | **Web Frontend: Bảng Tin Ghép Kèo, Thẻ Card 1-Chạm & Modal Đăng Tin Thông Minh (`MatchmakingPage.jsx`, `Navbar.jsx`)** | `[@frontend]` | `[TODO]` | **Nghiệp vụ chi tiết:**<br>1. Thêm nút **"🤝 Ghép Trận"** trên thanh điều hướng [`Navbar.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/components/Navbar.jsx).<br>2. Xây dựng trang mới `MatchmakingPage.jsx`: Giao diện Bảng Tin đẹp mắt, thanh lọc tiện lợi (Tất cả, Tìm đối thủ, Tuyển quân, Hôm nay). Thẻ Card hiển thị đầy đủ thông tin: Sân bóng, Ngày giờ, Huy hiệu trình độ, Kèo cưa tiền, các nút hành động 1-chạm: `[Nhắn Zalo]`, `[Messenger]`, `[Gọi điện]`.<br>3. Popup Đăng Tin: Form dễ dùng với các lựa chọn chia tiền, chọn trình độ. Nút *"🔒 Đã tìm thấy đối"* dành riêng cho chủ bài đăng.<br>4. Tích hợp sau khi đặt sân thành công tại [`CustomerBookingPage.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/pages/CustomerBookingPage.jsx): Bổ sung nút bấm gợi ý *"Tạo kèo tìm đối cho ca này"* tự động điền sẵn thông tin sân và giờ đá. |
+| `TASK-P17-03` | **Mobile App Flutter: Tab Ghép Trận Mạng Xã Hội, Deep Link Mở Zalo/Call & Đăng Kèo Sau Khi Đặt Sân** | `[@mobile]` | `[TODO]` | **Nghiệp vụ chi tiết:**<br>1. Thêm Tab **"Ghép Trận"** (`Icons.handshake`) vào thanh BottomNavigationBar trên [`main.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/main.dart).<br>2. Màn hình `matchmaking_screen.dart`: Lướt danh sách thẻ bài đăng mượt mà, phân loại màu sắc theo trình độ (Xanh: Vui vẻ, Vàng: Khá, Đỏ: Phủi/Gắt).<br>3. Tích hợp `url_launcher`: Bấm nút Gọi $\rightarrow$ mở bàn phím cuộc gọi `tel:`; Bấm nút Zalo $\rightarrow$ mở trực tiếp app Zalo tới số điện thoại của đội trưởng.<br>4. Đồng bộ Popup chúc mừng đặt sân thành công trên [`booking_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/booking_screen.dart): Bấm nút tạo kèo tìm đối nhanh cho ca đá vừa đặt. |

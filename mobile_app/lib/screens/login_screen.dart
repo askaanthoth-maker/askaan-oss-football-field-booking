@@ -4,6 +4,8 @@ import '../core/app_colors.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'main_tab_screen.dart';
+import 'admin_dashboard_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onSuccess;
@@ -47,7 +49,16 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
 
-      if (widget.onSuccess != null) {
+      final user = authProvider.user;
+      final role = user?.role.toLowerCase() ?? 'customer';
+
+      // Phân luồng điều hướng theo vai trò (Role-based Routing)
+      if (role == 'admin' || role == 'staff') {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          (route) => false,
+        );
+      } else if (widget.onSuccess != null) {
         widget.onSuccess!();
       } else if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop(true);
@@ -220,7 +231,35 @@ class _LoginScreenState extends State<LoginScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
+
+                  // Nút bấm Quên Mật Khẩu (Phase 13)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(50, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Quên mật khẩu?',
+                        style: TextStyle(
+                          color: AppColors.primaryLight,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Nút Đăng nhập
                   SizedBox(

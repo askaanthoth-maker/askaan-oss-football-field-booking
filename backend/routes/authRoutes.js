@@ -19,4 +19,10 @@ router.post('/register', authController.customerRegister);
 router.post('/customer/register', authController.customerRegister);
 router.post('/customer/login', authController.customerLogin);
 
+// Tuyến đường Quên mật khẩu & Đặt lại mật khẩu bằng OTP (Phase 13)
+router.post('/forgot-password/send-otp', authController.sendForgotPasswordOtp);
+router.post('/forgot-password/verify-otp', authController.verifyForgotPasswordOtp);
+router.post('/forgot-password/reset', authController.resetForgotPassword);
+router.post('/staff-reset-customer-password', verifyToken, requireRole(['admin', 'staff']), authController.staffResetCustomerPassword);
+
 module.exports = router;

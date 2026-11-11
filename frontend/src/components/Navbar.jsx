@@ -7,6 +7,10 @@ function Navbar() {
   const user = JSON.parse(localStorage.getItem('user') || 'null');
   const customer = JSON.parse(localStorage.getItem('customer_info') || 'null');
 
+  const isStaffOrAdmin = user && (user.role === 'admin' || user.role === 'staff');
+  const isCustomer = !isStaffOrAdmin && (customer || (user && user.role === 'customer'));
+  const currentCustomer = isCustomer ? (customer || user) : null;
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -27,7 +31,7 @@ function Navbar() {
         </button>
 
         {/* Menu Dành Cho Quản Trị (Admin / Staff) */}
-        {user && (
+        {isStaffOrAdmin && (
           <>
             {user.role === 'admin' && (
               <button className="nav-link-btn" onClick={() => navigate('/admin')}>
@@ -48,7 +52,7 @@ function Navbar() {
         )}
 
         {/* Menu Dành Cho Khách Hàng */}
-        {!user && customer && (
+        {isCustomer && currentCustomer && (
           <>
             <button className="nav-link-btn" onClick={() => navigate('/booking')}>
               ⚽ Đặt Sân
@@ -57,31 +61,42 @@ function Navbar() {
               📋 Đơn Của Tôi
             </button>
             <span className="user-tag" style={{ background: '#dbeafe', color: '#1d4ed8' }}>Khách Hàng</span>
-            <span style={{ fontSize: '13px', fontWeight: 'bold' }}>{customer.full_name}</span>
+            <span style={{ fontSize: '13px', fontWeight: 'bold' }}>{currentCustomer.full_name}</span>
             <button className="btn-logout-custom" onClick={handleLogout}>
               Thoát
             </button>
           </>
         )}
 
-        {/* Chưa Đăng Nhập Gì Cả */}
-        {!user && !customer && (
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="nav-link-btn" onClick={() => navigate('/customer/auth')}>
-              👤 Khách Hàng
-            </button>
+        {/* Chưa Đăng Nhập Gì Cả - Gộp thành 1 cổng duy nhất */}
+        {!isStaffOrAdmin && !isCustomer && (
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button
+              className="nav-link-btn"
               onClick={() => navigate('/login')}
               style={{
-                background: 'rgba(255, 255, 255, 0.1)',
-                color: '#e2e8f0',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                padding: '6px 12px',
-                borderRadius: '6px',
-                fontSize: '12px'
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontWeight: '600'
               }}
             >
-              🔐 Quản Trị
+              🔐 Đăng Nhập
+            </button>
+            <button
+              onClick={() => navigate('/login', { state: { tab: 'register' } })}
+              style={{
+                background: '#10b981',
+                color: '#ffffff',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Đăng Ký
             </button>
           </div>
         )}

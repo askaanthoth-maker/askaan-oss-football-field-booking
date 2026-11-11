@@ -3,6 +3,9 @@ class ApiEndpoints {
   static const String customerLogin = '/auth/customer/login';
   static const String customerRegister = '/auth/customer/register';
   static const String authProfile = '/auth/me';
+  static const String sendForgotPasswordOtp = '/auth/forgot-password/send-otp';
+  static const String verifyForgotPasswordOtp = '/auth/forgot-password/verify-otp';
+  static const String resetForgotPassword = '/auth/forgot-password/reset';
 
   // Sân bóng
   static const String pitches = '/pitches';

@@ -65,7 +65,7 @@ function LoginNavbar() {
 
         <button
           type="button"
-          onClick={() => navigate('/customer/auth')}
+          onClick={() => navigate('/booking')}
           style={{
             background: '#10b981',
             color: '#ffffff',
@@ -76,7 +76,7 @@ function LoginNavbar() {
             fontWeight: '600'
           }}
         >
-          👤 Cổng Khách Hàng
+          ⚽ Đặt Sân Ngay
         </button>
       </div>
     </nav>

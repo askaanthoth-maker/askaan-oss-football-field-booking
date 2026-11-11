@@ -32,6 +32,11 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
   List<dynamic> _timeRules = [];
   String? _slotError;
 
+  // Dịch vụ tiện ích đính kèm (Phase 16)
+  List<dynamic> _services = [];
+  final Map<int, int> _selectedServices = {}; // serviceId -> qty
+  String _selectedServiceCategory = 'all';
+
   final Dio _dio = ApiClient().dio;
   final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
 
@@ -40,6 +45,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _fetchSlotsForDate();
+    _fetchServices();
 
     // Khởi tạo Socket.io và subscribe vào kênh ngày đang chọn
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
@@ -202,6 +208,35 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
         _isLoadingSlots = false;
       });
     }
+  }
+
+  // Tải danh mục dịch vụ tiện ích đang mở bán (Phase 16)
+  Future<void> _fetchServices() async {
+    try {
+      final res = await _dio.get(ApiEndpoints.services);
+      if (res.data['success'] == true && mounted) {
+        setState(() {
+          _services = (res.data['data'] as List? ?? [])
+              .where((s) => s['is_active'] == 1 || s['is_active'] == '1')
+              .toList();
+        });
+      }
+    } catch (e) {
+      debugPrint('Lỗi tải danh mục dịch vụ: $e');
+    }
+  }
+
+  int _calculateTotalServicesCost() {
+    int total = 0;
+    for (var s in _services) {
+      final id = s['id'] is int ? s['id'] : int.tryParse(s['id']?.toString() ?? '0') ?? 0;
+      final qty = _selectedServices[id] ?? 0;
+      if (qty > 0) {
+        final price = s['price'] is int ? s['price'] : int.tryParse(s['price']?.toString() ?? '0') ?? 0;
+        total += price * qty;
+      }
+    }
+    return total;
   }
 
   // Định dạng ngày tiếng Việt an toàn 100% không lo lỗi LocaleData
@@ -553,6 +588,11 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final user = authProvider.user;
 
+    final servicesPayload = _selectedServices.entries
+        .where((e) => e.value > 0)
+        .map((e) => {'service_id': e.key, 'quantity': e.value})
+        .toList();
+
     final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
     final result = await bookingProvider.createBooking(
       pitchId: widget.pitch.id,
@@ -562,6 +602,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
       customerName: user?.fullName,
       customerPhone: user?.phone,
       note: _noteController.text,
+      services: servicesPayload,
     );
 
     if (!mounted) return;
@@ -627,6 +668,8 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final estimatedPrice = _calculateEstimatedPrice();
+    final servicesCost = _calculateTotalServicesCost();
+    final totalPayment = estimatedPrice + servicesCost;
     final isWeekend = _selectedDate.weekday == DateTime.saturday || _selectedDate.weekday == DateTime.sunday;
     final isToday = DateFormat('yyyy-MM-dd').format(_selectedDate) == DateFormat('yyyy-MM-dd').format(DateTime.now());
 
@@ -1140,6 +1183,174 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
+            const SizedBox(height: 20),
+
+            // 5. Tiện ích & Dịch vụ đi kèm (Phase 16)
+            if (_services.isNotEmpty) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '5. Tiện ích & Dịch vụ (Tùy chọn)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  ),
+                  if (servicesCost > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primary),
+                      ),
+                      child: Text(
+                        '+${_currencyFormat.format(servicesCost)}',
+                        style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Filter Category Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    {'id': 'all', 'label': 'Tất cả'},
+                    {'id': 'rental', 'label': '🎽 Dụng cụ'},
+                    {'id': 'fnb', 'label': '🥤 Nước & Ăn'},
+                    {'id': 'medical', 'label': '🩹 Y tế'},
+                    {'id': 'event', 'label': '🏆 Trọng tài'},
+                  ].map((cat) {
+                    final isSel = _selectedServiceCategory == cat['id'];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(cat['label']!),
+                        selected: isSel,
+                        onSelected: (val) {
+                          if (val) setState(() => _selectedServiceCategory = cat['id']!);
+                        },
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppColors.surface,
+                        labelStyle: TextStyle(
+                          color: isSel ? Colors.white : AppColors.textSecondary,
+                          fontSize: 12,
+                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Danh sách dịch vụ
+              ..._services.where((s) {
+                if (_selectedServiceCategory == 'all') return true;
+                if (_selectedServiceCategory == 'fnb') {
+                  return s['category'] == 'fnb' || s['category'] == 'drink' || s['category'] == 'snack';
+                }
+                return s['category'] == _selectedServiceCategory;
+              }).map((item) {
+                final id = item['id'] is int ? item['id'] as int : int.tryParse(item['id']?.toString() ?? '0') ?? 0;
+                final qty = _selectedServices[id] ?? 0;
+                final price = item['price'] is int ? item['price'] as int : int.tryParse(item['price']?.toString() ?? '0') ?? 0;
+                final isSelected = qty > 0;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? AppColors.primary : AppColors.surfaceLight,
+                      width: isSelected ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item['name']?.toString() ?? '',
+                              style: TextStyle(
+                                color: isSelected ? AppColors.primaryLight : AppColors.textPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_currencyFormat.format(price)} / ${item['unit'] ?? 'món'}',
+                              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isSelected) ...[
+                        IconButton(
+                          icon: const Icon(Icons.remove_circle_outline, color: AppColors.danger, size: 22),
+                          onPressed: () {
+                            setState(() {
+                              if (qty > 1) {
+                                _selectedServices[id] = qty - 1;
+                              } else {
+                                _selectedServices.remove(id);
+                              }
+                            });
+                          },
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            '$qty',
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle, color: AppColors.primary, size: 22),
+                          onPressed: () {
+                            setState(() {
+                              _selectedServices[id] = qty + 1;
+                            });
+                          },
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ] else ...[
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedServices[id] = 1;
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('+ Thêm', style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+            ],
             const SizedBox(height: 30),
           ],
         ),
@@ -1167,7 +1378,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                   children: [
                     Row(
                       children: [
-                        const Text('Tổng tạm tính:', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                        const Text('Tổng thanh toán:', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                         if (_selectedStartTime != null && _getAppliedShiftsText().isNotEmpty) ...[
                           const SizedBox(width: 4),
                           Expanded(
@@ -1183,7 +1394,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                     ),
                     Text(
                       _selectedStartTime != null
-                          ? _currencyFormat.format(estimatedPrice)
+                          ? _currencyFormat.format(totalPayment)
                           : 'Chưa chọn giờ',
                       style: const TextStyle(
                         color: AppColors.primaryLight,
@@ -1191,6 +1402,11 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                    if (_selectedStartTime != null && servicesCost > 0)
+                      Text(
+                        'Sân: ${_currencyFormat.format(estimatedPrice)} + DV: ${_currencyFormat.format(servicesCost)}',
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                      ),
                   ],
                 ),
               ),

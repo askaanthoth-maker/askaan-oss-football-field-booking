@@ -76,7 +76,7 @@ class BookingProvider with ChangeNotifier {
     }
   }
 
-  /// Khách hàng tạo đơn đặt sân trực tuyến
+  /// Khách hàng tạo đơn đặt sân trực tuyến (kèm tiện ích dịch vụ nếu có - Phase 16)
   Future<Map<String, dynamic>> createBooking({
     required int pitchId,
     required String bookingDate,
@@ -85,6 +85,7 @@ class BookingProvider with ChangeNotifier {
     String? customerName,
     String? customerPhone,
     String? note,
+    List<Map<String, dynamic>>? services,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -98,6 +99,7 @@ class BookingProvider with ChangeNotifier {
         if (customerName != null && customerName.isNotEmpty) 'customer_name': customerName,
         if (customerPhone != null && customerPhone.isNotEmpty) 'customer_phone': customerPhone,
         if (note != null && note.isNotEmpty) 'note': note,
+        if (services != null && services.isNotEmpty) 'services': services,
       });
 
       _isLoading = false;
