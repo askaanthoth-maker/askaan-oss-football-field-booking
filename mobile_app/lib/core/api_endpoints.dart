@@ -26,6 +26,11 @@ class ApiEndpoints {
   static const String orderService = '/services/order';
   static String bookingServices(int bookingId) => '/services/order/$bookingId';
 
+  // Sàn ghép trận & Tìm bạn đá bóng (Phase 17)
+  static const String matchmaking = '/matchmaking';
+  static String closeMatchmaking(int id) => '/matchmaking/$id/close';
+  static String deleteMatchmaking(int id) => '/matchmaking/$id';
+
   // Tuyến đường Quản trị viên & Chủ sân (Admin Mobile Dashboard)
   static const String allBookings = '/bookings';
   static String updateBookingStatus(int id) => '/bookings/$id/status';

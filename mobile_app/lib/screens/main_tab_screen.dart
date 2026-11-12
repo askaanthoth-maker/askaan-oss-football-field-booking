@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../providers/auth_provider.dart';
 import 'home_screen.dart';
+import 'matchmaking_screen.dart';
 import 'my_bookings_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -27,6 +28,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
 
     final List<Widget> screens = [
       const HomeScreen(),
+      const MatchmakingScreen(),
       if (isAdmin) const AdminDashboardScreen(),
       if (isAdmin)
         const AdminBookingsScreen()
@@ -67,6 +69,11 @@ class _MainTabScreenState extends State<MainTabScreen> {
               icon: Icon(Icons.sports_soccer),
               activeIcon: Icon(Icons.sports_soccer, size: 26),
               label: 'Sân bóng',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.handshake_outlined),
+              activeIcon: Icon(Icons.handshake, size: 26),
+              label: 'Ghép trận',
             ),
             if (isAdmin)
               const BottomNavigationBarItem(

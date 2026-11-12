@@ -29,6 +29,9 @@ function Navbar() {
         <button className="nav-link-btn" onClick={() => navigate('/')}>
           Trang Chủ
         </button>
+        <button className="nav-link-btn" onClick={() => navigate('/matchmaking')}>
+          🤝 Ghép Trận
+        </button>
 
         {/* Menu Dành Cho Quản Trị (Admin / Staff) */}
         {isStaffOrAdmin && (

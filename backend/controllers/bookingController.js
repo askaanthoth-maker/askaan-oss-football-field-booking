@@ -436,11 +436,6 @@ async function createOnlineBooking(req, res) {
     conn.release();
   }
 }
-    });
-  } finally {
-    conn.release();
-  }
-}
 
 // 3. Nhân viên đặt hộ tại quầy (Áp dụng MySQL Transaction + FOR UPDATE chống trùng với online)
 async function createDeskBooking(req, res) {

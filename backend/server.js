@@ -27,12 +27,14 @@ const authRoutes = require('./routes/authRoutes');
 const pitchRoutes = require('./routes/pitchRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const serviceRoutes = require('./routes/serviceRoutes');
+const matchmakingRoutes = require('./routes/matchmakingRoutes');
 
 // Đăng ký API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/pitches', pitchRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/services', serviceRoutes);
+app.use('/api/matchmaking', matchmakingRoutes);
 
 // Tuyến đường kiểm tra máy chủ
 app.get('/', (req, res) => {

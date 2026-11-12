@@ -313,5 +313,19 @@ module.exports = {
   broadcastBookingCancelled,
   broadcastBookingExtended,
   broadcastCheckInSuccess,
-  broadcastPitchStatusChanged
+  broadcastPitchStatusChanged,
+  broadcastMatchmakingCreated,
+  broadcastMatchmakingUpdated
 };
+
+function broadcastMatchmakingCreated(post) {
+  if (!io) return;
+  io.emit('matchmaking:created', post);
+  console.log(`📡 [BROADCAST] matchmaking:created: Kèo #${post.id} - ${post.title || post.pitch_name}`);
+}
+
+function broadcastMatchmakingUpdated(post) {
+  if (!io) return;
+  io.emit('matchmaking:updated', post);
+  console.log(`📡 [BROADCAST] matchmaking:updated: Kèo #${post.id} - status: ${post.status}`);
+}

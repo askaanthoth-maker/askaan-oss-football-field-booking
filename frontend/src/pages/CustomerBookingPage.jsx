@@ -582,14 +582,20 @@ function CustomerBookingPage() {
         setBookingModal({ ...bookingModal, isOpen: false });
         fetchAvailability();
         const confirmedTotal = res.data.data?.total_price || (estimated.total + totalServiceCost);
-        const goToHistory = await confirm({
-          title: '🎉 Đặt sân thành công!',
-          message: `Ca đá của bạn: ${bookingModal.startTime} - ${endTime}.\nTổng thanh toán: ${confirmedTotal.toLocaleString('vi-VN')} đ.\n\nBạn có muốn chuyển sang trang xem "Lịch Sử Đơn Đặt" ngay bây giờ không?`,
+        const bookingId = res.data.data?.booking_id;
+        const pitchName = bookingModal.pitchName || 'Sân bóng';
+
+        const createMatch = await confirm({
+          title: '🎉 Đặt sân thành công! Bạn có muốn tìm đối thủ?',
+          message: `Ca đá của bạn: ${bookingModal.startTime} - ${endTime} tại ${pitchName}.\nTổng thanh toán: ${confirmedTotal.toLocaleString('vi-VN')} đ.\n\nBạn chưa có đội đá cùng? Bấm "Tạo Kèo Tìm Đối" để đưa ca này lên Bảng Tin Ghép Trận ngay!`,
           type: 'success',
-          confirmText: 'Xem lịch sử đơn',
-          cancelText: 'Ở lại trang này',
+          confirmText: '🤝 Tạo Kèo Tìm Đối',
+          cancelText: '📋 Xem Lịch Sử Đơn',
         });
-        if (goToHistory) {
+
+        if (createMatch) {
+          navigate(`/matchmaking?booking_id=${bookingId || ''}&pitch_id=${bookingModal.pitchId || ''}&pitch_name=${encodeURIComponent(pitchName)}&date=${selectedDate}&start_time=${bookingModal.startTime}&end_time=${endTime}`);
+        } else {
           navigate('/my-bookings');
         }
       }

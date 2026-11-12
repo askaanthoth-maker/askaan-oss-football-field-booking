@@ -16,7 +16,8 @@ axiosClient.interceptors.request.use((config) => {
     config.url.includes('/customer') ||
     config.url.includes('/bookings/my') ||
     config.url.includes('/bookings/online') ||
-    config.url.includes('/cancel')
+    config.url.includes('/cancel') ||
+    config.url.includes('/matchmaking')
   );
 
   if (isCustomerEndpoint) {

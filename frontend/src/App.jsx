@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage';
 import CustomerAuthPage from './pages/CustomerAuthPage';
 import CustomerBookingPage from './pages/CustomerBookingPage';
 import CustomerHistoryPage from './pages/CustomerHistoryPage';
+import MatchmakingPage from './pages/MatchmakingPage';
 import LoginPage from './pages/LoginPage';
 import StaffDashboard from './pages/StaffDashboard';
 import AdminDashboard from './pages/AdminDashboard';
@@ -37,6 +38,7 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/customer/auth" element={<Navigate to="/login" replace />} />
           <Route path="/booking" element={<CustomerBookingPage />} />
+          <Route path="/matchmaking" element={<MatchmakingPage />} />
           <Route path="/my-bookings" element={<CustomerHistoryPage />} />
           <Route path="/customer/history" element={<CustomerHistoryPage />} />
 
