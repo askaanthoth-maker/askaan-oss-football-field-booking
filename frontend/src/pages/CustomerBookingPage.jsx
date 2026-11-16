@@ -777,8 +777,8 @@ function CustomerBookingPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {matrixData[0]?.slots.map((slotItem, slotIdx) => {
-                    const prevSlot = slotIdx > 0 ? matrixData[0].slots[slotIdx - 1] : null;
+                  {(matrixData[0]?.slots || []).map((slotItem, slotIdx) => {
+                    const prevSlot = slotIdx > 0 ? (matrixData[0]?.slots?.[slotIdx - 1] || null) : null;
                     const isNewShift = prevSlot && prevSlot.shift !== slotItem.shift;
 
                     return (

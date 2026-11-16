@@ -25,4 +25,7 @@ router.post('/forgot-password/verify-otp', authController.verifyForgotPasswordOt
 router.post('/forgot-password/reset', authController.resetForgotPassword);
 router.post('/staff-reset-customer-password', verifyToken, requireRole(['admin', 'staff']), authController.staffResetCustomerPassword);
 
+// Tuyến đường Đổi mật khẩu chủ động trong phiên (Phase 19)
+router.post('/change-password', verifyToken, authController.changePassword);
+
 module.exports = router;

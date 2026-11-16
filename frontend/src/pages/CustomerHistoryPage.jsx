@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Navbar from '../components/Navbar';
+import VietQRModal from '../components/VietQRModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 
@@ -15,6 +16,12 @@ function CustomerHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('all'); // all, pending, confirmed, checked_in, completed, cancelled
   const [actionLoading, setActionLoading] = useState(false);
+
+  // Modal xem mã chuyển khoản VietQR
+  const [vietQrModal, setVietQrModal] = useState({
+    isOpen: false,
+    booking: null
+  });
 
   // Modal xem chi tiết đơn đặt (GET /api/bookings/:id)
   const [detailModal, setDetailModal] = useState({
@@ -404,6 +411,27 @@ function CustomerHistoryPage() {
 
                   {/* CÁC NÚT THAO TÁC */}
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    {b.status !== 'cancelled' && b.payment_status !== 'paid' && (
+                      <button
+                        onClick={() => setVietQrModal({ isOpen: true, booking: b })}
+                        style={{
+                          fontSize: '13px',
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          background: '#ecfdf5',
+                          border: '1.5px solid #10b981',
+                          color: '#047857',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        💳 Chuyển Khoản
+                      </button>
+                    )}
+
                     <button
                       onClick={() => handleViewDetail(b.id)}
                       className="btn-info"
@@ -574,6 +602,16 @@ function CustomerHistoryPage() {
 
                 {/* NÚT THAO TÁC */}
                 <div className="modal-actions">
+                  {detailModal.data.status !== 'cancelled' && detailModal.data.payment_status !== 'paid' && (
+                    <button
+                      type="button"
+                      onClick={() => setVietQrModal({ isOpen: true, booking: detailModal.data })}
+                      className="btn-success"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      💳 Chuyển Khoản
+                    </button>
+                  )}
                   {['pending', 'confirmed'].includes(detailModal.data.status) && (
                     <button
                       type="button"
@@ -597,6 +635,12 @@ function CustomerHistoryPage() {
           </div>
         </div>
       )}
+      {/* MODAL MÃ VIETQR CHUYỂN KHOẢN */}
+      <VietQRModal
+        isOpen={vietQrModal.isOpen}
+        onClose={() => setVietQrModal({ isOpen: false, booking: null })}
+        booking={vietQrModal.booking}
+      />
     </div>
   );
 }

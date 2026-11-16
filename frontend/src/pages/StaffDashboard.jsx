@@ -5,6 +5,7 @@ import WeekStrip from '../components/WeekStrip';
 import PitchDetailModal from '../components/PitchDetailModal';
 import QrCameraScannerModal from '../components/QrCameraScannerModal';
 import ExtendBookingModal from '../components/ExtendBookingModal';
+import VietQRModal from '../components/VietQRModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -19,6 +20,12 @@ function StaffDashboard() {
   const [staffList, setStaffList] = useState([]);
   const [pitchesList, setPitchesList] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Modal mã thanh toán VietQR động
+  const [vietQrModal, setVietQrModal] = useState({
+    isOpen: false,
+    booking: null
+  });
 
   // Popup xem chi tiết sân bóng cho Staff
   const [selectedDetailPitchId, setSelectedDetailPitchId] = useState(null);
@@ -1953,6 +1960,26 @@ function StaffDashboard() {
                           >
                             🥤 Chi tiết
                           </button>
+                          {b.payment_status !== 'paid' && b.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              style={{
+                                padding: '4px 8px',
+                                fontSize: '11px',
+                                whiteSpace: 'nowrap',
+                                backgroundColor: '#ecfdf5',
+                                color: '#047857',
+                                border: '1px solid #10b981',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                              onClick={() => setVietQrModal({ isOpen: true, booking: b })}
+                              title="Mở mã QR chuyển khoản thu tiền"
+                            >
+                              💳 QR
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2542,10 +2569,34 @@ function StaffDashboard() {
               </div>
 
               <div style={{ fontSize: '13px', fontWeight: '700', margin: '12px 0 6px 0' }}>Cập nhật thanh toán:</div>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <button className="btn-secondary" onClick={() => handleUpdatePayment('unpaid')}>Chưa thu</button>
                 <button className="btn-secondary" onClick={() => handleUpdatePayment('deposited')}>Đã Cọc</button>
                 <button className="btn-action-primary" onClick={() => handleUpdatePayment('paid')}>✓ Xác Nhận Đã Thanh Toán 100%</button>
+                <button
+                  type="button"
+                  style={{
+                    backgroundColor: '#047857',
+                    color: '#fff',
+                    border: 'none',
+                    fontWeight: 'bold',
+                    padding: '6px 12px',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                  onClick={() => setVietQrModal({
+                    isOpen: true,
+                    booking: {
+                      ...actionModal.bookingData,
+                      final_total_amount: Number(actionModal.bookingData.total_price) + Number(actionModal.totalServiceAmount)
+                    }
+                  })}
+                >
+                  💳 Mã QR Chuyển Khoản
+                </button>
               </div>
             </div>
 
@@ -2780,6 +2831,19 @@ function StaffDashboard() {
         isOpen={isCameraScannerOpen}
         onClose={() => setIsCameraScannerOpen(false)}
         onScanSuccess={handleCameraScanSuccess}
+      />
+
+      {/* POPUP MÃ VIETQR CHUYỂN KHOẢN THU TIỀN */}
+      <VietQRModal
+        isOpen={vietQrModal.isOpen}
+        booking={vietQrModal.booking}
+        onClose={() => setVietQrModal({ isOpen: false, booking: null })}
+        onPaymentSuccess={() => {
+          if (vietQrModal.booking?.id) {
+            handleDirectUpdatePayment(vietQrModal.booking.id, 'paid');
+          }
+          setVietQrModal({ isOpen: false, booking: null });
+        }}
       />
     </div>
   );

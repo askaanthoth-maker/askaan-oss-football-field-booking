@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -108,24 +109,21 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     }
   }
 
-  // 1-Chạm: Mở Zalo chat
-  Future<void> _openZalo(String? zaloUrl, String phoneNumber) async {
-    final cleanPhone = phoneNumber.replaceAll(RegExp(r'\s+'), '');
-    final urlStr = (zaloUrl != null && zaloUrl.isNotEmpty)
-        ? zaloUrl
-        : 'https://zalo.me/$cleanPhone';
-    final uri = Uri.parse(urlStr);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(uri);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Không thể mở Zalo: $e')));
-      }
+  // 1-Chạm: Sao chép số Zalo để tìm kiếm và kết bạn (không dẫn link ngoài)
+  Future<void> _copyZaloPhone(String? zaloPhone, String contactPhone) async {
+    final phoneToCopy = (zaloPhone != null && zaloPhone.trim().isNotEmpty)
+        ? zaloPhone.trim()
+        : contactPhone.trim();
+    await Clipboard.setData(ClipboardData(text: phoneToCopy));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('✅ Đã sao chép số Zalo: $phoneToCopy'),
+          backgroundColor: const Color(0xFF0068FF),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     }
   }
 
@@ -808,20 +806,20 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                     ),
                                     const SizedBox(width: 8),
 
-                                    // Nút Zalo
+                                    // Nút Copy Số Zalo
                                     Expanded(
                                       child: ElevatedButton.icon(
-                                        onPressed: () => _openZalo(
+                                        onPressed: () => _copyZaloPhone(
                                           post.zaloLink,
                                           post.contactPhone,
                                         ),
                                         icon: const Icon(
-                                          Icons.chat_bubble_outline,
+                                          Icons.copy_rounded,
                                           size: 16,
                                           color: Colors.white,
                                         ),
                                         label: const Text(
-                                          'Nhắn Zalo',
+                                          'Copy Zalo',
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontSize: 13,

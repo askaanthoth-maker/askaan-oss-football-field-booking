@@ -692,6 +692,78 @@ async function staffResetCustomerPassword(req, res) {
   }
 }
 
+// 10. Đổi mật khẩu chủ động trong phiên đăng nhập (Dành cho cả Customer, Staff, Admin)
+async function changePassword(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+    const { old_password, new_password } = req.body;
+
+    if (!old_password || !new_password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.'
+      });
+    }
+
+    if (new_password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.'
+      });
+    }
+
+    const tableName = userRole === 'customer' ? 'customers' : 'users';
+
+    const [rows] = await pool.query(
+      `SELECT id, password FROM ${tableName} WHERE id = ?`,
+      [userId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy tài khoản người dùng.'
+      });
+    }
+
+    const currentHash = rows[0].password;
+    const isMatch = await bcrypt.compare(old_password, currentHash);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu hiện tại không chính xác.'
+      });
+    }
+
+    const isSame = await bcrypt.compare(new_password, currentHash);
+    if (isSame) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới không được trùng với mật khẩu hiện tại.'
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const newHash = await bcrypt.hash(new_password, salt);
+
+    await pool.query(
+      `UPDATE ${tableName} SET password = ? WHERE id = ?`,
+      [newHash, userId]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đổi mật khẩu thành công! Mật khẩu mới đã được cập nhật an toàn.'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi đổi mật khẩu: ' + error.message
+    });
+  }
+}
+
 module.exports = {
   login,
   getProfile,
@@ -704,5 +776,6 @@ module.exports = {
   sendForgotPasswordOtp,
   verifyForgotPasswordOtp,
   resetForgotPassword,
-  staffResetCustomerPassword
+  staffResetCustomerPassword,
+  changePassword
 };

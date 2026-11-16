@@ -96,4 +96,16 @@ class ApiConstants {
     final cleanPath = path.startsWith('/') ? path : '/$path';
     return '$hostUrl$cleanPath';
   }
+
+  /// Thông tin cấu hình thanh toán VietQR
+  static String get vietQrBankId => dotenv.maybeGet('VIETQR_BANK_ID')?.trim() ?? 'MB';
+  static String get vietQrAccountNo => dotenv.maybeGet('VIETQR_ACCOUNT_NO')?.trim() ?? '0987654321';
+  static String get vietQrAccountName => dotenv.maybeGet('VIETQR_ACCOUNT_NAME')?.trim() ?? 'SAN BONG DA ASKAAN';
+
+  /// Sinh đường dẫn ảnh mã VietQR động chuẩn ngân hàng
+  static String getVietQrUrl({required int bookingId, required int amount}) {
+    final desc = Uri.encodeComponent('BOOKING $bookingId');
+    final name = Uri.encodeComponent(vietQrAccountName);
+    return 'https://img.vietqr.io/image/$vietQrBankId-$vietQrAccountNo-compact2.png?amount=$amount&addInfo=$desc&accountName=$name';
+  }
 }

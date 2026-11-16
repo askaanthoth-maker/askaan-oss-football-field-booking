@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import 'admin_qr_scanner_screen.dart';
 
 class AdminBookingsScreen extends StatefulWidget {
   const AdminBookingsScreen({super.key});
@@ -424,6 +425,18 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
         elevation: 0,
         title: const Text('Quản Lý Đơn Đặt Sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(
+            tooltip: 'Quét QR Check-in',
+            icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 24),
+            onPressed: () async {
+              final refreshed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const AdminQrScannerScreen()),
+              );
+              if (refreshed == true && mounted) {
+                _fetchBookings();
+              }
+            },
+          ),
           IconButton(
             tooltip: 'Làm mới',
             icon: const Icon(Icons.refresh, color: AppColors.primaryLight),

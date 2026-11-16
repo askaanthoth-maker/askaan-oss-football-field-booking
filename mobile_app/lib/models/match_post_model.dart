@@ -9,7 +9,11 @@ class MatchPostModel {
   final String startTime;
   final String? endTime;
   final String pitchName;
+  final String? pitchType;
   final String? pitchAddress;
+  final String? googleMapsUrl;
+  final double? latitude;
+  final double? longitude;
   final String priceShareType;
   final String skillLevel; // 'vui_ve' | 'trung_binh' | 'kha' | 'ban_chuyen'
   final String? positionsNeeded;
@@ -35,7 +39,11 @@ class MatchPostModel {
     required this.startTime,
     this.endTime,
     required this.pitchName,
+    this.pitchType,
     this.pitchAddress,
+    this.googleMapsUrl,
+    this.latitude,
+    this.longitude,
     required this.priceShareType,
     required this.skillLevel,
     this.positionsNeeded,
@@ -63,7 +71,11 @@ class MatchPostModel {
       startTime: json['start_time']?.toString() ?? '18:00',
       endTime: json['end_time']?.toString(),
       pitchName: json['pitch_name']?.toString() ?? json['linked_pitch_name']?.toString() ?? 'Sân bóng',
+      pitchType: json['pitch_type']?.toString() ?? 'Sân 5',
       pitchAddress: json['pitch_address']?.toString(),
+      googleMapsUrl: json['google_maps_url']?.toString(),
+      latitude: json['latitude'] != null ? double.tryParse(json['latitude'].toString()) : null,
+      longitude: json['longitude'] != null ? double.tryParse(json['longitude'].toString()) : null,
       priceShareType: json['price_share_type']?.toString() ?? '50_50',
       skillLevel: json['skill_level']?.toString() ?? 'medium',
       positionsNeeded: json['positions_needed']?.toString(),

@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ChangePasswordModal from './ChangePasswordModal';
 
 function Navbar() {
   const navigate = useNavigate();
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
   const user = JSON.parse(localStorage.getItem('user') || 'null');
   const customer = JSON.parse(localStorage.getItem('customer_info') || 'null');
@@ -48,6 +50,15 @@ function Navbar() {
             <span className="user-tag">{user.role}</span>
             <span style={{ fontSize: '13px', fontWeight: 'bold' }}>{user.full_name}</span>
 
+            <button
+              className="nav-link-btn"
+              onClick={() => setIsChangePasswordOpen(true)}
+              title="Đổi mật khẩu tài khoản"
+              style={{ fontSize: '12px' }}
+            >
+              🔒 Đổi Pass
+            </button>
+
             <button className="btn-logout-custom" onClick={handleLogout}>
               Đăng Xuất
             </button>
@@ -65,6 +76,16 @@ function Navbar() {
             </button>
             <span className="user-tag" style={{ background: '#dbeafe', color: '#1d4ed8' }}>Khách Hàng</span>
             <span style={{ fontSize: '13px', fontWeight: 'bold' }}>{currentCustomer.full_name}</span>
+
+            <button
+              className="nav-link-btn"
+              onClick={() => setIsChangePasswordOpen(true)}
+              title="Đổi mật khẩu tài khoản"
+              style={{ fontSize: '12px' }}
+            >
+              🔒 Đổi Pass
+            </button>
+
             <button className="btn-logout-custom" onClick={handleLogout}>
               Thoát
             </button>
@@ -104,6 +125,12 @@ function Navbar() {
           </div>
         )}
       </div>
+
+      {/* MODAL ĐỔI MẬT KHẨU TÀI KHOẢN */}
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+      />
     </nav>
   );
 }

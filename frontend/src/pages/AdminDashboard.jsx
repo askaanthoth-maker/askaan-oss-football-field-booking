@@ -1021,6 +1021,173 @@ function AdminDashboard() {
     }
   };
 
+  // ==========================================
+  // QUẢN LÝ GHÉP TRẬN (MATCHMAKING) DÀNH CHO ADMIN
+  // ==========================================
+  const [matchPosts, setMatchPosts] = useState([]);
+  const [matchLoading, setMatchLoading] = useState(false);
+  const [matchFilterType, setMatchFilterType] = useState('all');
+  const [matchFilterStatus, setMatchFilterStatus] = useState('all');
+  const [matchSearchTerm, setMatchSearchTerm] = useState('');
+
+  const fetchMatchPosts = async () => {
+    try {
+      setMatchLoading(true);
+      const res = await axiosClient.get('/matchmaking', { params: { status: 'all' } });
+      if (res.data && res.data.data) {
+        setMatchPosts(res.data.data);
+      }
+    } catch (err) {
+      console.warn('Lỗi tải danh sách ghép trận:', err);
+    } finally {
+      setMatchLoading(false);
+    }
+  };
+
+  const handleAdminCloseMatchPost = async (postId) => {
+    const ok = await confirm({
+      title: 'Đóng kèo ghép trận',
+      message: `Xác nhận đóng bài đăng ghép trận #${postId}? Bài đăng sẽ chuyển sang trạng thái "Đã tìm thấy đối" để tránh làm phiền.`,
+      type: 'warning',
+      confirmText: 'Đóng kèo'
+    });
+    if (!ok) return;
+
+    try {
+      const res = await axiosClient.patch(`/matchmaking/${postId}/close`);
+      if (res.data.success) {
+        await showAlert({ title: 'Thành công', message: 'Đã đóng bài đăng ghép trận thành công!', type: 'success' });
+        fetchMatchPosts();
+      }
+    } catch (err) {
+      await showAlert({ title: 'Lỗi', message: err.response?.data?.message || err.message, type: 'danger' });
+    }
+  };
+
+  const handleAdminDeleteMatchPost = async (postId) => {
+    const ok = await confirm({
+      title: 'Xóa bài đăng ghép trận',
+      message: `Bạn có chắc chắn muốn XÓA VĨNH VIỄN bài đăng #${postId}? Hành động này không thể hoàn tác.`,
+      type: 'danger',
+      confirmText: 'Xóa vĩnh viễn'
+    });
+    if (!ok) return;
+
+    try {
+      const res = await axiosClient.delete(`/matchmaking/${postId}`);
+      if (res.data.success) {
+        await showAlert({ title: 'Thành công', message: 'Đã xóa bài đăng ghép trận thành công!', type: 'success' });
+        fetchMatchPosts();
+      }
+    } catch (err) {
+      await showAlert({ title: 'Lỗi', message: err.response?.data?.message || err.message, type: 'danger' });
+    }
+  };
+
+  // ==========================================
+  // CẤU HÌNH THANH TOÁN & MÃ QR (PAYMENT SETTINGS)
+  // ==========================================
+  const [paymentForm, setPaymentForm] = useState({
+    account_name: 'SAN BONG DA ASKAAN',
+    account_number: '0987654321',
+    bank_code: 'MB',
+    qr_image_url: '',
+    instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
+    content_template: 'BOOKING {id}'
+  });
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [loadingPayment, setLoadingPayment] = useState(false);
+
+  const fetchPaymentSettings = async () => {
+    try {
+      setLoadingPayment(true);
+      const res = await axiosClient.get('/payment-settings');
+      if (res.data && res.data.data) {
+        setPaymentForm({
+          account_name: res.data.data.account_name || '',
+          account_number: res.data.data.account_number || '',
+          bank_code: res.data.data.bank_code || 'MB',
+          qr_image_url: res.data.data.qr_image_url || '',
+          instructions: res.data.data.instructions || '',
+          content_template: res.data.data.content_template || 'BOOKING {id}'
+        });
+      }
+    } catch (err) {
+      console.warn('Lỗi tải cấu hình thanh toán:', err);
+    } finally {
+      setLoadingPayment(false);
+    }
+  };
+
+  const handleSavePaymentSettings = async (e) => {
+    e.preventDefault();
+    if (!paymentForm.account_name || !paymentForm.account_name.trim()) {
+      showAlert({ title: 'Thiếu thông tin', message: 'Vui lòng nhập Tên chủ tài khoản!', type: 'warning' });
+      return;
+    }
+    if (!paymentForm.account_number || !paymentForm.account_number.trim()) {
+      showAlert({ title: 'Thiếu thông tin', message: 'Vui lòng nhập Số tài khoản nhận tiền!', type: 'warning' });
+      return;
+    }
+    try {
+      setSavingPayment(true);
+      const res = await axiosClient.put('/payment-settings', paymentForm);
+      if (res.data && res.data.success) {
+        showAlert({ title: 'Thành công', message: '🎉 Đã lưu cấu hình thanh toán và mã QR thành công!', type: 'success' });
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      showAlert({ title: 'Lỗi', message: msg, type: 'danger' });
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  const handleQrFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        // Tự động nén và chuẩn hóa kích thước ảnh mã QR về tối đa 800px (đảm bảo siêu nét & siêu nhẹ < 100KB)
+        const maxDimension = 800;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Xuất chuẩn JPEG chất lượng cao 88% (dung lượng nhẹ, nét căng)
+        const optimizedBase64 = canvas.toDataURL('image/jpeg', 0.88);
+        setPaymentForm(prev => ({ ...prev, qr_image_url: optimizedBase64 }));
+        showAlert({ title: 'Đã tải ảnh lên', message: '🎉 Đã nạp và tối ưu ảnh mã QR thành công!', type: 'success' });
+      };
+      img.onerror = () => {
+        setPaymentForm(prev => ({ ...prev, qr_image_url: event.target.result }));
+        showAlert({ title: 'Đã tải ảnh lên', message: 'Đã nạp file ảnh mã QR thành công!', type: 'success' });
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <div className="app-container">
       <Navbar />
@@ -1045,6 +1212,12 @@ function AdminDashboard() {
           </button>
           <button className={`tab-btn ${activeTab === 'reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('reviews'); fetchReviews(); }}>
             ⭐ Đánh Giá & Góp Ý ({reviewsList.length})
+          </button>
+          <button className={`tab-btn ${activeTab === 'matchmaking' ? 'active' : ''}`} onClick={() => { setActiveTab('matchmaking'); fetchMatchPosts(); }}>
+            🤝 Quản Lý Ghép Trận ({matchPosts.length})
+          </button>
+          <button className={`tab-btn ${activeTab === 'payment' ? 'active' : ''}`} onClick={() => { setActiveTab('payment'); fetchPaymentSettings(); }}>
+            💳 Cấu Hình Thanh Toán & QR
           </button>
         </div>
 
@@ -2760,7 +2933,557 @@ function AdminDashboard() {
           </div>
         )}
 
-      {/* MODAL QUẢN LÝ ẢNH MÔ TẢ GÓC SÂN (PITCH GALLERY) DÀNH CHO ADMIN */}
+        {/* TAB 7: QUẢN LÝ GHÉP TRẬN (MATCHMAKING CMS) */}
+        {activeTab === 'matchmaking' && (
+          <div>
+            {/* THỐNG KÊ KÈO GHÉP TRẬN */}
+            <div className="stats-grid">
+              <div className="stat-box">
+                <div className="stat-icon" style={{ background: '#eff6ff', color: '#1d4ed8' }}>🤝</div>
+                <div>
+                  <div className="stat-label">Tổng Bài Đăng Ghép Trận</div>
+                  <div className="stat-num">{matchPosts.length}</div>
+                </div>
+              </div>
+
+              <div className="stat-box">
+                <div className="stat-icon" style={{ background: '#ecfdf5', color: '#059669' }}>🟢</div>
+                <div>
+                  <div className="stat-label">Đang Mở Tìm Đối</div>
+                  <div className="stat-num">{matchPosts.filter(p => p.status === 'open').length}</div>
+                </div>
+              </div>
+
+              <div className="stat-box">
+                <div className="stat-icon" style={{ background: '#fef3c7', color: '#d97706' }}>🔒</div>
+                <div>
+                  <div className="stat-label">Đã Ghép / Đã Đóng</div>
+                  <div className="stat-num">{matchPosts.filter(p => p.status === 'matched').length}</div>
+                </div>
+              </div>
+
+              <div className="stat-box">
+                <div className="stat-icon" style={{ background: '#fee2e2', color: '#dc2626' }}>⏳</div>
+                <div>
+                  <div className="stat-label">Đã Hết Hạn / Quá Giờ</div>
+                  <div className="stat-num">{matchPosts.filter(p => p.status === 'expired').length}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* BẢNG ĐIỀU HÀNH & BỘ LỌC CMS */}
+            <div className="panel-card" style={{ marginTop: '20px', padding: '20px 24px', background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <h3 className="panel-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span>🤝 Bảng Điều Hành Ghép Trận & Kiểm Duyệt Kèo</span>
+                </h3>
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="🔍 Tìm theo tên sân, người đăng, SĐT..."
+                    value={matchSearchTerm}
+                    onChange={(e) => setMatchSearchTerm(e.target.value)}
+                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', width: '240px' }}
+                  />
+
+                  <select
+                    value={matchFilterType}
+                    onChange={(e) => setMatchFilterType(e.target.value)}
+                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                  >
+                    <option value="all">Tất cả hình thức</option>
+                    <option value="team_vs_team">⚽ Đội vs Đội</option>
+                    <option value="need_players">🏃 Tuyển quân</option>
+                  </select>
+
+                  <select
+                    value={matchFilterStatus}
+                    onChange={(e) => setMatchFilterStatus(e.target.value)}
+                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                  >
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="open">🟢 Đang tìm đối</option>
+                    <option value="matched">🔒 Đã tìm thấy</option>
+                    <option value="expired">⏳ Hết hạn</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={fetchMatchPosts}
+                    className="btn-secondary"
+                    style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold' }}
+                  >
+                    🔄 Làm mới
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const filtered = matchPosts.filter((p) => {
+                  if (matchFilterType !== 'all' && p.post_type !== matchFilterType) return false;
+                  if (matchFilterStatus !== 'all' && p.status !== matchFilterStatus) return false;
+                  if (matchSearchTerm.trim()) {
+                    const term = matchSearchTerm.toLowerCase();
+                    const matchName = (p.contact_name || '').toLowerCase().includes(term);
+                    const matchPhone = (p.contact_phone || '').toLowerCase().includes(term);
+                    const matchPitch = (p.pitch_name || '').toLowerCase().includes(term);
+                    const matchTitle = (p.title || '').toLowerCase().includes(term);
+                    if (!matchName && !matchPhone && !matchPitch && !matchTitle) return false;
+                  }
+                  return true;
+                });
+
+                if (matchLoading) {
+                  return <div style={{ textAlign: 'center', padding: '30px', color: '#059669' }}>Đang tải danh sách bài đăng ghép trận...</div>;
+                }
+
+                if (filtered.length === 0) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '10px' }}>
+                      Không có bài đăng ghép trận nào phù hợp với bộ lọc.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="table-responsive">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Mã / Kèo</th>
+                          <th>Địa Điểm & Bản Đồ</th>
+                          <th>Kèo Cưa Tiền & Trình Độ</th>
+                          <th>Thông Tin Liên Hệ</th>
+                          <th style={{ textAlign: 'center' }}>Trạng Thái</th>
+                          <th style={{ textAlign: 'center' }}>Thao Tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((p) => {
+                          const ggMaps = p.google_maps_url || (p.latitude && p.longitude ? `https://www.google.com/maps?q=${p.latitude},${p.longitude}` : null);
+                          return (
+                            <tr key={p.id}>
+                              <td>
+                                <div style={{ fontWeight: 'bold', color: '#0f172a' }}>#{p.id} - {p.title}</div>
+                                <div style={{ marginTop: '2px' }}>
+                                  <span style={{
+                                    background: p.post_type === 'team_vs_team' ? '#dbeafe' : '#fef3c7',
+                                    color: p.post_type === 'team_vs_team' ? '#1e40af' : '#92400e',
+                                    fontSize: '11px',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    fontWeight: 'bold'
+                                  }}>
+                                    {p.post_type === 'team_vs_team' ? '⚽ Đội vs Đội' : '🏃 Tuyển quân'}
+                                  </span>
+                                  <span style={{ marginLeft: '6px', fontSize: '11px', color: '#64748b' }}>
+                                    🏟️ {p.pitch_type || 'Sân 5'}
+                                  </span>
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: '600', color: '#334155' }}>{p.pitch_address || p.pitch_name}</div>
+                                {ggMaps && (
+                                  <a href={ggMaps} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: '#2563eb', fontWeight: 'bold' }}>
+                                    🗺️ Mở Google Maps
+                                  </a>
+                                )}
+                              </td>
+                              <td>
+                                <div style={{ color: '#047857', fontWeight: 'bold' }}>💰 {p.price_share_type || '50/50'}</div>
+                                <div style={{ color: '#1d4ed8', fontSize: '12px' }}>🏅 {p.skill_level || 'Vui vẻ'}</div>
+                                {p.positions_needed && (
+                                  <div style={{ color: '#b45309', fontSize: '11px' }}>🎯 Cần: {p.positions_needed}</div>
+                                )}
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: 'bold', color: '#0f172a' }}>👤 {p.contact_name}</div>
+                                <div style={{ display: 'flex', gap: '8px', marginTop: '4px', alignItems: 'center' }}>
+                                  <a href={`tel:${p.contact_phone}`} style={{ color: '#10b981', fontWeight: 'bold', textDecoration: 'none', fontSize: '12px' }}>
+                                    📞 {p.contact_phone}
+                                  </a>
+                                  {(p.zalo_link || p.contact_phone) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const zPhone = (p.zalo_link || p.contact_phone).trim();
+                                        navigator.clipboard.writeText(zPhone);
+                                        showAlert({ title: 'Đã Sao Chép', message: `Đã sao chép số Zalo: ${zPhone}`, type: 'success' });
+                                      }}
+                                      style={{
+                                        background: '#eff6ff',
+                                        color: '#0068ff',
+                                        border: '1px solid #bfdbfe',
+                                        borderRadius: '4px',
+                                        padding: '1px 6px',
+                                        fontSize: '11px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer'
+                                      }}
+                                      title="Bấm để sao chép số Zalo"
+                                    >
+                                      📋 Zalo: {p.zalo_link || p.contact_phone}
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                {p.status === 'matched' ? (
+                                  <span style={{ background: '#f1f5f9', color: '#475569', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                                    🔒 Đã Tìm Thấy Đối
+                                  </span>
+                                ) : p.status === 'expired' ? (
+                                  <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                                    ⏳ Hết Hạn
+                                  </span>
+                                ) : (
+                                  <span style={{ background: '#dcfce7', color: '#166534', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                                    🟢 Đang Tìm Đối
+                                  </span>
+                                )}
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                  {p.status === 'open' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAdminCloseMatchPost(p.id)}
+                                      style={{
+                                        background: '#fef3c7',
+                                        color: '#92400e',
+                                        border: '1px solid #fde68a',
+                                        padding: '5px 8px',
+                                        borderRadius: '6px',
+                                        fontSize: '11px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer'
+                                      }}
+                                      title="Khóa bài đăng khi đã tìm thấy đối"
+                                    >
+                                      🔒 Khóa Kèo
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAdminDeleteMatchPost(p.id)}
+                                    style={{
+                                      background: '#fee2e2',
+                                      color: '#dc2626',
+                                      border: '1px solid #fecaca',
+                                      padding: '5px 8px',
+                                      borderRadius: '6px',
+                                      fontSize: '11px',
+                                      fontWeight: 'bold',
+                                      cursor: 'pointer'
+                                    }}
+                                    title="Xóa vĩnh viễn bài đăng vi phạm"
+                                  >
+                                    🗑️ Xóa
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: CẤU HÌNH THANH TOÁN & MÃ QR */}
+        {activeTab === 'payment' && (
+          <div className="panel-card" style={{ padding: '24px', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h3 className="panel-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', color: '#0f172a', fontSize: '18px' }}>
+                  <span>💳 Cấu Hình Thanh Toán & Mã QR Động</span>
+                </h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748b' }}>
+                  Thiết lập tài khoản nhận tiền, mã QR và hướng dẫn chuyển khoản. Giao diện khách hàng được bảo mật, <b>không hiển thị tên ngân hàng cụ thể</b>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchPaymentSettings}
+                className="btn-secondary"
+                style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold' }}
+              >
+                🔄 Tải Lại Cấu Hình
+              </button>
+            </div>
+
+            {loadingPayment ? (
+              <div style={{ textAlign: 'center', padding: '40px', color: '#10b981', fontWeight: 'bold' }}>
+                ⏳ Đang tải thông tin cấu hình...
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.2fr) minmax(300px, 0.8fr)', gap: '28px', alignItems: 'start' }}>
+                {/* CỘT TRÁI: FORM CẤU HÌNH */}
+                <form onSubmit={handleSavePaymentSettings} style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                  <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', color: '#1e293b', fontWeight: 'bold' }}>
+                    ⚙️ Thông Tin Tài Khoản Thụ Hưởng
+                  </h4>
+
+                  {/* HUY HIỆU TRẠNG THÁI CHẾ ĐỘ QUÉT QR */}
+                  <div style={{
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    marginBottom: '16px',
+                    background: paymentForm.qr_image_url ? '#fffbeb' : '#f0fdf4',
+                    border: paymentForm.qr_image_url ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px'
+                  }}>
+                    <span style={{ fontSize: '22px' }}>{paymentForm.qr_image_url ? '🖼️' : '⚡'}</span>
+                    <div style={{ fontSize: '12px', lineHeight: '1.5' }}>
+                      <strong style={{ color: paymentForm.qr_image_url ? '#92400e' : '#166534', display: 'block', fontSize: '13px' }}>
+                        {paymentForm.qr_image_url
+                          ? 'Đang Bật: Chế Độ Ảnh Tùy Chỉnh (Ảnh Cố Định Tải Lên)'
+                          : 'Đang Bật: Chế Độ QR Động Tự Động Điền 100% Số Tiền & Nội Dung Từng Đơn'}
+                      </strong>
+                      <span style={{ color: '#475569' }}>
+                        {paymentForm.qr_image_url
+                          ? 'Khách quét ảnh tĩnh này sẽ nhận STK, sau đó bấm nút [Sao chép] để dán nội dung đơn.'
+                          : 'Khách mở App ngân hàng quét mã là hệ thống tự động điền sẵn chính xác 100% cả Số tiền lẫn Nội dung từng đơn!'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      Chủ Tài Khoản (Tên Người Thụ Hưởng) <span style={{ color: '#ef4444' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentForm.account_name}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, account_name: e.target.value })}
+                      placeholder="VD: SAN BONG DA ASKAAN hoặc NGUYEN VAN A"
+                      required
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', textTransform: 'uppercase' }}
+                    />
+                    <small style={{ color: '#64748b', fontSize: '11px', display: 'block', marginTop: '4px' }}>
+                      Tên người nhận tiền hiển thị trên hóa đơn và vé điện tử của khách hàng.
+                    </small>
+                  </div>
+
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      Số Tài Khoản Nhận Tiền <span style={{ color: '#ef4444' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentForm.account_number}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, account_number: e.target.value })}
+                      placeholder="VD: 0987654321 hoặc 1903..."
+                      required
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: 'bold', letterSpacing: '0.5px' }}
+                    />
+                  </div>
+
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      ⚡ Mẫu Cú Pháp Nội Dung Tự Động (Tự Điền Khi Khách Quét QR)
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentForm.content_template}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, content_template: e.target.value })}
+                      placeholder="Mặc định: BOOKING {id}"
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
+                    />
+                    <small style={{ color: '#047857', fontSize: '11px', display: 'block', marginTop: '4px' }}>
+                      💡 Khách mở App ngân hàng quét mã sẽ <b>tự động được điền nội dung</b> này! Dùng <b>{'{id}'}</b> để đại diện cho mã đơn (VD: <code>BOOKING {'{id}'}</code> &rarr; đơn #12 tự điền là <code>BOOKING 12</code>).
+                    </small>
+                  </div>
+
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      Ngân Hàng Phát Hành (Chỉ Dùng Để Sinh Mã QR)
+                    </label>
+                    <select
+                      value={paymentForm.bank_code}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, bank_code: e.target.value })}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    >
+                      <option value="MB">MBBank (Quân Đội)</option>
+                      <option value="ICB">VietinBank (Công Thương)</option>
+                      <option value="VCB">Vietcombank (Ngoại Thương)</option>
+                      <option value="TCB">Techcombank (Kỹ Thương)</option>
+                      <option value="VPB">VPBank (Thịnh Vượng)</option>
+                      <option value="ACB">ACB (Á Châu)</option>
+                      <option value="TPB">TPBank (Tiên Phong)</option>
+                      <option value="BIDV">BIDV (Đầu Tư & Phát Triển)</option>
+                      <option value="STB">Sacombank (Sài Gòn Thương Tín)</option>
+                      <option value="VIB">VIB (Quốc Tế)</option>
+                    </select>
+                    <small style={{ color: '#059669', fontSize: '11px', display: 'block', marginTop: '4px' }}>
+                      🔒 <b>Bảo mật:</b> Mã này chỉ dùng để sinh chuỗi VietQR chuẩn xác. Khách hàng khi xem hóa đơn sẽ <b>KHÔNG</b> thấy tên ngân hàng cụ thể.
+                    </small>
+                  </div>
+
+                  <div style={{ marginBottom: '16px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      Hình Ảnh Mã QR Tùy Chỉnh (Tùy chọn)
+                    </label>
+
+                    {/* KHUNG TẢI ẢNH TỪ MÁY HOẶC NHẬP LINK */}
+                    <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '10px' }}>
+                        <label style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          background: '#0284c7',
+                          color: '#ffffff',
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          fontWeight: 'bold',
+                          boxShadow: '0 2px 4px rgba(2, 132, 199, 0.2)'
+                        }}>
+                          <span>📁 Chọn File Ảnh QR Từ Máy Tính</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleQrFileUpload}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+
+                        {paymentForm.qr_image_url && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentForm(prev => ({ ...prev, qr_image_url: '' }));
+                              showAlert({ title: 'Đã hủy ảnh', message: 'Hệ thống đã chuyển về chế độ sinh mã VietQR tự động.', type: 'info' });
+                            }}
+                            style={{
+                              background: '#fee2e2',
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              padding: '7px 12px',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                              fontWeight: 'bold',
+                              cursor: 'pointer'
+                            }}
+                            title="Xóa ảnh tùy chỉnh để hệ thống sinh mã VietQR tự động"
+                          >
+                            ❌ Xóa Ảnh & Dùng QR Tự Động
+                          </button>
+                        )}
+                      </div>
+
+                      <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '8px' }}>
+                        Hoặc dán liên kết (URL) hình ảnh mã QR online nếu bạn có link ảnh:
+                      </div>
+
+                      <input
+                        type="text"
+                        value={paymentForm.qr_image_url?.startsWith('data:') ? 'Ảnh đã tải lên từ máy tính (Đang sử dụng)' : (paymentForm.qr_image_url || '')}
+                        disabled={paymentForm.qr_image_url?.startsWith('data:')}
+                        onChange={(e) => setPaymentForm({ ...paymentForm, qr_image_url: e.target.value })}
+                        placeholder="https://... hoặc bấm nút Chọn ảnh từ máy tính ở trên"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: paymentForm.qr_image_url?.startsWith('data:') ? '#f1f5f9' : '#ffffff' }}
+                      />
+                    </div>
+
+                    <small style={{ color: '#64748b', fontSize: '11px', display: 'block', marginTop: '6px' }}>
+                      💡 <b>Lưu ý:</b> Nếu để trống (không chọn ảnh), hệ thống sẽ <b>tự động sinh mã VietQR động</b> theo số tiền và số tài khoản của từng đơn đặt sân.
+                    </small>
+                  </div>
+
+                  <div style={{ marginBottom: '20px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                      Lời Dặn / Hướng Dẫn Thanh Toán Cho Khách
+                    </label>
+                    <textarea
+                      rows="3"
+                      value={paymentForm.instructions}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, instructions: e.target.value })}
+                      placeholder="VD: Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động."
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingPayment}
+                    className="btn-primary"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: 'bold',
+                      background: '#10b981',
+                      border: 'none',
+                      color: 'white',
+                      cursor: savingPayment ? 'not-allowed' : 'pointer',
+                      boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
+                    }}
+                  >
+                    {savingPayment ? '⏳ Đang Lưu...' : '💾 Lưu Cấu Hình Thanh Toán'}
+                  </button>
+                </form>
+
+                {/* CỘT PHẢI: LIVE PREVIEW KHÁCH HÀNG */}
+                <div style={{ background: '#ffffff', padding: '20px', borderRadius: '14px', border: '1.5px solid #10b981', boxShadow: '0 4px 14px rgba(16, 185, 129, 0.1)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#064e3b' }}>
+                      👁️ Xem Trước Giao Diện Khách Hàng
+                    </span>
+                    <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '11px', padding: '2px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                      🔒 Không Lộ Tên Ngân Hàng
+                    </span>
+                  </div>
+
+                  <div style={{ textAlign: 'center', marginBottom: '14px' }}>
+                    <div style={{ display: 'inline-block', padding: '10px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                      <img
+                        src={paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? paymentForm.qr_image_url.trim() : `https://img.vietqr.io/image/${paymentForm.bank_code || 'MB'}-${paymentForm.account_number || '0987654321'}-compact2.png?amount=350000&addInfo=${encodeURIComponent((paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105'))}&accountName=${encodeURIComponent(paymentForm.account_name || 'SAN BONG DA ASKAAN')}`}
+                        alt="QR Preview"
+                        style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '8px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#f0fdf4', padding: '10px 12px', borderRadius: '8px', fontSize: '11px', color: '#166534', marginBottom: '14px' }}>
+                    💡 <b>Hướng dẫn:</b> {paymentForm.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.'}
+                  </div>
+
+                  <div style={{ background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '12px', fontSize: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
+                      <strong style={{ color: '#0f172a' }}>{paymentForm.account_name || 'SAN BONG DA ASKAAN'}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <span style={{ color: '#64748b' }}>Số tài khoản:</span>
+                      <strong style={{ color: '#047857' }}>{paymentForm.account_number || '0987654321'}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <span style={{ color: '#64748b' }}>Số tiền (Ví dụ):</span>
+                      <strong style={{ color: '#dc2626' }}>350.000 đ</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Nội dung chuyển:</span>
+                      <strong style={{ color: '#2563eb' }}>
+                        {(paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105')}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       {galleryModal.isOpen && galleryModal.pitch && (
         <div className="modal-overlay" onClick={handleCloseGalleryModal}>
           <div

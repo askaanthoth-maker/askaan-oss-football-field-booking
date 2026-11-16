@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
+import '../core/constants.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
 import '../core/socket_service.dart';
@@ -869,6 +871,26 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                       _buildPaymentBadge(paymentStatus),
                                     ],
                                   ),
+
+                                  // Nút thanh toán VietQR động
+                                  if (paymentStatus != 'paid' && status != 'cancelled') ...[
+                                    const SizedBox(height: 14),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 44,
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF047857),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                        icon: const Icon(Icons.qr_code_2, size: 20),
+                                        label: const Text('CHUYỂN KHOẢN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                        onPressed: () => _showVietQrBottomSheet(totalPrice),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -1027,6 +1049,272 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
         border: Border.all(color: color, width: 0.8),
       ),
       child: Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  void _showVietQrBottomSheet(double amount) {
+    final intAmount = amount.round();
+    final qrUrl = ApiConstants.getVietQrUrl(
+      bookingId: widget.bookingId,
+      amount: intAmount,
+    );
+    final bankId = ApiConstants.vietQrBankId;
+    final accountNo = ApiConstants.vietQrAccountNo;
+    final accountName = ApiConstants.vietQrAccountName;
+    final description = 'BOOKING ${widget.bookingId}';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Thanh gạt modal
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Tiêu đề
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Quét Mã QR Thanh Toán',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Đơn đặt sân #${widget.bookingId}',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Hình ảnh mã VietQR
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.primary, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      qrUrl,
+                      width: 220,
+                      height: 220,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return const SizedBox(
+                          width: 220,
+                          height: 220,
+                          child: Center(
+                            child: CircularProgressIndicator(color: AppColors.primary),
+                          ),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) {
+                        return const SizedBox(
+                          width: 220,
+                          height: 220,
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.broken_image, color: AppColors.danger, size: 40),
+                                SizedBox(height: 8),
+                                Text('Không tải được mã QR', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Gợi ý hướng dẫn
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline, color: AppColors.primary, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã để thanh toán tự động.',
+                        style: TextStyle(color: AppColors.primary, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Bảng thông tin thanh toán chi tiết kèm nút sao chép (Không ghi tên ngân hàng)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLight.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    _buildCopyableRow(
+                      label: 'Chủ tài khoản',
+                      value: accountName,
+                    ),
+                    const Divider(color: AppColors.border, height: 16),
+                    _buildCopyableRow(
+                      label: 'Số tài khoản',
+                      value: accountNo,
+                      copyText: accountNo,
+                      highlight: true,
+                    ),
+                    const Divider(color: AppColors.border, height: 16),
+                    _buildCopyableRow(
+                      label: 'Số tiền',
+                      value: _currencyFormat.format(amount),
+                      copyText: intAmount.toString(),
+                      highlightColor: Colors.amber,
+                    ),
+                    const Divider(color: AppColors.border, height: 16),
+                    _buildCopyableRow(
+                      label: 'Nội dung CK',
+                      value: description,
+                      copyText: description,
+                      highlightColor: Colors.blueAccent,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('ĐÃ HIỂU & ĐÓNG', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCopyableRow({
+    required String label,
+    required String value,
+    String? copyText,
+    bool highlight = false,
+    Color? highlightColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: highlightColor ?? (highlight ? AppColors.primary : AppColors.textPrimary),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (copyText != null) ...[
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: copyText));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('✓ Đã sao chép $label: $copyText'),
+                        duration: const Duration(seconds: 2),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: const Icon(Icons.copy, size: 13, color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

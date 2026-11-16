@@ -34,6 +34,7 @@ class ApiEndpoints {
   // Tuyến đường Quản trị viên & Chủ sân (Admin Mobile Dashboard)
   static const String allBookings = '/bookings';
   static String updateBookingStatus(int id) => '/bookings/$id/status';
+  static String checkinBooking(int id) => '/bookings/$id/checkin';
   static const String pitchesAll = '/pitches?all=true';
   static String updatePitchStatus(int id) => '/pitches/$id/status';
   static const String staffList = '/auth/staff';

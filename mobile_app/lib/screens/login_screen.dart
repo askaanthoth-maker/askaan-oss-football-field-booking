@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'main_tab_screen.dart';
 import 'admin_dashboard_screen.dart';
+import 'staff_notice_screen.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -53,9 +54,14 @@ class _LoginScreenState extends State<LoginScreen> {
       final role = user?.role.toLowerCase() ?? 'customer';
 
       // Phân luồng điều hướng theo vai trò (Role-based Routing)
-      if (role == 'admin' || role == 'staff') {
+      if (role == 'admin') {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          MaterialPageRoute(builder: (_) => const MainTabScreen()),
+          (route) => false,
+        );
+      } else if (role == 'staff') {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const StaffNoticeScreen()),
           (route) => false,
         );
       } else if (widget.onSuccess != null) {

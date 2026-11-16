@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
 import 'admin_bookings_screen.dart';
 import 'admin_pitches_screen.dart';
+import 'admin_qr_scanner_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -1059,6 +1060,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
             const SizedBox(width: 12),
+            Expanded(
+              child: _buildActionTile(
+                title: 'Quét QR Vé',
+                subtitle: 'Đón khách vào sân',
+                icon: Icons.qr_code_scanner,
+                color: AppColors.primary,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AdminQrScannerScreen()),
+                  ).then((_) => _fetchDashboardData());
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
             Expanded(
               child: _buildActionTile(
                 title: 'Bảo Trì Sân',

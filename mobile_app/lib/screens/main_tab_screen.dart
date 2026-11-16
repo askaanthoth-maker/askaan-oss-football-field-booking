@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
+import '../core/api_client.dart';
 import '../providers/auth_provider.dart';
 import 'home_screen.dart';
 import 'matchmaking_screen.dart';
@@ -9,6 +11,7 @@ import 'login_screen.dart';
 import 'register_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_bookings_screen.dart';
+import 'staff_notice_screen.dart';
 
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
@@ -23,8 +26,15 @@ class _MainTabScreenState extends State<MainTabScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+    final user = authProvider.user;
+
+    // Nhân viên lễ tân được phân công làm việc trên Web Staff Dashboard
+    if (user?.role == 'staff') {
+      return const StaffNoticeScreen();
+    }
+
     final isLoggedIn = authProvider.isAuthenticated;
-    final isAdmin = authProvider.user?.role == 'admin';
+    final isAdmin = user?.role == 'admin';
 
     final List<Widget> screens = [
       const HomeScreen(),
@@ -395,7 +405,24 @@ class ProfileTab extends StatelessWidget {
             _buildProfileItem(Icons.phone_android, 'Số điện thoại', user?.phone ?? 'Chưa cập nhật'),
             _buildProfileItem(Icons.badge_outlined, 'Tên đăng nhập', user?.username ?? 'Chưa cập nhật'),
             if (user?.email != null) _buildProfileItem(Icons.email_outlined, 'Email liên hệ', user!.email!),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+
+            // Nút Đổi mật khẩu
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _showChangePasswordDialog(context),
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('ĐỔI MẬT KHẨU TÀI KHOẢN', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // Nút Đăng xuất
             SizedBox(
@@ -468,6 +495,182 @@ class ProfileTab extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showChangePasswordDialog(BuildContext context) {
+    final oldPasswordController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    bool obscureOld = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    bool isLoading = false;
+    String? errorMessage;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.lock_reset, color: AppColors.primary),
+                SizedBox(width: 10),
+                Text('Đổi mật khẩu', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (errorMessage != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.danger),
+                      ),
+                      child: Text(
+                        errorMessage!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                      ),
+                    ),
+                  TextField(
+                    controller: oldPasswordController,
+                    obscureText: obscureOld,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Mật khẩu hiện tại',
+                      labelStyle: const TextStyle(color: AppColors.textSecondary),
+                      prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primaryLight),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureOld ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                        onPressed: () => setState(() => obscureOld = !obscureOld),
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: newPasswordController,
+                    obscureText: obscureNew,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Mật khẩu mới (tối thiểu 6 ký tự)',
+                      labelStyle: const TextStyle(color: AppColors.textSecondary),
+                      prefixIcon: const Icon(Icons.vpn_key_outlined, color: AppColors.primaryLight),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureNew ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                        onPressed: () => setState(() => obscureNew = !obscureNew),
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmPasswordController,
+                    obscureText: obscureConfirm,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Nhập lại mật khẩu mới',
+                      labelStyle: const TextStyle(color: AppColors.textSecondary),
+                      prefixIcon: const Icon(Icons.check_circle_outline, color: AppColors.primaryLight),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscureConfirm ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                        onPressed: () => setState(() => obscureConfirm = !obscureConfirm),
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isLoading ? null : () => Navigator.of(ctx).pop(),
+                child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: isLoading
+                    ? null
+                    : () async {
+                        final oldPass = oldPasswordController.text.trim();
+                        final newPass = newPasswordController.text.trim();
+                        final confirmPass = confirmPasswordController.text.trim();
+
+                        if (oldPass.isEmpty || newPass.isEmpty || confirmPass.isEmpty) {
+                          setState(() => errorMessage = 'Vui lòng nhập đầy đủ các trường thông tin');
+                          return;
+                        }
+                        if (newPass.length < 6) {
+                          setState(() => errorMessage = 'Mật khẩu mới phải có tối thiểu 6 ký tự');
+                          return;
+                        }
+                        if (newPass != confirmPass) {
+                          setState(() => errorMessage = 'Mật khẩu xác nhận không khớp');
+                          return;
+                        }
+
+                        setState(() {
+                          isLoading = true;
+                          errorMessage = null;
+                        });
+
+                        try {
+                          final res = await ApiClient().dio.post(
+                            '/auth/change-password',
+                            data: {
+                              'old_password': oldPass,
+                              'new_password': newPass,
+                            },
+                          );
+
+                          if (ctx.mounted) {
+                            Navigator.of(ctx).pop();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(res.data['message'] ?? 'Đổi mật khẩu thành công!'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                          }
+                        } on DioException catch (e) {
+                          setState(() {
+                            isLoading = false;
+                            errorMessage = e.response?.data?['message'] ?? 'Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu cũ!';
+                          });
+                        } catch (e) {
+                          setState(() {
+                            isLoading = false;
+                            errorMessage = 'Đã có lỗi xảy ra. Vui lòng thử lại sau!';
+                          });
+                        }
+                      },
+                child: isLoading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('CẬP NHẬT'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

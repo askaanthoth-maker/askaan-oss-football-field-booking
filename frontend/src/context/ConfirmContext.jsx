@@ -16,13 +16,26 @@ export function ConfirmProvider({ children }) {
   const resolverRef = useRef(null);
 
   const confirm = useCallback(
-    ({
-      title = 'Xác nhận thao tác',
-      message = 'Bạn có chắc chắn muốn thực hiện hành động này?',
-      confirmText = 'Đồng ý',
-      cancelText = 'Hủy bỏ',
-      type = 'primary',
-    } = {}) => {
+    (arg1, arg2, arg3) => {
+      let options = {};
+      if (typeof arg1 === 'string') {
+        options = {
+          message: arg1,
+          title: arg2 || 'Xác nhận thao tác',
+          type: arg3 || 'primary'
+        };
+      } else if (arg1 && typeof arg1 === 'object') {
+        options = arg1;
+      }
+
+      const {
+        title = 'Xác nhận thao tác',
+        message = 'Bạn có chắc chắn muốn thực hiện hành động này?',
+        confirmText = 'Đồng ý',
+        cancelText = 'Hủy bỏ',
+        type = 'primary',
+      } = options;
+
       return new Promise((resolve) => {
         resolverRef.current = resolve;
         setModalState({
@@ -40,12 +53,25 @@ export function ConfirmProvider({ children }) {
   );
 
   const showAlert = useCallback(
-    ({
-      title = 'Thông báo',
-      message = '',
-      confirmText = 'Đã hiểu',
-      type = 'info',
-    } = {}) => {
+    (arg1, arg2, arg3) => {
+      let options = {};
+      if (typeof arg1 === 'string') {
+        options = {
+          message: arg1,
+          title: arg2 || 'Thông báo',
+          type: arg3 || 'info'
+        };
+      } else if (arg1 && typeof arg1 === 'object') {
+        options = arg1;
+      }
+
+      const {
+        title = 'Thông báo',
+        message = '',
+        confirmText = 'Đã hiểu',
+        type = 'info',
+      } = options;
+
       return new Promise((resolve) => {
         resolverRef.current = resolve;
         setModalState({
@@ -132,7 +158,7 @@ export function ConfirmProvider({ children }) {
   const currentTheme = getTypeStyles(modalState.type);
 
   return (
-    <ConfirmContext.Provider value={{ confirm, showAlert }}>
+    <ConfirmContext.Provider value={{ confirm, showConfirm: confirm, showAlert }}>
       {children}
       {modalState.isOpen && (
         <div
