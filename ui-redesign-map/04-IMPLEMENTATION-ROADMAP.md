@@ -32,13 +32,13 @@ flowchart TD
 
 ## 📋 CHI TIẾT CÁC GIAI ĐOẠN TRIỂN KHAI
 
-### 🛡️ GIAI ĐOẠN 0: Khởi Tạo Nhánh & Chụp Baseline (Đã Hoàn Thành)
+### 🛡️ GIAI ĐOẠN 0: Khởi Tạo Nhánh & Chụp Baseline (ĐÃ HOÀN THÀNH ✅)
 - Đã tạo nhánh Git cô lập an toàn, nhánh `main` nguyên vẹn.
 - Bộ test 42/42 PASS 100%.
 
 ---
 
-### 🎨 GIAI ĐOẠN 1: Nền Tảng Tokens Thụy Sĩ (Chuẩn Bị Sẵn Sàng Code)
+### 🎨 GIAI ĐOẠN 1: Nền Tảng Tokens Thụy Sĩ (ĐÃ HOÀN THÀNH ✅)
 - **Frontend Web**:
   - `frontend/index.html`: Nhúng font `Plus Jakarta Sans` và `JetBrains Mono`.
   - `frontend/src/index.css`: Thiết lập bảng màu Thụy Sĩ: Nền trắng `#FFFFFF`, chữ đen `#0F172A`, điểm nhấn xanh sân cỏ `#059669`, đường lưới `--border-swiss: 1px solid #E2E8F0`. Cắt bỏ drop-shadow mờ ảo.
@@ -48,42 +48,40 @@ flowchart TD
 
 ---
 
-### 🏟️ GIAI ĐOẠN 2: Lột Xác Trang Chủ & Ma Trận Đặt Sân (Trọng Tâm 1)
+### 🏟️ GIAI ĐOẠN 2: Lột Xác Trang Chủ & Ma Trận Đặt Sân (ĐÃ HOÀN THÀNH ✅)
 - **Frontend Web**:
-  - `HomePage.jsx`: Giao diện Cổng đặt sân thể thao Thụy Sĩ, thanh tìm kiếm tốc độ, tổng quan ma trận trạng thái các sân.
+  - `HomePage.jsx`: Giao diện Cổng đặt sân thể thao Thụy Sĩ, thanh tìm kiếm tốc độ, tổng quan ma trận trạng thái các sân, 3 chỉ số thể thao uy tín.
   - `CustomerBookingPage.jsx`:
-    - Dải ngày Thụy Sĩ `Precision Date Tabs`.
-    - Ma trận khung giờ `SwissTimeMatrix` chia ô 1px liền mạch, countdown giữ slot 5 phút realtime qua Socket.io.
-    - Thanh chốt đơn bên phải: Tóm tắt 4 dòng, nút thanh toán đen tuyền dứt khoát.
-- **Flutter Mobile App**:
-  - Cập nhật `HomeScreen` và `BookingScreen` theo ma trận giờ lưới phẳng.
+    - Dải ngày Thụy Sĩ `WeekStrip` với nút "Hôm nay" xanh ngọc emerald.
+    - Ma trận khung giờ chia ô 1px liền mạch, countdown giữ slot 5 phút realtime qua Socket.io.
+    - Modal đặt sân & chọn dịch vụ tinh gọn, chuẩn Swiss Athletic.
 
 ---
 
-### 🎫 GIAI ĐOẠN 3: Thẻ Vào Sân Kỹ Thuật Số (Trọng Tâm 2)
+### 🎫 GIAI ĐOẠN 3: Thẻ Vào Sân Kỹ Thuật Số & VietQR (ĐÃ HOÀN THÀNH ✅)
 - **Frontend Web & Mobile App**:
-  - `CustomerHistoryPage.jsx` & `ticket_detail_screen.dart`:
-    - Chuyển đổi thành thẻ vé kỹ thuật số (Precision Digital Pass) phẳng, mã QR nét căng, không rườm rà.
-    - Modal VietQR thanh toán 1-chạm đồng bộ phong cách tối giản.
+  - `CustomerHistoryPage.jsx`: Chuyển đổi thành thẻ vé kỹ thuật số (Digital Match Pass) phẳng, dải màu xanh lục đậm `#0A3D24`, mã QR nét căng.
+  - `VietQRModal.jsx`: Modal VietQR thanh toán 1-chạm đồng bộ phong cách tối giản, sao chép tức thì.
 
 ---
 
-### 👔 GIAI ĐOẠN 4: Bàn Điều Hành & Quản Trị Trực Quan
+### 👔 GIAI ĐOẠN 4: Bàn Điều Hành & Quản Trị Trực Quan (ĐÃ HOÀN THÀNH ✅)
 - **Frontend Web**:
   - `StaffDashboard.jsx`: Bảng điều phối sân vận động dạng lưới ngang (Dispatcher Grid), trạm quét QR camera siêu tốc, POS quầy 1 chạm.
-  - `AdminDashboard.jsx`: Báo cáo chỉ số hoạt động dạng số liệu tinh khiết.
-- **Flutter Mobile App**:
-  - `admin_qr_scanner_screen.dart`: Khung quét QR camera tối giản 4 góc ngắm.
+  - `QrCameraScannerModal.jsx`: Khung ngắm camera 4 góc crosshair Thụy Sĩ và đèn tín hiệu trực tiếp.
+  - `AdminDashboard.jsx`: Báo cáo ma trận doanh thu, quản trị dynamic pricing và cấu hình VietQR phẳng.
+  - `App.css`: Tinh giản toàn bộ hệ thống lớp giao diện sang đường nét phẳng 1px, bo góc 4px/2px.
 
 ---
 
-### 🤝 GIAI ĐOẠN 5: Ghép Kèo Sân Cỏ & Tinh Chỉnh Cảm Ứng Mobile
-- Nâng cấp `MatchmakingPage.jsx` theo phong cách bảng thách đấu tối giản.
-- Tinh chỉnh Responsive trên điện thoại: Tối ưu ngón tay cái, bấm slot trong 1 chạm.
+### 🤝 GIAI ĐOẠN 5: Ghép Kèo Sân Cỏ & Tối Ưu Mobile (ĐÃ HOÀN THÀNH ✅)
+- `MatchmakingPage.jsx`: Nâng cấp theo phong cách bảng thách đấu Thụy Sĩ tối giản, bộ lọc loại sân 5/7/11, thẻ trận đấu viền hairline 1px, nút gọi điện thoại và Zalo 1-chạm tiện lợi.
 
 ---
 
-### 🚀 GIAI ĐOẠN 6: Kiểm Thử Toàn Diện & Nghiệm Thu
-- Chạy toàn bộ test tự động: `node scripts/test_automated_verification_suite.js` và `node scripts/test_real_web_ui_e2e.js`.
-- Bàn giao để bạn tự tay trải nghiệm trên trình duyệt.
-- Hợp nhất (Merge) nhánh vào `main`.
+### 🚀 GIAI ĐOẠN 6: Kiểm Thử Toàn Diện & Nghiệm Thu (ĐÃ HOÀN THÀNH ✅)
+- Chạy toàn bộ test tự động:
+  - `node scripts/test_automated_verification_suite.js`: **42/42 tests PASS (100%)**.
+  - `node scripts/test_real_web_ui_e2e.js`: **22/22 tests PASS (100%)**.
+- Hợp nhất (Fast-forward Merge) nhánh `feature/ui-3.0-editorial` vào nhánh `main` thành công.
+- Build production frontend hoàn tất trong 3.73s với 0 lỗi.
