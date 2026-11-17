@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preview 4 Phong Cách Giao Diện Đặt Sân Bóng Đá - Thoát Khỏi AI-Vibe</title>
+  
+  <!-- GOOGLE FONTS DÀNH RIÊNG CHO CÁC PHONG CÁCH -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&family=Chivo+Mono:wght@500;700&family=Clash+Display:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,700;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* RESET & BASE CONTROLS */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #121316;
+      color: #e5e7eb;
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* TOP BAR CONTROLLER */
+    .top-controller {
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      background: rgba(18, 19, 22, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .top-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .top-logo span.badge {
+      background: #2563eb;
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .top-logo h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .top-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .style-btn {
+      background: #22252a;
+      color: #9ca3af;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .style-btn:hover {
+      background: #2c3037;
+      color: #fff;
+    }
+    .style-btn.active {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+    }
+
+    /* SHOWCASE VIEW CONTAINER */
+    .showcase-container {
+      flex: 1;
+      padding: 24px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .style-panel {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .style-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* HEADER BANNER FOR EACH STYLE */
+    .style-info-header {
+      margin-bottom: 24px;
+      padding: 16px 20px;
+      background: #1b1e23;
+      border-radius: 8px;
+      border-left: 4px solid #3b82f6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .style-info-header h2 {
+      font-size: 18px;
+      color: #fff;
+    }
+    .style-info-header p {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .swatches {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.2);
+      position: relative;
+      cursor: pointer;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       STYLE 1: TACTICAL STADIUM (BẢNG ĐIỆN TỬ SÂN VẬN ĐỘNG / VOLT LIME)
+       ════════════════════════════════════════════════════════════════════════ */
+    .theme-tactical {
+      --bg-main: #080E0B;
+      --bg-surface: #0E1712;
+      --bg-card: #15221B;
+      --border-line: rgba(255, 255, 255, 0.12);
+      --text-primary: #F3F7F4;
+      --text-muted: #8E9F94;
+      --accent-volt: #CCFF00;
+      --accent-glow: rgba(204, 255, 0, 0.25);
+      --font-display: 'Barlow Condensed', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    .tactical-navbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-line);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tactical-brand {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .tactical-brand .dot {
+      width: 10px;
+      height: 10px;
+      background: var(--accent-volt);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent-volt);
+    }
+    .tactical-nav-links {
+      display: flex;
+      gap: 24px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .tactical-nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .tactical-nav-links a.active, .tactical-nav-links a:hover {
+      color: var(--accent-volt);
+    }
+
+    .tactical-hero {
+      padding: 48px 28px;
+      background: radial-gradient(circle at 80% 20%, rgba(204,255,0,0.08) 0%, transparent 60%),
+                  radial-gradient(circle at 10% 80%, rgba(16,185,129,0.06) 0%, transparent 50%),
+                  var(--bg-main);
+      border-bottom: 1px solid var(--border-line);
+      position: relative;
+    }
+    .tactical-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: rgba(204, 255, 0, 0.1);
+      color: var(--accent-volt);
+      border: 1px solid rgba(204, 255, 0, 0.3);
+      padding: 4px 10px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+    .tactical-hero h1 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1.05;
+      letter-spacing: -0.5px;
+      margin-bottom: 14px;
+    }
+    .tactical-hero h1 mark {
+      background: none;
+      color: var(--accent-volt);
+    }
+    .tactical-hero p {
+      font-size: 15px;
+      color: var(--text-muted);
+      max-width: 600px;
+      line-height: 1.5;
+    }
+
+    /* WEEK STRIP TACTICAL */
+    .tactical-dates {
+      display: flex;
+      gap: 8px;
+      padding: 20px 28px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-line);
+      overflow-x: auto;
+    }
+    .tactical-date-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border-line);
+      border-radius: 4px;
+      padding: 10px 18px;
+      text-align: center;
+      cursor: pointer;
+      min-width: 85px;
+      transition: all 0.2s;
+    }
+    .tactical-date-chip .day {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .tactical-date-chip .date {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .tactical-date-chip.active {
+      background: var(--accent-volt);
+      color: #000;
+      border-color: var(--accent-volt);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .tactical-date-chip.active .day {
+      color: #1a2e05;
+    }
+
+    /* PITCH SLOTS MATRIX */
+    .tactical-content {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 28px;
+    }
+    @media (max-width: 900px) {
+      .tactical-content { grid-template-columns: 1fr; }
+    }
+    .tactical-pitch-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .tactical-pitch-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-line);
+      padding-bottom: 12px;
+    }
+    .tactical-pitch-name {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .tactical-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .tactical-slot {
+      background: var(--bg-card);
+      border: 1px solid var(--border-line);
+      border-radius: 4px;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+    .tactical-slot .time {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .tactical-slot .price {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .tactical-slot:hover {
+      border-color: rgba(255,255,255,0.3);
+      transform: translateY(-2px);
+    }
+    .tactical-slot.selected {
+      border-color: var(--accent-volt);
+      background: rgba(204, 255, 0, 0.08);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .tactical-slot.selected .time {
+      color: var(--accent-volt);
+    }
+    .tactical-slot.holding {
+      border-color: #F59E0B;
+      background: rgba(245, 158, 11, 0.1);
+      cursor: not-allowed;
+    }
+    .tactical-slot.holding .time {
+      color: #F59E0B;
+    }
+    .tactical-slot.booked {
+      opacity: 0.35;
+      cursor: not-allowed;
+      border-style: dashed;
+    }
+
+    /* MATCHDAY TICKET COMPONENT */
+    .tactical-ticket {
+      background: #0F1914;
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+    .tactical-ticket::before, .tactical-ticket::after {
+      content: '';
+      position: absolute;
+      top: 60%;
+      width: 16px;
+      height: 16px;
+      background: var(--bg-main);
+      border-radius: 50%;
+      z-index: 10;
+    }
+    .tactical-ticket::before { left: -8px; border-right: 1px solid var(--border-line); }
+    .tactical-ticket::after { right: -8px; border-left: 1px solid var(--border-line); }
+    .ticket-top {
+      padding: 20px;
+    }
+    .ticket-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-volt);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .ticket-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .ticket-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .ticket-row span:first-child { color: var(--text-muted); }
+    .ticket-row span:last-child { font-weight: 700; font-family: var(--font-mono); }
+    .ticket-perforation {
+      border-bottom: 2px dashed rgba(255,255,255,0.15);
+      margin: 16px 0;
+    }
+    .ticket-bottom {
+      padding: 16px 20px 20px;
+      text-align: center;
+      background: rgba(0,0,0,0.25);
+    }
+    .ticket-qr-placeholder {
+      width: 120px;
+      height: 120px;
+      background: #ffffff;
+      margin: 0 auto 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      color: #000;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .btn-tactical-cta {
+      width: 100%;
+      background: var(--accent-volt);
+      color: #000;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border: none;
+      padding: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px var(--accent-glow);
+      margin-top: 14px;
+    }
+
+
+    /* ════════════════════════════════════════════════════════════════════════
+       STYLE 2: EDITORIAL FOOTBALL CLUB (TẠP CHÍ & CỔ ĐIỂN SANG TRỌNG)
+       ════════════════════════════════════════════════════════════════════════ */
+    .theme-editorial {
+      --bg-paper: #F6F4EE;
+      --bg-card: #FFFFFF;
+      --color-ink: #141716;
+      --color-racing-green: #073822;
+      --color-gold: #C28E25;
+      --border-rule: 1px solid #141716;
+      --border-double: 3px double #141716;
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'Chivo Mono', monospace;
+
+      background-color: var(--bg-paper);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      border: var(--border-rule);
+      border-radius: 2px;
+      overflow: hidden;
+      box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+    }
+    .editorial-header {
+      border-bottom: var(--border-double);
+      padding: 18px 32px;
+      text-align: center;
+      background: var(--bg-paper);
+      position: relative;
+    }
+    .editorial-issue {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #666;
+      margin-bottom: 6px;
+    }
+    .editorial-masthead {
+      font-family: var(--font-serif);
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      text-transform: uppercase;
+      color: var(--color-racing-green);
+    }
+    .editorial-subhead {
+      font-size: 13px;
+      font-style: italic;
+      color: #444;
+      margin-top: 4px;
+    }
+    .editorial-nav {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      border-top: var(--border-rule);
+      border-bottom: var(--border-rule);
+      padding: 10px 0;
+      margin-top: 14px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+    }
+    .editorial-nav a {
+      color: var(--color-ink);
+      text-decoration: none;
+    }
+    .editorial-nav a:hover {
+      color: var(--color-gold);
+    }
+
+    .editorial-content {
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 900px) {
+      .editorial-content { grid-template-columns: 1fr; }
+    }
+    .editorial-headline {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      line-height: 1.15;
+      margin-bottom: 12px;
+      color: var(--color-racing-green);
+    }
+    .editorial-lead {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #333;
+      margin-bottom: 24px;
+      border-left: 2px solid var(--color-gold);
+      padding-left: 14px;
+    }
+
+    /* MATCH LIST EDITORIAL */
+    .editorial-pitch-box {
+      border: var(--border-rule);
+      background: #fff;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 4px 4px 0px rgba(20,23,22,0.08);
+    }
+    .editorial-pitch-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      border-bottom: 1px solid #e0ded8;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .editorial-slots-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px;
+    }
+    .editorial-slot {
+      border: 1px solid #141716;
+      padding: 8px 10px;
+      text-align: center;
+      background: #FAFAF7;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .editorial-slot .time {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .editorial-slot .fee {
+      font-size: 11px;
+      color: #666;
+    }
+    .editorial-slot.selected {
+      background: var(--color-racing-green);
+      color: #fff;
+      border-color: var(--color-racing-green);
+    }
+    .editorial-slot.selected .fee {
+      color: #d1fae5;
+    }
+    .editorial-slot.hold {
+      background: #FEF3C7;
+      border-color: #D97706;
+      color: #92400E;
+    }
+
+    /* PAPER TICKET EDITORIAL */
+    .editorial-ticket-stub {
+      background: #FFFFFF;
+      border: var(--border-rule);
+      padding: 24px;
+      position: relative;
+      box-shadow: 6px 6px 0px rgba(20,23,22,0.1);
+    }
+    .stub-ribbon {
+      background: var(--color-racing-green);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      display: inline-block;
+      margin-bottom: 10px;
+    }
+    .stub-title {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      margin-bottom: 14px;
+    }
+    .btn-editorial-book {
+      width: 100%;
+      background: var(--color-racing-green);
+      color: #ffffff;
+      border: 1px solid #000;
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      padding: 12px;
+      cursor: pointer;
+      margin-top: 16px;
+      transition: all 0.2s;
+    }
+    .btn-editorial-book:hover {
+      background: #0c4d2f;
+    }
+
+
+    /* ════════════════════════════════════════════════════════════════════════
+       STYLE 3: NEO-BRUTALIST SPORTS (BÓNG ĐÁ PHỦI & GÁI GÓC ĐƯỜNG PHỐ)
+       ════════════════════════════════════════════════════════════════════════ */
+    .theme-brutalist {
+      --bg-brutal: #FDFBF7;
+      --ink-brutal: #000000;
+      --accent-flame: #FF461E;
+      --accent-volt: #E6FC16;
+      --accent-cyan: #06B6D4;
+      --font-display: 'Syne', sans-serif;
+      --font-code: 'Space Grotesk', monospace;
+
+      background-color: var(--bg-brutal);
+      color: var(--ink-brutal);
+      font-family: var(--font-code);
+      border: 3px solid #000;
+      box-shadow: 10px 10px 0px #000;
+      border-radius: 0px;
+      overflow: hidden;
+    }
+    .brutal-header {
+      background: var(--accent-volt);
+      border-bottom: 3px solid #000;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brutal-brand {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: -1px;
+      background: #000;
+      color: #fff;
+      padding: 4px 12px;
+      display: inline-block;
+      box-shadow: 4px 4px 0px #fff;
+    }
+    .brutal-badge {
+      background: var(--accent-flame);
+      color: #fff;
+      border: 2px solid #000;
+      padding: 6px 12px;
+      font-weight: 800;
+      font-size: 13px;
+      text-transform: uppercase;
+      box-shadow: 3px 3px 0px #000;
+    }
+
+    .brutal-body {
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 900px) {
+      .brutal-body { grid-template-columns: 1fr; }
+    }
+    .brutal-banner {
+      background: #fff;
+      border: 3px solid #000;
+      padding: 24px;
+      box-shadow: 6px 6px 0px #000;
+      margin-bottom: 24px;
+    }
+    .brutal-banner h2 {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1;
+      margin-bottom: 12px;
+    }
+    .brutal-banner h2 span {
+      background: var(--accent-flame);
+      color: #fff;
+      padding: 2px 6px;
+    }
+
+    .brutal-card {
+      border: 3px solid #000;
+      background: #fff;
+      box-shadow: 6px 6px 0px #000;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .brutal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px;
+    }
+    .brutal-slot {
+      border: 2px solid #000;
+      background: #fff;
+      padding: 10px;
+      text-align: center;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 3px 3px 0px #000;
+      transition: all 0.1s;
+    }
+    .brutal-slot:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #000;
+    }
+    .brutal-slot.selected {
+      background: var(--accent-flame);
+      color: #fff;
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #000;
+    }
+    .brutal-slot.hold {
+      background: var(--accent-volt);
+    }
+    .btn-brutal-action {
+      width: 100%;
+      background: var(--accent-volt);
+      color: #000;
+      border: 3px solid #000;
+      padding: 16px;
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      text-transform: uppercase;
+      box-shadow: 6px 6px 0px #000;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .btn-brutal-action:active {
+      transform: translate(4px, 4px);
+      box-shadow: 2px 2px 0px #000;
+    }
+
+
+    /* ════════════════════════════════════════════════════════════════════════
+       STYLE 4: SWISS ATHLETIC MINIMALIST (TỐI GIẢN LƯỚI THỤY SĨ)
+       ════════════════════════════════════════════════════════════════════════ */
+    .theme-swiss {
+      --bg-canvas: #FFFFFF;
+      --bg-muted: #F8F9FA;
+      --border-swiss: 1px solid #E5E7EB;
+      --border-dark: 1px solid #111827;
+      --color-black: #0F172A;
+      --color-pitch-emerald: #059669;
+      --font-sans: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      background-color: var(--bg-canvas);
+      color: var(--color-black);
+      font-family: var(--font-sans);
+      border: var(--border-swiss);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+    }
+    .swiss-header {
+      border-bottom: var(--border-swiss);
+      padding: 20px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .swiss-brand {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .swiss-brand .sq {
+      width: 12px;
+      height: 12px;
+      background: var(--color-pitch-emerald);
+    }
+    .swiss-nav {
+      display: flex;
+      gap: 20px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .swiss-nav a {
+      color: #64748b;
+      text-decoration: none;
+    }
+    .swiss-nav a:hover, .swiss-nav a.active {
+      color: var(--color-black);
+    }
+
+    .swiss-body {
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 900px) {
+      .swiss-body { grid-template-columns: 1fr; }
+    }
+    .swiss-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 8px;
+    }
+    .swiss-desc {
+      font-size: 14px;
+      color: #64748B;
+      margin-bottom: 24px;
+      max-width: 500px;
+    }
+    .swiss-matrix {
+      border: var(--border-swiss);
+      background: var(--bg-canvas);
+      margin-bottom: 20px;
+    }
+    .swiss-matrix-header {
+      padding: 12px 16px;
+      background: var(--bg-muted);
+      border-bottom: var(--border-swiss);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+    }
+    .swiss-slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 1px;
+      background: #E5E7EB; /* Đường lưới 1px tự nhiên */
+    }
+    .swiss-slot-cell {
+      background: #FFFFFF;
+      padding: 12px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .swiss-slot-cell:hover {
+      background: #F1F5F9;
+    }
+    .swiss-slot-cell .time {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .swiss-slot-cell .tag {
+      font-size: 11px;
+      color: #94A3B8;
+      margin-top: 2px;
+    }
+    .swiss-slot-cell.selected {
+      background: var(--color-black);
+      color: #FFFFFF;
+    }
+    .swiss-slot-cell.selected .tag {
+      color: #A7F3D0;
+    }
+    .swiss-slot-cell.hold {
+      background: #FFFBEB;
+      color: #B45309;
+    }
+
+    .btn-swiss-checkout {
+      width: 100%;
+      background: var(--color-black);
+      color: #ffffff;
+      border: none;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    .btn-swiss-checkout:hover {
+      background: #1e293b;
+    }
+
+    /* SPLIT 4 COLUMNS OVERVIEW */
+    .split-grid-view {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+    @media (max-width: 1100px) {
+      .split-grid-view { grid-template-columns: 1fr; }
+    }
+    .split-card {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #181a1f;
+      padding: 16px;
+    }
+    .split-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .split-card-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAV CONTROLLER ĐỂ CHUYỂN STYLE -->
+  <header class="top-controller">
+    <div class="top-logo">
+      <span class="badge">FOOTBALL UI LAB</span>
+      <h1>So Sánh 4 Phong Cách Giao Diện (Thoát AI-Vibe)</h1>
+    </div>
+
+    <div class="top-tabs">
+      <button class="style-btn active" onclick="switchStyle('editorial')">
+        📰 2. Editorial Football Club (ĐÃ CHỌN ⭐)
+      </button>
+      <button class="style-btn" onclick="switchStyle('tactical')">
+        🏟️ 1. Tactical Stadium
+      </button>
+      <button class="style-btn" onclick="switchStyle('brutalist')">
+        ⚡ 3. Neo-Brutalist Sports
+      </button>
+      <button class="style-btn" onclick="switchStyle('swiss')">
+        📐 4. Swiss Athletic Grid
+      </button>
+      <button class="style-btn" onclick="switchStyle('split')">
+        👁️ So Sánh Song Song 4 Kiểu
+      </button>
+    </div>
+  </header>
+
+  <main class="showcase-container">
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PANEL 1: TACTICAL STADIUM
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="panel-tactical" class="style-panel">
+      <div class="style-info-header">
+        <div>
+          <h2>🏟️ Phong Cách 1: Tactical Stadium (Bảng Điện Tử Sân Vận Động Đêm)</h2>
+          <p>Cảm hứng từ ánh đèn pha sân cỏ nhân tạo, bảng tỉ số Ngoại Hạng Anh, đồng hồ đếm giờ số hóa. Chuyên nghiệp, tốc độ, mạnh mẽ.</p>
+        </div>
+        <div class="swatches">
+          <div class="swatch" style="background: #080E0B" title="Dark Turf #080E0B"></div>
+          <div class="swatch" style="background: #0E1712" title="Pitch Surface #0E1712"></div>
+          <div class="swatch" style="background: #CCFF00" title="Volt Lime #CCFF00"></div>
+          <div class="swatch" style="background: #10B981" title="Emerald Turf #10B981"></div>
+        </div>
+      </div>
+
+      <div class="theme-tactical">
+        <!-- NAVBAR -->
+        <nav class="tactical-navbar">
+          <div class="tactical-brand">
+            <div class="dot"></div>
+            SÂN BÓNG XANH PRO
+          </div>
+          <div class="tactical-nav-links">
+            <a href="#" class="active">Lịch Đặt Sân</a>
+            <a href="#">Sơ Đồ Sân</a>
+            <a href="#">Tìm Kèo Giao Lưu</a>
+            <a href="#">Vé Của Tôi (01)</a>
+          </div>
+        </nav>
+
+        <!-- HERO -->
+        <div class="tactical-hero">
+          <div class="tactical-tag">● 24/7 LIVE TURF BOOKING SYSTEM</div>
+          <h1>GIỮ KHUNG GIỜ VÀNG <br><mark>BÙNG NỔ TRẬN ĐẤU</mark></h1>
+          <p>Mặt cỏ tiêu chuẩn FIFA Pro, dàn đèn LED chống chói 500 Lux, camera quay lại bàn thắng tự động tại sân 7.</p>
+        </div>
+
+        <!-- DATE SELECTOR -->
+        <div class="tactical-dates">
+          <div class="tactical-date-chip">
+            <div class="day">Hôm nay</div>
+            <div class="date">16/11</div>
+          </div>
+          <div class="tactical-date-chip active">
+            <div class="day">Thứ 3</div>
+            <div class="date">17/11</div>
+          </div>
+          <div class="tactical-date-chip">
+            <div class="day">Thứ 4</div>
+            <div class="date">18/11</div>
+          </div>
+          <div class="tactical-date-chip">
+            <div class="day">Thứ 5</div>
+            <div class="date">19/11</div>
+          </div>
+          <div class="tactical-date-chip">
+            <div class="day">Thứ 6</div>
+            <div class="date">20/11</div>
+          </div>
+          <div class="tactical-date-chip">
+            <div class="day">Thứ 7</div>
+            <div class="date">21/11</div>
+          </div>
+        </div>
+
+        <!-- MAIN BOOKING CONTENT -->
+        <div class="tactical-content">
+          <div>
+            <div class="tactical-pitch-card">
+              <div class="tactical-pitch-header">
+                <div>
+                  <div class="tactical-pitch-name">SÂN SỐ 1 (SÂN 7 NGƯỜI VIP)</div>
+                  <span style="font-size: 12px; color: var(--text-muted)">Cỏ Monofilament êm chân • Dàn đèn 8 bóng cao áp</span>
+                </div>
+                <span class="tactical-tag" style="margin: 0">LIVE SLOTS</span>
+              </div>
+
+              <div class="tactical-grid">
+                <div class="tactical-slot booked">
+                  <div class="time">16:00 - 17:30</div>
+                  <div class="price">ĐÃ CỌC</div>
+                </div>
+                <div class="tactical-slot selected">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="price">450.000đ</div>
+                </div>
+                <div class="tactical-slot holding">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="price">ĐANG GIỮ (3:45)</div>
+                </div>
+                <div class="tactical-slot">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="price">400.000đ</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tactical-pitch-card">
+              <div class="tactical-pitch-header">
+                <div>
+                  <div class="tactical-pitch-name">SÂN SỐ 2 (SÂN 7 TIÊU CHUẨN)</div>
+                  <span style="font-size: 12px; color: var(--text-muted)">Hệ thống thoát nước ngầm • Có khán đài có mái che</span>
+                </div>
+                <span class="tactical-tag" style="margin: 0">LIVE SLOTS</span>
+              </div>
+
+              <div class="tactical-grid">
+                <div class="tactical-slot">
+                  <div class="time">16:00 - 17:30</div>
+                  <div class="price">350.000đ</div>
+                </div>
+                <div class="tactical-slot">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="price">450.000đ</div>
+                </div>
+                <div class="tactical-slot">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="price">500.000đ</div>
+                </div>
+                <div class="tactical-slot">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="price">380.000đ</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: MATCH TICKET -->
+          <div>
+            <div class="tactical-ticket">
+              <div class="ticket-top">
+                <div class="ticket-label">● DIGITAL MATCH PASS</div>
+                <div class="ticket-title">VÉ THI ĐẤU #SBX-8821</div>
+                
+                <div class="ticket-row">
+                  <span>Địa điểm</span>
+                  <span>SÂN BÓNG XANH - SÂN 1</span>
+                </div>
+                <div class="ticket-row">
+                  <span>Ngày thi đấu</span>
+                  <span>17/11/2026</span>
+                </div>
+                <div class="ticket-row">
+                  <span>Giờ bóng lăn</span>
+                  <span style="color: var(--accent-volt)">17:30 - 19:00</span>
+                </div>
+                <div class="ticket-row">
+                  <span>Tiền cọc giữ sân</span>
+                  <span>150.000đ</span>
+                </div>
+              </div>
+
+              <div class="ticket-perforation"></div>
+
+              <div class="ticket-bottom">
+                <div class="ticket-qr-placeholder">
+                  [ QR CHECK-IN ]
+                  <span style="font-size: 9px; margin-top: 4px; color: #666;">SCAN AT RECEPTION</span>
+                </div>
+                <button class="btn-tactical-cta">XÁC NHẬN GIỮ CHỖ & THANH TOÁN QR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PANEL 2: EDITORIAL FOOTBALL CLUB
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="panel-editorial" class="style-panel active">
+      <div class="style-info-header">
+        <div>
+          <h2>📰 Phong Cách 2: Editorial Football Club (Tạp Chí Thể Thao Cổ Điển)</h2>
+          <p>Tôn vinh văn hóa bóng đá truyền thống, chất báo giấy ngả kem cổ điển, font Serif sang trọng, viền nét mảnh.</p>
+        </div>
+        <div class="swatches">
+          <div class="swatch" style="background: #F6F4EE" title="Paper Cream #F6F4EE"></div>
+          <div class="swatch" style="background: #073822" title="Racing Green #073822"></div>
+          <div class="swatch" style="background: #C28E25" title="Trophy Gold #C28E25"></div>
+          <div class="swatch" style="background: #141716" title="Ink Black #141716"></div>
+        </div>
+      </div>
+
+      <div class="theme-editorial">
+        <header class="editorial-header">
+          <div class="editorial-issue">ANNUAL ISSUE NO. 24 — EST. 2026 — SÂN CỎ BẢN ĐỊA</div>
+          <h1 class="editorial-masthead">THE GREEN TURF GAZETTE</h1>
+          <div class="editorial-subhead">Dành cho những tâm hồn đam mê thứ bóng đá thuần khiết và những trận cầu cuồng nhiệt</div>
+          
+          <nav class="editorial-nav">
+            <a href="#">Trang Đầu</a>
+            <a href="#" style="color: var(--color-racing-green); text-decoration: underline;">Đặt Sân Thi Đấu</a>
+            <a href="#">Luật Sân Phủi</a>
+            <a href="#">Bảng Vàng Đội Bóng</a>
+            <a href="#">Liên Hệ</a>
+          </nav>
+        </header>
+
+        <div class="editorial-content">
+          <div>
+            <h2 class="editorial-headline">Khung Giờ Chiều Tối: Nơi Những Trận Derby Sân 7 Được Khởi Xướng</h2>
+            <p class="editorial-lead">
+              Lựa chọn mặt sân tiêu chuẩn cỏ dày 50mm, bóng nẩy chuẩn xác và không khí thi đấu cuồng nhiệt sau giờ tan ca của các chàng trai thủ đô.
+            </p>
+
+            <div class="editorial-pitch-box">
+              <div class="editorial-pitch-title">
+                <span>I. Sân Trung Tâm Khán Đài A</span>
+                <span style="font-size: 13px; font-family: var(--font-mono); color: var(--color-gold);">FIFA Standard Grade</span>
+              </div>
+              
+              <div class="editorial-slots-row">
+                <div class="editorial-slot" style="opacity: 0.4">
+                  <div class="time">16:00 - 17:30</div>
+                  <div class="fee">Đã Kín Lịch</div>
+                </div>
+                <div class="editorial-slot selected">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="fee">450.000 VNĐ</div>
+                </div>
+                <div class="editorial-slot hold">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="fee">Đang Giữ Chỗ</div>
+                </div>
+                <div class="editorial-slot">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="fee">400.000 VNĐ</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="editorial-pitch-box">
+              <div class="editorial-pitch-title">
+                <span>II. Sân Phụ Khán Đài B</span>
+                <span style="font-size: 13px; font-family: var(--font-mono); color: #888;">Floodlight LED 400W</span>
+              </div>
+              <div class="editorial-slots-row">
+                <div class="editorial-slot">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="fee">400.000 VNĐ</div>
+                </div>
+                <div class="editorial-slot">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="fee">450.000 VNĐ</div>
+                </div>
+                <div class="editorial-slot">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="fee">380.000 VNĐ</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="editorial-ticket-stub">
+              <span class="stub-ribbon">Official Match Ticket</span>
+              <div class="stub-title">Phiếu Xác Nhận Ra Sân</div>
+              <p style="font-size: 12px; color: #555; margin-bottom: 14px; font-style: italic;">
+                Vui lòng xuất trình phiếu này tại quầy thủ từ sân bóng trước giờ bóng lăn 15 phút.
+              </p>
+              
+              <div style="border-top: 1px dashed #141716; padding-top: 12px; font-size: 13px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
+                  <span>Trận đấu:</span>
+                  <strong>Giao hữu Sân 7</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
+                  <span>Khung giờ:</span>
+                  <strong style="color: var(--color-racing-green)">17:30 - 19:00</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
+                  <span>Số tiền cọc:</span>
+                  <strong>150.000 đ</strong>
+                </div>
+              </div>
+
+              <button class="btn-editorial-book">ĐẶT GIỮ CHỖ & IN PHIẾU</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PANEL 3: NEO-BRUTALIST SPORTS
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="panel-brutalist" class="style-panel">
+      <div class="style-info-header">
+        <div>
+          <h2>⚡ Phong Cách 3: Neo-Brutalist Sports (Bóng Đá Phủi Phố & Nhiệt Huyết)</h2>
+          <p>Viền đen 3px chắc nịch, đổ bóng cứng, màu cam rực và vàng chanh đối lập. Năng lượng tràn đầy, hoàn toàn không có vibe AI.</p>
+        </div>
+        <div class="swatches">
+          <div class="swatch" style="background: #FDFBF7" title="Chalk White #FDFBF7"></div>
+          <div class="swatch" style="background: #E6FC16" title="Volt Yellow #E6FC16"></div>
+          <div class="swatch" style="background: #FF461E" title="Flame Orange #FF461E"></div>
+          <div class="swatch" style="background: #000000" title="Pure Black #000000"></div>
+        </div>
+      </div>
+
+      <div class="theme-brutalist">
+        <div class="brutal-header">
+          <div class="brutal-brand">SAN BONG PHUI // 2026</div>
+          <div style="display:flex; gap: 8px;">
+            <div class="brutal-badge">HOT: GIỜ VÀNG 17H30</div>
+            <div class="brutal-badge" style="background: #000;">KÈO NGON</div>
+          </div>
+        </div>
+
+        <div class="brutal-body">
+          <div>
+            <div class="brutal-banner">
+              <h2>CHỌN GIỜ ĐÁ <span>CHÁY HẾT MÌNH</span> TRÊN SÂN!</h2>
+              <p style="font-weight: 600; font-size: 14px;">Không cần cọc lằng nhằng, giữ slot ngay trong 5 phút. Hủy báo trước 4 tiếng hoàn cọc 100%.</p>
+            </div>
+
+            <div class="brutal-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="font-family: var(--font-display); font-size: 24px; text-transform: uppercase;">SÂN SỐ 1 (SÂN 7 CAO CẤP)</h3>
+                <span style="background: var(--accent-volt); border: 2px solid #000; font-weight: 700; padding: 2px 8px; font-size: 11px;">MẶT CỎ MỚI 100%</span>
+              </div>
+
+              <div class="brutal-grid">
+                <div class="brutal-slot" style="opacity: 0.4; cursor: not-allowed;">
+                  <div>16:00 - 17:30</div>
+                  <div style="font-size: 11px; margin-top: 4px;">KÍN SÂN</div>
+                </div>
+                <div class="brutal-slot selected">
+                  <div>17:30 - 19:00</div>
+                  <div style="font-size: 11px; margin-top: 4px;">450.000đ</div>
+                </div>
+                <div class="brutal-slot hold">
+                  <div>19:00 - 20:30</div>
+                  <div style="font-size: 11px; margin-top: 4px;">ĐANG GIỮ (4P)</div>
+                </div>
+                <div class="brutal-slot">
+                  <div>20:30 - 22:00</div>
+                  <div style="font-size: 11px; margin-top: 4px;">400.000đ</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="brutal-card" style="background: var(--accent-volt);">
+              <h3 style="font-family: var(--font-display); font-size: 26px; text-transform: uppercase; margin-bottom: 12px;">ĐƠN ĐẶT SÂN</h3>
+              <div style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">• SÂN: SÂN SỐ 1 (7 NGƯỜI)</div>
+              <div style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">• GIỜ: 17:30 - 19:00</div>
+              <div style="font-size: 14px; font-weight: 700; margin-bottom: 14px;">• TIỀN CỌC: 150.000 ĐỒNG</div>
+              <button class="btn-brutal-action">CHỐT KÈO NGAY &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PANEL 4: SWISS ATHLETIC MINIMALIST
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="panel-swiss" class="style-panel">
+      <div class="style-info-header">
+        <div>
+          <h2>📐 Phong Cách 4: Swiss Athletic Minimalist (Tối Giản Lưới Thụy Sĩ)</h2>
+          <p>Tập trung tuyệt đối vào tốc độ và công năng, đường kẻ lưới 1px tinh xảo, không bóng mờ, đặt sân trong 10 giây.</p>
+        </div>
+        <div class="swatches">
+          <div class="swatch" style="background: #FFFFFF" title="Canvas White"></div>
+          <div class="swatch" style="background: #0F172A" title="Pitch Black"></div>
+          <div class="swatch" style="background: #059669" title="Swiss Emerald"></div>
+          <div class="swatch" style="background: #E5E7EB" title="Grid Line"></div>
+        </div>
+      </div>
+
+      <div class="theme-swiss">
+        <div class="swiss-header">
+          <div class="swiss-brand">
+            <div class="sq"></div>
+            PITCHFLOW 2026
+          </div>
+          <div class="swiss-nav">
+            <a href="#" class="active">Lịch Sân</a>
+            <a href="#">Sơ Đồ</a>
+            <a href="#">Hội Viên</a>
+            <a href="#">Quản Lý</a>
+          </div>
+        </div>
+
+        <div class="swiss-body">
+          <div>
+            <div class="swiss-title">Chọn Khung Giờ Thi Đấu</div>
+            <div class="swiss-desc">Dữ liệu thời gian thực được đồng bộ trực tiếp từ trạm kiểm soát sân bóng.</div>
+
+            <div class="swiss-matrix">
+              <div class="swiss-matrix-header">
+                <span>CỤM SÂN A — SÂN SỐ 1 (TIÊU CHUẨN FIFA)</span>
+                <span style="color: #059669;">● 3 KHUNG GIỜ CÒN TRỐNG</span>
+              </div>
+              <div class="swiss-slots-grid">
+                <div class="swiss-slot-cell" style="opacity: 0.4">
+                  <div class="time">16:00 - 17:30</div>
+                  <div class="tag">Kín Lịch</div>
+                </div>
+                <div class="swiss-slot-cell selected">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="tag">Đang Chọn</div>
+                </div>
+                <div class="swiss-slot-cell hold">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="tag">Khóa 5:00</div>
+                </div>
+                <div class="swiss-slot-cell">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="tag">Khả Dụng</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="swiss-matrix">
+              <div class="swiss-matrix-header">
+                <span>CỤM SÂN A — SÂN SỐ 2 (TIÊU CHUẨN FIFA)</span>
+                <span style="color: #059669;">● 4 KHUNG GIỜ CÒN TRỐNG</span>
+              </div>
+              <div class="swiss-slots-grid">
+                <div class="swiss-slot-cell">
+                  <div class="time">16:00 - 17:30</div>
+                  <div class="tag">Khả Dụng</div>
+                </div>
+                <div class="swiss-slot-cell">
+                  <div class="time">17:30 - 19:00</div>
+                  <div class="tag">Khả Dụng</div>
+                </div>
+                <div class="swiss-slot-cell">
+                  <div class="time">19:00 - 20:30</div>
+                  <div class="tag">Khả Dụng</div>
+                </div>
+                <div class="swiss-slot-cell">
+                  <div class="time">20:30 - 22:00</div>
+                  <div class="tag">Khả Dụng</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="border: var(--border-swiss); padding: 24px; background: #FAFAFA;">
+              <h4 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Đơn Đặt Sân Tức Thì</h4>
+              <div style="font-size: 13px; line-height: 1.8; color: #475569; margin-bottom: 16px;">
+                <div>Khung giờ: <strong>17:30 - 19:00</strong></div>
+                <div>Sân: <strong>Sân 1 (7 người)</strong></div>
+                <div>Giá thuê: <strong>450.000 VNĐ</strong></div>
+                <div>Thời gian giữ chỗ: <strong>5 phút</strong></div>
+              </div>
+              <button class="btn-swiss-checkout">Tiến Hành Thanh Toán QR</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PANEL 5: SO SÁNH SONG SONG (SPLIT VIEW)
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="panel-split" class="style-panel">
+      <div class="style-info-header">
+        <div>
+          <h2>👁️ So Sánh Song Song 4 Phong Cách</h2>
+          <p>Xem trực quan 4 trường phái thiết kế đặt cạnh nhau để thấy rõ sự khác biệt về màu sắc, kiểu chữ và cá tính.</p>
+        </div>
+      </div>
+
+      <div class="split-grid-view">
+        <!-- 1 -->
+        <div class="split-card">
+          <div class="split-card-header">
+            <h3>1. TACTICAL STADIUM (Khuyên dùng)</h3>
+            <span style="font-size: 11px; background: #CCFF00; color: #000; padding: 2px 6px; font-weight: 700;">VOLT LIME</span>
+          </div>
+          <div style="background: #080E0B; padding: 16px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+            <div style="font-family: 'Barlow Condensed'; font-size: 24px; color: #CCFF00; font-weight: 800;">SÂN BÓNG XANH PRO</div>
+            <p style="font-size: 12px; color: #8E9F94; margin: 4px 0 12px;">Bảng điện tử, ánh đèn sân đêm, số hóa thể thao.</p>
+            <button style="background: #CCFF00; color: #000; font-weight: 800; border: none; padding: 8px 16px; border-radius: 4px; font-size: 12px;">ĐẶT SLOT 17:30 &rarr;</button>
+          </div>
+        </div>
+
+        <!-- 2 -->
+        <div class="split-card">
+          <div class="split-card-header">
+            <h3>2. EDITORIAL FOOTBALL CLUB</h3>
+            <span style="font-size: 11px; background: #073822; color: #fff; padding: 2px 6px; font-weight: 700;">CLASSIC</span>
+          </div>
+          <div style="background: #F6F4EE; color: #141716; padding: 16px; border-radius: 4px; border: 1px solid #141716;">
+            <div style="font-family: 'Newsreader', serif; font-size: 22px; color: #073822; font-weight: 700;">THE TURF GAZETTE</div>
+            <p style="font-size: 12px; color: #555; margin: 4px 0 12px; font-style: italic;">Chất hoài niệm tạp chí, tình yêu bóng đá truyền thống.</p>
+            <button style="background: #073822; color: #fff; font-family: 'Newsreader', serif; border: none; padding: 8px 16px; font-size: 13px;">In Phiếu Vào Sân &rarr;</button>
+          </div>
+        </div>
+
+        <!-- 3 -->
+        <div class="split-card">
+          <div class="split-card-header">
+            <h3>3. NEO-BRUTALIST SPORTS</h3>
+            <span style="font-size: 11px; background: #FF461E; color: #fff; padding: 2px 6px; font-weight: 700;">STREET VIBE</span>
+          </div>
+          <div style="background: #FDFBF7; color: #000; padding: 16px; border: 2px solid #000; box-shadow: 4px 4px 0px #000;">
+            <div style="font-family: 'Syne'; font-size: 22px; font-weight: 800;">SAN BONG PHUI</div>
+            <p style="font-size: 12px; color: #333; margin: 4px 0 12px; font-weight: 600;">Viền đen đậm, bóng cứng, năng lượng bóng đá đường phố.</p>
+            <button style="background: #E6FC16; color: #000; font-weight: 800; border: 2px solid #000; padding: 8px 16px; font-size: 12px; box-shadow: 2px 2px 0px #000;">CHỐT KÈO &rarr;</button>
+          </div>
+        </div>
+
+        <!-- 4 -->
+        <div class="split-card">
+          <div class="split-card-header">
+            <h3>4. SWISS ATHLETIC GRID</h3>
+            <span style="font-size: 11px; background: #059669; color: #fff; padding: 2px 6px; font-weight: 700;">MINIMAL</span>
+          </div>
+          <div style="background: #FFFFFF; color: #0F172A; padding: 16px; border-radius: 4px; border: 1px solid #E5E7EB;">
+            <div style="font-size: 18px; font-weight: 800; letter-spacing: -0.5px;">PITCHFLOW</div>
+            <p style="font-size: 12px; color: #64748B; margin: 4px 0 12px;">Ma trận slot tinh xảo, sạch gọn, đặt sân trong 10 giây.</p>
+            <button style="background: #0F172A; color: #fff; font-weight: 600; border: none; padding: 8px 16px; border-radius: 4px; font-size: 12px;">Thanh Toán QR &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function switchStyle(styleName) {
+      // Hide all panels
+      document.querySelectorAll('.style-panel').forEach(panel => {
+        panel.classList.remove('active');
+      });
+
+      // Deactivate all buttons
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      // Show selected panel
+      const targetPanel = document.getElementById('panel-' + styleName);
+      if (targetPanel) {
+        targetPanel.classList.add('active');
+      }
+
+      // Activate clicked button
+      event.currentTarget.classList.add('active');
+    }
+  </script>
+</body>
+</html>

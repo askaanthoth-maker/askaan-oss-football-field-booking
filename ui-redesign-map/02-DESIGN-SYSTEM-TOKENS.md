@@ -1,93 +1,118 @@
 # QUY CHUẨN DESIGN SYSTEM & DESIGN TOKENS
-## FOOTBALL FIELD DESIGN SYSTEM (FF-DS)
+## EDITORIAL FOOTBALL CLUB DESIGN SYSTEM (EFC-DS)
 
-> Tài liệu chuẩn hóa các thông số kỹ thuật (Tokens) cho hệ thống UI mới. Áp dụng nhất quán trên toàn bộ Web & Mobile, thay thế hoàn toàn inline styles rải rác.
+> Hệ thống Design Tokens chuẩn hóa cho giao diện mới của dự án **Sân Bóng Xanh**.  
+> Phong cách: **Editorial Football Club** (Tạp Chí Thể Thao & Câu Lạc Bộ Cổ Điển).
 
 ---
 
 ## 1. Bảng Màu Hệ Thống (Color Palette Tokens)
 
-### 🌿 Bảng màu Chính (Dựa trên Phong cách Tactical Stadium kết hợp Ánh Đèn Sân Vận Động)
+### 🌿 Bảng Màu Cốt Lõi (Core Heritage Palette)
 
-| Tên Token | Mã HEX | Vai trò & Ứng dụng |
-| :--- | :--- | :--- |
-| `--color-pitch-950` | `#080E0B` | Nền chính toàn trang (Màu đêm sân cỏ sâu thẳm) |
-| `--color-pitch-900` | `#0E1712` | Nền thẻ (Card), Modal, Thanh điều hướng (Navbar) |
-| `--color-pitch-800` | `#16231C` | Nền thẻ cấp 2 (Slot box, Input background, Hover state) |
-| `--color-pitch-border` | `rgba(255, 255, 255, 0.1)` | Viền chia khối 1px (Hairline border chống nhòe) |
-| `--color-chalk-white` | `#F4F7F5` | Chữ chính (Vạch vôi sân cỏ - sáng rõ, không chói) |
-| `--color-chalk-muted` | `#8E9E95` | Chữ phụ, chú thích, nhãn mô tả |
-| `--color-volt-lime` | `#CCFF00` | **Accent chính**: Nút hành động chính (CTA), slot đang chọn, chỉ số nổi bật |
-| `--color-turf-emerald` | `#10B981` | Trạng thái: Đã xác nhận / Hoàn tất / Khả dụng |
-| `--color-match-gold` | `#F59E0B` | Trạng thái: Đang giữ slot (Hold 5 phút) / Chờ duyệt |
-| `--color-red-card` | `#EF4444` | Trạng thái: Đã kín sân / Lỗi / Hủy lịch |
+| Token Name | Hex Code | Tên màu | Mục đích sử dụng |
+| :--- | :--- | :--- | :--- |
+| `--color-paper-base` | `#F6F4EE` | Warm Parchment | Nền trang tổng thể (Màu giấy báo ngả kem tự nhiên) |
+| `--color-paper-card` | `#FFFFFF` | Pure Paper | Nền của các thẻ (Card), Modal, Hộp nội dung |
+| `--color-paper-subtle` | `#FAFAF7` | Soft Cream | Nền của các ô slot giờ, nền bảng phụ |
+| `--color-ink-primary` | `#141716` | Carbon Ink | Màu chữ chính, đường kẻ viền khung, nút hành động |
+| `--color-ink-muted` | `#636664` | Muted Ink | Màu chữ phụ, mô tả, chú thích kích thước sân |
+| `--color-racing-green`| `#073822` | British Racing Green | **Màu Thương Hiệu Chủ Đạo**: Header, Nút Đặt sân, Slot được chọn |
+| `--color-green-light` | `#E8F2EC` | Turf Tint | Nền của badge thành công, trạng thái xác nhận |
+| `--color-trophy-gold` | `#C28E25` | Trophy Gold | **Màu Điểm Nhấn (Accent)**: Giờ vàng, Huy hiệu VIP, Viền nổi bật |
+| `--color-gold-light`  | `#FEF3C7` | Warm Gold Tint | Nền của slot đang có người giữ chỗ 5 phút |
+| `--color-crimson-red` | `#9E1B32` | Vintage Crimson | Trạng thái: Hết sân, Thẻ phạt, Cảnh báo hủy sân |
 
 ---
 
-## 2. Hệ Thống Typography (Font chữ & Phân cấp)
+## 2. Hệ Thống Typography (Font Chữ & Phân Cấp)
 
-Tránh việc dùng 1 font duy nhất cho mọi thành phần. Sự kết hợp giữa **Display Condensed** (thể thao) và **Tabular Numbers** (giờ giấc kỹ thuật số) sẽ tạo nên sự khác biệt hoàn toàn:
+Dự án sử dụng bộ 3 font chữ phối hợp hoàn hảo giữa **Chất Cổ Điển - Tính Dễ Đọc - Số Hóa Thể Thao**:
 
+```html
+<!-- Nhúng vào frontend/index.html -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Chivo+Mono:wght@500;700&display=swap" rel="stylesheet">
+```
+
+### Các biến Font trong CSS:
 ```css
-/* Import Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
-
 :root {
-  /* Tiêu đề & Điểm nhấn thể thao */
-  --font-display: 'Barlow Condensed', sans-serif;
-  
-  /* Văn bản, Form, Nút bấm */
+  /* Font Tiêu đề Tạp chí (Serif có chân sang trọng) */
+  --font-editorial: 'Newsreader', Georgia, serif;
+
+  /* Font Nội dung, Thao tác, Form (Sans sạch sẽ, hiện đại) */
   --font-body: 'Plus Jakarta Sans', -apple-system, sans-serif;
-  
-  /* Khung giờ, Giá tiền, Mã vé, Bảng tỉ số */
-  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Font Giờ đá, Giá tiền, Mã phiếu vé (Mono máy đánh chữ) */
+  --font-mono: 'Chivo Mono', 'JetBrains Mono', monospace;
 }
 ```
 
-### Phân cấp Typography
-- **Hero Title**: `font-display`, `text-transform: uppercase`, cỡ 48px - 64px, `letter-spacing: -0.02em`.
-- **Card Heading**: `font-display`, cỡ 22px - 28px, chữ hoa dứt khoát.
-- **Time Slot & Price**: `font-mono`, cỡ 14px - 18px, độ dày 700 (Hiển thị cố định chiều rộng chữ số, không bị nhảy layout khi số thay đổi).
-- **Body & Label**: `font-body`, cỡ 14px, dòng cao 1.5, chữ rõ ràng dễ đọc.
+### Phân cấp ứng dụng:
+- **Tên thương hiệu & Masthead**: `font-editorial`, cỡ `34px - 44px`, in hoa, `letter-spacing: -0.5px`, màu `--color-racing-green`.
+- **Tiêu đề trang (Headlines)**: `font-editorial`, cỡ `28px - 36px`, dòng cao `1.15`, nét chữ cổ điển.
+- **Tên sân & Khối chức năng**: `font-editorial`, cỡ `20px - 24px`, in đậm (`font-weight: 700`).
+- **Khung giờ & Tiền thuê**: `font-mono`, cỡ `13px - 16px`, in đậm (`font-weight: 700`), cố định khoảng cách chữ số không bị nhảy khung.
+- **Văn bản thông thường (Body)**: `font-body`, cỡ `14px - 15px`, dòng cao `1.6`, dễ đọc.
 
 ---
 
-## 3. Hệ Thống Khối & Độ Sâu (Elevation & Borders)
+## 3. Hệ Thống Viền, Khối & Đổ Bóng (Borders & Shadows)
 
-**NÓI KHÔNG VỚI**: `box-shadow` mờ ảo loang lổ (`0 20px 40px rgba(0,0,0,0.1)`).  
-**THAY THẾ BẰNG**: Cấu trúc khối sắc sảo, chắc chắn như khán đài và khung thành:
+Không sử dụng các bóng mờ vô hình, toàn bộ cấu trúc dựa trên **Kỹ thuật in ấn & đóng khung giấy**:
 
-- **Border Radius**:
-  - `radius-sm`: `4px` (Dùng cho Badge trạng thái, slot giờ, thẻ tag)
-  - `radius-md`: `8px` (Dùng cho Button, Input, Modal nhỏ)
-  - `radius-lg`: `12px` (Dùng cho Thẻ sân bóng, Panel quản lý)
-  - Không sử dụng radius quá 14px hoặc pill 999px vô tội vạ.
-- **Borders**:
-  - Hairline: `1px solid var(--color-pitch-border)`
-  - Active/Selected: `1px solid var(--color-volt-lime)`
-  - Warning/Hold: `1px dashed var(--color-match-gold)`
+```css
+:root {
+  /* Viền nét đơn chuẩn báo giấy */
+  --border-rule: 1px solid var(--color-ink-primary);
+  
+  /* Viền mờ cho các đường chia phụ */
+  --border-rule-subtle: 1px solid rgba(20, 23, 22, 0.15);
+  
+  /* Viền kẻ đôi kinh điển ở các đầu mục tạp chí */
+  --border-double: 3px double var(--color-ink-primary);
+  
+  /* Bo góc cổ điển: Gần như vuông vức */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  /* Bóng cơ học (Offset Shadow) sắc nét */
+  --shadow-flat: 4px 4px 0px rgba(20, 23, 22, 0.08);
+  --shadow-card: 6px 6px 0px rgba(20, 23, 22, 0.12);
+  --shadow-ticket: 8px 8px 0px var(--color-ink-primary);
+}
+```
 
 ---
 
-## 4. Ba Thành Phần UI Đặc Thù (Football Core Components)
+## 4. Ba Thành Phần UI Bóng Đá Cổ Điển (Key Components)
 
-### 🎫 Component 1: Thẻ Vé Trận Đấu (The Matchday Ticket)
-Thay vì popup xác nhận thông thường, đơn đặt sân sau khi thanh toán/giữ chỗ sẽ hiển thị dưới dạng **Vé bóng đá điện tử**:
-- Có phần cuống vé (Stub) đục lỗ 2 bên hình bán nguyệt (`cut-out notches`).
-- Mã QR check-in to bản ở góc phải, quét là nhận diện ngay tại quầy lễ tân.
-- Mã đặt sân (Booking Ref) in to bằng font Mono.
-- Thông tin: Tên sân, Sân số, Ngày thi đấu, Giờ bóng lăn.
+### 🎫 Component 1: Phiếu Ra Sân Cổ Điển (The Classic Matchday Paper Ticket)
+```text
+┌──────────────────────────────────────────────────────────┐
+│ SÂN BÓNG XANH FOOTBALL CLUB • OFFICIAL MATCH TICKET      │
+│ NO. 2026-SBX-0822                          ISSUE: 16/11  │
+│ ──────────────────────────────────────────────────────── │
+│ ĐỊA ĐIỂM: SÂN TRUNG TÂM KHÁN ĐÀI A (SÂN 7 VIP)           │
+│ THỜI GIAN: 17:30 - 19:00 • THỨ BA, 17 THÁNG 11           │
+│ TIỀN CỌC: 150.000 VNĐ                                    │
+│ - - - - - - - - - - - - - - - - - - - - - - - - - - - - -│ (Rãnh xé vé đục lỗ)
+│ [ MÃ QR CHECK-IN ]   [ DẤU MỘC TRÒN ]                    │
+│ XUẤT TRÌNH TẠI QUẦY THỦ TỪ TRƯỚC GIỜ BÓNG LĂN 15 PHÚT     │
+└──────────────────────────────────────────────────────────┘
+```
+- Sử dụng viền đôi trên đầu, đường đục lỗ răng cưa bán nguyệt 2 bên mép (`perforated notches`).
+- Con dấu tròn câu lạc bộ mờ phong cách vintage (`Club Seal Stamp`).
 
-### 🏟️ Component 2: Sa Bàn Sân Bóng 2D (Interactive Tactical Pitch)
-Thay vì dropdown chọn sân số 1, số 2:
-- Vẽ sơ đồ cụm sân dạng mini-pitch nhìn từ trên xuống (Aerial view).
-- Có vạch vôi, chấm phạt đền, vòng tròn giữa sân.
-- Nhấp trực tiếp vào từng ô sân (Sân A, Sân B, Sân C) trên sa bàn để mở lịch đá tương ứng.
+### 🏟️ Component 2: Bảng Danh Sách Sân Ấn Bản (Gazette Pitch Sheet)
+- Bố cục kẻ bảng như trang phóng sự thể thao.
+- Mỗi sân bóng đi kèm ký hiệu số La Mã: `I. Sân Khán Đài A (Mặt Cỏ FIFA)`, `II. Sân Khán Đài B`.
+- Có thông tin chất lượng mặt cỏ, hệ thống đèn và kích thước theo mét chuẩn quốc tế.
 
-### ⏱️ Component 3: Ma Trận Giờ Đá (Live Slot Time Grid)
-- Hiển thị theo thanh trượt thời gian liên tục từ `06:00` đến `23:00`.
-- Màu sắc trực quan theo chuẩn bảng điện tử:
-  - **Màu tối xám**: Slot đã có người đá.
-  - **Màu vàng nhấp nháy**: Slot đang có người khác giữ chỗ (Countdown 5:00... 4:59...).
-  - **Màu viền xanh vạch vôi**: Slot trống, sẵn sàng đặt.
-  - **Màu Volt dạ quang**: Slot người dùng đang chọn trong giỏ.
+### ⏱️ Component 3: Ma Trận Slot Giờ In Mực (Ink Time Slot)
+- Ô slot giờ màu kem nhạt viền đen mực.
+- Khi chọn: Chuyển sang màu **Xanh Lục Bảo (`#073822`)**, chữ trắng tinh tương phản cao.
+- Khi đang có người giữ 5 phút: Viền màu Vàng Cúp (`#C28E25`), nhấp nháy êm dịu, có đồng hồ đếm ngược.

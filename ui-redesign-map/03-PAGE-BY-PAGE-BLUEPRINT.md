@@ -1,120 +1,121 @@
 # BẢN ĐỒ THIẾT KẾ CHI TIẾT TỪNG MÀN HÌNH (PAGE BLUEPRINT)
-## CHI TIẾT CẢI TIẾN GIAO DIỆN THEO TỪNG TRANG
+## PHONG CÁCH: EDITORIAL FOOTBALL CLUB
 
-> Tài liệu này vạch ra sự thay đổi cụ thể trên từng màn hình, so sánh giữa cách làm cũ (AI vibe) và kiến trúc giao diện mới (Authentic Athletic UI).
+> Kế hoạch tái thiết kế từng trang trong ứng dụng theo phong cách **Tạp chí Thể thao & Câu lạc bộ Cổ điển**.
 
 ---
 
-## 1. Trang Chủ (HomePage.jsx)
+## 1. Trang Chủ (HomePage.jsx) — "The Football Gazette Cover"
 
-### Hiện trạng cũ:
-- Hero banner 2 cột thông thường: Bên trái chữ giới thiệu chung chung, bên phải nhét nguyên form đăng nhập/đăng ký trong 1 hộp trắng nổi bồng bềnh.
-- Danh sách sân hiển thị dạng card trắng đơn điệu, icon emoji lặp lại.
+### Ý tưởng chủ đạo:
+Trang chủ được bài trí như trang bìa của một ấn phẩm bóng đá danh tiếng phát hành định kỳ.
 
-### Thiết kế mới (Hero Sân Vận Động & Quick Action):
-1. **Hero Section - "Night Match Atmosphere"**:
-   - Background: Tông tối xanh cỏ đêm (`#080E0B`), phủ hiệu ứng ánh đèn pha sân bóng (Subtle radial glow từ góc trên) kết hợp đường kẻ vạch sân mờ tạo chiều sâu thực tế.
-   - Headline: *"KHUNG GIỜ VÀNG - SẴN SÀNG RA SÂN"* (Font `Barlow Condensed`, in hoa mạnh mẽ).
-   - Thanh tìm kiếm nhanh (Quick Pitch Finder): Tích hợp trực tiếp vào chân Hero: [Chọn ngày 📅] | [Loại sân: Sân 5 / Sân 7 / Sân 11] | [Khung giờ mong muốn] -> Nút `[ TÌM SÂN TRỐNG ⚡ ]` màu Volt rực lửa.
-   - Thẻ thành viên / Đăng nhập: Được thiết kế gọn gàng dạng "Player Pass" ở góc hoặc mở modal riêng biệt, không chiếm nửa màn hình hero.
+### Chi tiết các phần:
+1. **Masthead & Header (Đầu trang)**:
+   - Dòng tiêu đề nhỏ trên cùng: `ANNUAL ISSUE NO. 24 — EST. 2026 — SÂN BÓNG XANH FOOTBALL CLUB`.
+   - Tên thương hiệu lớn chính giữa: **`THE GREEN TURF GAZETTE`** (Font `Newsreader` 42px, màu Xanh lục bảo `#073822`).
+   - Đường kẻ đôi ấn bản (`border-bottom: 3px double #141716`) chạy dài toàn chiều ngang.
+   - Thanh điều hướng (Navbar): [Trang Đầu] • [Đặt Sân Thi Đấu] • [Luật Thi Đấu & Dịch Vụ] • [Hội Cổ Động Viên / Đăng Nhập].
 
-2. **Section Danh Sách Cụm Sân (Pitch Showcase)**:
-   - Thẻ sân bóng hiển thị như "Thẻ Thông Tin Trận Đấu" (Match Card):
-     - Hình ảnh thực tế của mặt sân cỏ với tỷ lệ 16:9 sắc nét.
-     - Badge kỹ thuật: Loại cỏ nhân tạo, hệ thống đèn chiếu sáng, kích thước tiêu chuẩn.
-     - Nút *"Xem Bảng Giờ Trống"* bấm là mở ngay xem trực tiếp trạng thái realtime.
+2. **Hero Feature Story (Bài viết trang bìa & Đặt sân nhanh)**:
+   - Cột trái (65%): Headline báo chí cổ điển:
+     > *"Khung Giờ Vàng Chiều Tối: Nơi Khởi Nguồn Những Trận Derby Sân 7 Bất Hủ"*
+   - Đoạn dẫn chứng (Lead paragraph): Chữ nghiêng tinh tế với đường kẻ chỉ vàng đồng bên trái.
+   - Nút hành động chính: `[ ĐẶT LỊCH RA SÂN NGAY → ]` màu Xanh Lục Bảo viền mực đen, bóng cứng `4px 4px 0px #141716`.
+   - Cột phải (35%): Hộp "Thẻ Thành Viên Câu Lạc Bộ" (Club Member Pass) hoặc Form Đăng nhập nhanh được thiết kế như cuốn sổ đăng ký hội viên của thập niên 90.
 
-3. **Section Dịch Vụ Đi Kèm (Locker & Refreshments)**:
-   - Thiết kế dạng bảng danh mục phòng thay đồ (Locker Room Gear): Nước giải khát thể thao, áo pitch tập, thuê bóng thi đấu chuẩn FIFA, trọng tài.
+3. **Pitch Showcase (Danh mục cụm sân)**:
+   - Thay thế các card trắng tròn trịa bằng **Khung danh sách sân in ấn (Gazette Pitch Sheet)**:
+     - Đánh số La Mã: `I. SÂN TRUNG TÂM KHÁN ĐÀI A`, `II. SÂN PHỤ KHÁN ĐÀI B`.
+     - Thông số kỹ thuật ghi rõ: Mặt cỏ Monofilament 50mm, Dàn đèn 500 Lux, Khán đài gỗ có mái che.
+     - Nút xem lịch trực tiếp: `[ Mở Bảng Giờ Đấu ]`.
+
+4. **Locker Room & Refreshments (Dịch vụ sân cỏ)**:
+   - Thiết kế như danh mục tiếp tế phòng thay đồ: Nước bù khoáng Revive/Pocari, Áo Bib thi đấu chia đội, Dịch vụ trọng tài và quay video trận đấu.
 
 ---
 
 ## 2. Trang Đặt Sân & Chọn Khung Giờ (CustomerBookingPage.jsx)
 
-### Hiện trạng cũ:
-- Chọn ngày qua thanh WeekStrip thông thường.
-- Lưới giờ (slots) hiển thị dày đặc, các nút bấm tròn nhỏ khó nhìn trên điện thoại khi đang ở sân.
-- Giữ chỗ và checkout chuyển trang lộn xộn.
+### Ý tưởng chủ đạo:
+Trải nghiệm chọn giờ thi đấu trang trọng, minh bạch, giống như đăng ký một trận giao hữu chính thức.
 
-### Thiết kế mới (Interactive Pitch & Slot Matrix):
-1. **Thanh Chọn Lịch Đá (Interactive Match Calendar)**:
-   - Dải ngày thiết kế dạng bảng số áo thi đấu: Thứ, ngày, tháng hiển thị to bản, ngày hôm nay có đèn LED xanh báo hiệu.
-2. **Sa Bàn Sân Bóng Trực Quan (2D Tactical Pitch Selector)**:
-   - Hiển thị trực quan: Sân 7 Số 1, Sân 7 Số 2, Sân 7 Số 3 cạnh nhau.
-   - Màu sắc trên sa bàn thể hiện ngay sân nào đang kín lịch, sân nào đang trống nhiều slot.
-3. **Ma Trận Giờ Đá Realtime (Live Time Slots)**:
-   - Mỗi slot là một ô thẻ kỹ thuật số:
-     - Giờ bắt đầu - Giờ kết thúc (Font `JetBrains Mono`).
-     - Giá tiền rõ ràng theo từng khung giờ (Giờ vàng / Giờ thường).
-     - Trạng thái đếm ngược: Nếu có người đang giữ chỗ 5 phút, thanh viền chạy hiệu ứng countdown màu vàng cam.
-4. **Hộp Đơn Đặt Sân Dạng Phiếu Thi Đấu (Match Order Drawer)**:
-   - Khi chọn slot, thanh trượt dưới màn hình (hoặc sidebar bên phải trên Desktop) hiện thông tin tổng kết:
-     - Sân được chọn + Khung giờ.
-     - Dịch vụ gọi thêm (nước uống, áo pitch).
-     - Nút xác nhận giữ chỗ `[ GIỮ CHỖ 5 PHÚT & THANH TOÁN QR ]`.
+### Chi tiết các phần:
+1. **Dải Chọn Ngày Đá (The Fixture Strip)**:
+   - Không dùng nút tròn nhạt. Dải ngày thiết kế dạng các ô lịch báo giấy: Thứ Hai, Thứ Ba, Ngày 17 Tháng 11.
+   - Ngày đang chọn có nền Xanh Lục Bảo `#073822`, chữ trắng nổi bật.
+2. **Ma Trận Giờ Thi Đấu (Match Schedule Matrix)**:
+   - Lưới giờ phân chia rõ ràng: Khung giờ chiều (16:00 - 17:30), Giờ vàng (17:30 - 20:30), Giờ muộn (20:30 - 22:00).
+   - Mỗi ô slot là một thẻ giấy dán:
+     - Giờ bắt đầu - Giờ kết thúc (Font `Chivo Mono` nét mực đen rõ ràng).
+     - Giá tiền in đậm kèm ký hiệu `VNĐ`.
+     - Trạng thái rõ ràng:
+       - **Trống**: Nền trắng ngà viền đen.
+       - **Đang chọn**: Nền Xanh Lục Bảo `#073822`, chữ trắng.
+       - **Đang có người giữ 5 phút**: Nền Vàng Cúp nhạt `#FEF3C7`, viền vàng đồng `#C28E25`, kèm đồng hồ đếm ngược `4:59...`.
+       - **Đã cọc**: Màu xám mờ in chữ *"Đã Có Kèo"*.
+3. **Thanh Tóm Tắt Đơn Dạng Phiếu Đăng Ký (Match Order Stub)**:
+   - Thiết kế nằm bên phải màn hình (hoặc ghim dưới đáy mobile).
+   - Tổng kết sân, giờ, dịch vụ nước uống, số tiền cọc (thường là 30-50% theo quy định).
+   - Nút hành động: `[ TIẾN HÀNH GIỮ CHỖ & IN PHIẾU THANH TOÁN QR ]`.
 
 ---
 
 ## 3. Trang Lịch Sử & Thẻ Vé Của Khách (CustomerHistoryPage.jsx)
 
-### Hiện trạng cũ:
-- Bảng danh sách đơn hàng bình thường kiểu hóa đơn kế toán, thiếu tính ứng dụng khi ra sân.
+### Ý tưởng chủ đạo:
+Mỗi trận bóng đã đặt được lưu giữ như một **Kỷ Vật Thi Đấu (Matchday Memorabilia Ticket)**.
 
-### Thiết kế mới (Matchday Digital Passes & Check-in QR):
-1. **Thẻ Vé Sân Bóng Điện Tử (Digital Match Ticket)**:
-   - Mỗi đơn đặt thành công được hiển thị như một **Tấm Vé Vào Sân**:
-     - Phía trên: Tên Sân, Sân số mấy, Giờ thi đấu (in cực to để cầu thủ nhìn lướt là biết).
-     - Ở giữa: Đường kẻ răng cưa (Perforated line) đục lỗ 2 bên.
-     - Phía dưới: Mã QR check-in cỡ lớn. Khách đến sân chỉ cần mở màn hình này đưa cho nhân viên quét là xong thủ tục trong 2 giây.
-2. **Bộ Lọc Đơn Thông Minh (Smart Match Filter)**:
-   - Tab "Trận Sắp Tới" (Upcoming Matches) được ghim ưu tiên trên cùng với đồng hồ đếm ngược: *"Còn 3 giờ 15 phút nữa bóng lăn"*.
-   - Tab "Lịch Sử Trận Đấu" (Past Matches) lưu trữ để đặt lại nhanh với 1 chạm (`Đặt Lại Khung Giờ Này`).
+### Chi tiết các phần:
+1. **Bộ Sưu Tập Vé Vào Sân Điện Tử (Digital Ticket Collection)**:
+   - Khách hàng không nhìn vào bảng dữ liệu khô khan. Họ nhìn thấy những **Tấm Vé Trận Đấu Giấy**:
+     - Phần đầu: Logo câu lạc bộ dập nổi, Tên sân, Khung giờ, Ngày thi đấu.
+     - Phần rãnh xé vé đục lỗ (Perforated cut-out notches) tinh xảo bằng CSS.
+     - Phần đuôi vé: Mã QR cỡ lớn in sắc nét để nhân viên quét khi ra sân.
+2. **Tab "Trận Đấu Hôm Nay" (Today's Fixture)**:
+   - Vé của trận sắp đá hôm nay được dập thêm con dấu màu đỏ: `OFFICIAL FIXTURE - READY FOR KICK-OFF`.
+   - Có hướng dẫn vị trí tủ gửi đồ và hướng dẫn nhận bóng tại quầy.
 
 ---
 
-## 4. Bảng Điều Khiển Nhân Viên (StaffDashboard.jsx) & POS Tại Quầy
+## 4. Bảng Điều Khiển Nhân Viên (StaffDashboard.jsx) & POS Quầy
 
-### Hiện trạng cũ:
-- Giao diện nhiều bảng biểu, thao tác nhận sân, bán nước, gia hạn giờ bị phân mảnh.
+### Ý tưởng chủ đạo:
+Phòng thư ký sân vận động (Club Secretary Office) — lịch lãm, kỷ luật, thao tác nhanh như chớp.
 
-### Thiết kế mới (Stadium Control Room & Quick POS):
-1. **Chế độ Timeline Toàn Bộ Sân (Multi-Pitch Schedule Timeline)**:
-   - Bố cục Gantt Chart trực quan theo chiều ngang:
-     - Cột dọc: Sân 1, Sân 2, Sân 3...
-     - Cột ngang: Trục thời gian từ 06:00 đến 23:00.
-   - Nhân viên chỉ cần nhìn màn hình là biết sân nào đang đá (thanh màu xanh lá chuyển động), sân nào sắp hết giờ (nhấp nháy đỏ), sân nào chưa đến (màu vàng).
-2. **Thao Tác Quầy 1-Chạm (Quick POS Bar)**:
-   - Tích hợp máy quét QR camera trực tiếp góc trên để check-in cho khách đến sân.
-   - Thêm nhanh nước tăng lực, nước suối, bóng thi đấu vào hóa đơn của sân đang đá chỉ với 1 click.
-   - Nút Gia Hạn Giờ (Extend Slot) cảnh báo ngay lập tức nếu slot kế tiếp đã có người đặt trước.
+### Chi tiết các phần:
+1. **Lịch Điều Phối Các Sân (Master Schedule Ledger)**:
+   - Trình bày dạng sổ cái điều hành (Ledger Table) cổ điển với các cột giờ từ 06:00 đến 23:00.
+   - Các sân 1, sân 2, sân 3 hiển thị trạng thái bằng các nhãn màu mực rõ nét: Đang thi đấu / Sắp vào sân / Trống.
+2. **Trạm Check-in QR & Quầy Thu Ngân (Reception Desk)**:
+   - Ô quét QR camera (`QrCameraScannerModal.jsx`) được viền khung đen sang trọng, âm thanh xác nhận thanh thoát.
+   - Thêm nước ngọt, áo bib vào hóa đơn sân nhanh bằng các nút phím tắt to bản.
+   - Nút `[ Gia Hạn Thêm Giờ ]` kiểm tra tức thì lịch trống của slot kế tiếp.
 
 ---
 
 ## 5. Bảng Quản Trị Trọng Tâm (AdminDashboard.jsx)
 
-### Hiện trạng cũ:
-- Dashboard quản trị theo template thông thường, thống kê số liệu rời rạc.
+### Ý tưởng chủ đạo:
+Báo cáo tài chính & vận hành của Ban Lãnh Đạo Câu Lạc Bộ (Board of Directors Report).
 
-### Thiết kế mới (Executive Stadium Analytics):
-1. **Chỉ Số Hoạt Động Cốt Lõi (Key Metrics HUD)**:
-   - Tỷ lệ lấp đầy sân (Occupancy Rate %) theo từng ngày trong tuần.
-   - Doanh thu theo giờ vàng vs giờ thấp điểm.
-   - Sân nào mang lại doanh thu cao nhất.
-2. **Ma Trận Cấu Hình Giá & Khung Giờ (Dynamic Pricing Grid)**:
-   - Giao diện tinh gọn giúp chỉnh giá giờ cao điểm (17h30 - 20h30), ngày cuối tuần nhanh chóng, không cần nhập form phức tạp.
+### Chi tiết các phần:
+1. **Báo Cáo Chỉ Số Trọng Yếu (Club Key Metrics)**:
+   - Tổng số trận đã tổ chức, Doanh thu tiền cọc, Doanh thu dịch vụ quầy.
+   - Thể hiện bằng font `Newsreader` số to bản, viền khung đen tinh tế.
+2. **Quản Lý Bảng Giá & Cấu Hình Sân**:
+   - Thiết lập khung giờ cao điểm và giá ngày Lễ/Cuối tuần bằng bảng biểu trang nhã, trực quan.
 
 ---
 
-## 6. Màn Hình Tìm Đối Thủ / Ghép Kèo (MatchmakingPage.jsx)
+## 6. Trang Ghép Kèo Giao Lưu (MatchmakingPage.jsx)
 
-### Hiện trạng cũ:
-- Danh sách bài đăng tìm đối dạng feed diễn đàn thô sơ.
+### Ý tưởng chủ đạo:
+Bảng Thông Cáo Thách Đấu (Challenge Notice Board) tại câu lạc bộ.
 
-### Thiết kế mới (Tactical Matchmaking & Radar Board):
-1. **Radar Tìm Kèo Sân Bóng**:
-   - Thẻ đội bóng được thiết kế như Thẻ Cầu Thủ (Player/Team Card FIFA):
-     - Logo đội bóng, tên đội.
-     - Trình độ (Kèo nhẹ nhàng / Kèo giao lưu dưỡng sinh / Kèo máu lửa sân 7).
-     - Quy chuẩn chia tiền sân: Chia 5-5, hoặc Đội thua trả toàn bộ.
-2. **Bản Đồ Ghép Kèo (Map Integration)**:
-   - Tích hợp Leaflet Map với style bản đồ Dark Turf, hiển thị các cụm sân đang có đội tìm kèo trong bán kính 5km - 10km.
+### Chi tiết các phần:
+1. **Thẻ Đội Bóng Thách Đấu (Club Challenge Card)**:
+   - Đội bóng phát lời thách đấu với các thông số: Tên đội, Độ tuổi, Trình độ (Bóng đá dưỡng sinh / Vui vẻ / Căng kèo sân 7), Thể thức chia tiền sân.
+   - Có con dấu chứng nhận độ uy tín (không bùng kèo).
+2. **Bản Đồ Cụm Sân (Matchmaking Map)**:
+   - Tông màu bản đồ Leaflet ngả màu giấy cổ điển (Parchment Map Tiles), đánh dấu các sân đang chờ đối thủ.

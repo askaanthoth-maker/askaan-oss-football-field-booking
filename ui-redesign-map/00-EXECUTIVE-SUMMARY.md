@@ -1,46 +1,40 @@
 # BẢN ĐỒ CẢI TỔ TOÀN DIỆN GIAO DIỆN (UI/UX REDESIGN MAP)
-## HỆ THỐNG ĐẶT SÂN BÓNG ĐÁ - THOÁT KHỎI "VIBE AI"
+## HỆ THỐNG ĐẶT SÂN BÓNG ĐÁ - PHONG CÁCH: EDITORIAL FOOTBALL CLUB
 
 > **Dự án**: Sân Bóng Xanh (Football Field Booking System)  
-> **Mục tiêu**: Xóa bỏ hoàn toàn diện mạo generic do AI sinh ra; định hình phong cách thị giác đậm chất thể thao, chân thực, đẳng cấp và tối ưu trải nghiệm thực chiến cho cầu thủ & ban quản lý sân.
+> **Phong cách chính thức được chọn**: **Phong cách 2 - "Editorial Football Club" (Tạp Chí Thể Thao & Câu Lạc Bộ Cổ Điển)**  
+> **Trạng thái**: Đã phê duyệt định hướng & Khóa Design System chuẩn bị triển khai.
 
 ---
 
-## 1. Bối cảnh & Vấn đề giao diện hiện tại: Vì sao trông bị "AI-hóa"?
+## 1. Tuyên Ngôn Thiết Kế (Design Manifesto)
 
-Giao diện hiện tại của dự án (và phần lớn các ứng dụng do AI tạo tự động) đang mắc phải những "triệu chứng" nhận diện sau:
+Sau khi cân nhắc 4 phong cách, dự án chính thức chọn **Editorial Football Club** làm ngôn ngữ thị giác cốt lõi:
+- **Tôn vinh văn hóa bóng đá thuần khiết**: Lấy cảm hứng từ các tạp chí bóng đá danh giá (MUNDIAL, France Football, These Football Times) và lịch sử các câu lạc bộ bóng đá truyền thống.
+- **Xóa bỏ hoàn toàn "Vibe AI"**: Thay vì nền tối với đèn neon giả lập hay các khối hộp bóng mờ trôi nổi lặp đi lặp lại của AI, phong cách này sử dụng **chất liệu giấy báo ngả kem ấm áp (Warm Parchment/Cream Paper)**, **mực đen in báo (Carbon Ink)**, **màu xanh lục bảo quý phái (British Racing Green)** và **đường kẻ khung in ấn (Editorial Rules & Hairlines)**.
+- **Trải nghiệm đậm chất con người (Crafted & Authentic)**: Mỗi đơn đặt sân là một **Tấm Vé Thi Đấu Cổ Điển (Classic Matchday Paper Ticket)** có rãnh xé răng cưa, số seri độc bản, và mã QR trang nhã.
 
-| Yếu tố | Thực trạng hiện tại (AI Vibe) | Vấn đề tâm lý & người dùng |
+---
+
+## 2. So Sánh Bước Chuyển Đổi
+
+| Thành phần | Giao diện cũ (AI Generic Vibe) | Giao diện mới (Editorial Football Club) |
 | :--- | :--- | :--- |
-| **Bảng màu** | Nền Slate (`#f8fafc`), xanh ngọc lặp lại (`#10b981`), các mảng xám trung tính nhạt nhòa. | Cảm giác giống template SaaS quản lý kho hoặc CRM bán hàng, không hề có không khí thể thao hay sân cỏ. |
-| **Hình khối** | Bo góc tròn lẳn vô tội vạ (`16px` - `24px` - `999px pill`). | Mất đi tính dứt khoát, mạnh mẽ, góc cạnh đặc trưng của tinh thần thể thao. |
-| **Độ sâu (Elevation)** | Lạm dụng Drop-shadow mờ ảo (`0 10px 25px rgba(0,0,0,0.1)`). | Các thẻ (card) trôi nổi vô định trên màn hình, thiếu cấu trúc grid vững chãi. |
-| **Typography** | Dùng font hệ thống / Inter mỏng, thiếu độ tương phản độ dày, cỡ chữ đều đều. | Khó lướt nhanh giờ trống, không có các con số đậm nét như bảng tỉ số (scoreboard). |
-| **Icon & Chi tiết** | Rải rác emoji (⚽, ⚡, 🏆, 🔥) thay cho layout được thiết kế có chủ đích. | Khiến giao diện trông tạm bợ, thiếu tính chuyên nghiệp của một sản phẩm thương mại cao cấp. |
-| **Trải nghiệm đặt sân** | Dạng danh sách lồng ghép form truyền thống. | Chưa trực quan hóa sơ đồ sân bóng, thiếu cảm giác "chọn chỗ, giữ slot, nhận vé trận đấu". |
+| **Nền trang** | Nền xám trơn nhạt nhòa (`#f8fafc`). | Màu giấy báo ngả kem tự nhiên (`#F6F4EE` & `#F8F6F0`). |
+| **Màu thương hiệu** | Xanh ngọc bích lặp lại (`#10b981`). | **Xanh Lục Bảo Câu Lạc Bộ (`#073822`)** kết hợp **Vàng Đồng Cúp Vô Địch (`#C28E25`)**. |
+| **Khối & Đường viền** | Bo góc tròn lỏng lẻo (`16px - 24px`), đổ bóng nhòe (`box-shadow`). | Viền kẻ mực đen sắc cạnh (`1px solid #141716`), đường kẻ đôi ấn bản (`3px double #141716`), bóng khối cứng góc (`4px 4px 0px`). |
+| **Typography** | Duy nhất font Inter/Roboto mỏng, thiếu điểm nhấn. | Tiêu đề: **Serif Tân Cổ Điển (`Newsreader`)** sang trọng; Giờ & Giá: **Mono Kỹ Thuật Số (`Chivo Mono`)**; Thân bài: **Sans Hiện Đại (`Plus Jakarta Sans`)**. |
+| **Thẻ đặt sân** | Hộp trắng phẳng thông thường. | **Phiếu Ra Sân Cổ Điển (Matchday Ticket Stub)** có cuống vé răng cưa và dấu mộc câu lạc bộ. |
 
 ---
 
-## 2. Triết lý Thiết kế Mới: "Authentic Athletic Craft" (Chất Thể Thao Đích Thực)
+## 3. Cấu Trúc Toàn Bộ Bộ Hồ Sơ Thiết Kế (Đã Đồng Bộ)
 
-1. **Physicality (Cảm giác vật lý & Chân thực)**:
-   - Thẻ đặt sân được mô phỏng như **Vé Xem Trận Đấu (Match Ticket)** có mã QR, rãnh xé vé, thông tin vạch sân.
-   - Sơ đồ sân bóng được minh họa như **Sa bàn chiến thuật 2D (Tactical Pitch Board)** rõ đường biên, khu 16m50, chấm phạt đền.
-2. **High-Contrast Hierarchy (Tương phản cao & Rõ ràng)**:
-   - Giờ đá và giá tiền sử dụng Typography dạng số điện tử/kỹ thuật số (Tabular/Mono numbers), dễ nhìn ngay cả khi đang dùng điện thoại ngoài sân bóng dưới trời nắng.
-3. **Structured Grid (Cấu trúc lưới vững chãi)**:
-   - Thay thế các shadow trôi nổi bằng hệ thống đường kẻ hairline (`1px border`) sắc sảo, phân tách các khu vực mạch lạc, rõ ràng.
-4. **Sports Rhythm (Nhịp điệu thể thao)**:
-   - Các badge trạng thái (Trống / Đang giữ / Đã cọc / Đang đá) mang ngôn ngữ của bảng điện tử sân vận động (Stadium Scoreboard).
+Toàn bộ hệ thống tài liệu trong thư mục này đã được đồng bộ hoàn toàn theo phong cách Editorial Football Club:
 
----
-
-## 3. Cấu trúc Tài liệu trong Thư mục `ui-redesign-map/`
-
-Thư mục này được chia thành các phần tài liệu chi tiết, sẵn sàng cho việc triển khai code:
-
-- 📄 [00-EXECUTIVE-SUMMARY.md](./00-EXECUTIVE-SUMMARY.md): Tầm nhìn, định hướng và nguyên tắc cốt lõi (Tài liệu này).
-- 📄 [01-DESIGN-STYLES-SHOWCASE.md](./01-DESIGN-STYLES-SHOWCASE.md): Phân tích chi tiết 4 phong cách thiết kế độc đáo "chống AI hóa" để lựa chọn.
-- 📄 [02-DESIGN-SYSTEM-TOKENS.md](./02-DESIGN-SYSTEM-TOKENS.md): Bảng mã màu, quy chuẩn Typography, Iconography, và các UI Component đặc thù ngành bóng đá.
-- 📄 [03-PAGE-BY-PAGE-BLUEPRINT.md](./03-PAGE-BY-PAGE-BLUEPRINT.md): Bản thiết kế chi tiết từng màn hình (Trang chủ, Đặt sân, Lịch sử khách hàng, Staff POS, Admin Dashboard, Ghép kèo).
-- 📄 [04-IMPLEMENTATION-ROADMAP.md](./04-IMPLEMENTATION-ROADMAP.md): Kế hoạch chuyển đổi từng bước trong mã nguồn Frontend (React + Vite), không gây ảnh hưởng đến API hay logic nghiệp vụ hiện có.
+- 📄 [00-EXECUTIVE-SUMMARY.md](./00-EXECUTIVE-SUMMARY.md): Định hướng, tầm nhìn và tuyên ngôn phong cách (Tài liệu này).
+- 📄 [01-CHOSEN-DESIGN-STYLE.md](./01-CHOSEN-DESIGN-STYLE.md): Chi tiết văn hóa thị giác của phong cách Editorial Football Club.
+- 📄 [02-DESIGN-SYSTEM-TOKENS.md](./02-DESIGN-SYSTEM-TOKENS.md): Bảng mã màu HEX, Bộ ba Typography, Borders, và 3 Component thể thao cổ điển.
+- 📄 [03-PAGE-BY-PAGE-BLUEPRINT.md](./03-PAGE-BY-PAGE-BLUEPRINT.md): Bản vẽ chi tiết từng màn hình (Trang chủ, Đặt sân, Vé trận đấu, Bảng điều khiển nhân viên & Admin).
+- 📄 [04-IMPLEMENTATION-ROADMAP.md](./04-IMPLEMENTATION-ROADMAP.md): Kế hoạch chuyển đổi từng bước trong mã nguồn Frontend (React + Vite).
+- 🌐 [styles-preview.html](./styles-preview.html): File HTML xem trước trực quan (Đã đặt tab Editorial làm mặc định).
