@@ -819,7 +819,7 @@ function CustomerBookingPage() {
                             if (isMaintenance) {
                               return (
                                 <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FFFDF5' }}>
-                                  <div style={{
+                                  <div className="slot-card slot-state-maintenance" style={{
                                     padding: '8px',
                                     borderRadius: '2px',
                                     backgroundColor: '#FEF3C7',
@@ -843,7 +843,7 @@ function CustomerBookingPage() {
                               if (isMyModalSlot) {
                                 return (
                                   <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#ECFDF5' }}>
-                                    <div style={{
+                                    <div className="slot-card slot-state-selected" style={{
                                       padding: '8px 4px',
                                       borderRadius: '2px',
                                       backgroundColor: '#059669',
@@ -863,7 +863,7 @@ function CustomerBookingPage() {
                               if (s.is_locked) {
                                 return (
                                   <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FFFBEB' }}>
-                                    <div style={{
+                                    <div className="slot-card slot-state-locked" style={{
                                       padding: '8px 4px',
                                       borderRadius: '2px',
                                       backgroundColor: '#FEF08A',
@@ -884,7 +884,7 @@ function CustomerBookingPage() {
                               if (isPast) {
                                 return (
                                   <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#F8F9FA' }}>
-                                    <div style={{
+                                    <div className="slot-card slot-state-past" style={{
                                       padding: '8px 4px',
                                       borderRadius: '2px',
                                       backgroundColor: '#F1F5F9',
@@ -902,6 +902,7 @@ function CustomerBookingPage() {
                               return (
                                 <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0' }}>
                                   <div
+                                    className="slot-card slot-state-free"
                                     onClick={() => handleOpenBookingModal(pitch, s.start_time)}
                                     style={{
                                       padding: '8px 4px',
@@ -925,7 +926,7 @@ function CustomerBookingPage() {
 
                             return (
                               <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FAFAFA' }}>
-                                <div style={{
+                                <div className="slot-card slot-state-booked" style={{
                                   padding: '8px 4px',
                                   borderRadius: '2px',
                                   backgroundColor: '#F1F5F9',
@@ -952,16 +953,19 @@ function CustomerBookingPage() {
 
       {/* MODAL ĐẶT SÂN LINH HOẠT THỤY SĨ */}
       {bookingModal.isOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.45)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '20px'
-        }}>
+        <div
+          className="modal-overlay booking-modal"
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '20px'
+          }}
+        >
           <div style={{
             backgroundColor: '#FFFFFF',
             borderRadius: '4px',

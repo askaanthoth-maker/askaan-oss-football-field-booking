@@ -12,7 +12,7 @@ function MatchmakingPage() {
   const { showAlert, showConfirm, confirm } = useConfirm();
   const { on, off } = useSocket();
 
-  // Chế độ xem: 'map' (mặc định theo yêu cầu) hoặc 'list'
+  // Chế độ xem: 'map' (mặc định) hoặc 'list'
   const [viewMode, setViewMode] = useState('map');
 
   // Danh sách bài đăng & loading
@@ -32,7 +32,7 @@ function MatchmakingPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Form data mới: Chọn Loại Sân, Địa chỉ Google Maps, BỎ ngày giờ, Giữ cưa tiền, trình độ, liên hệ
+  // Form data
   const [formData, setFormData] = useState({
     post_type: 'team_vs_team', // 'team_vs_team' hoặc 'need_players'
     pitch_type: 'Sân 5', // 'Sân 5', 'Sân 7', 'Sân 11', 'Futsal'
@@ -50,7 +50,7 @@ function MatchmakingPage() {
     description: ''
   });
 
-  // Kiểm tra thông tin người dùng đăng nhập (khách hàng hoặc quản trị)
+  // Kiểm tra thông tin người dùng đăng nhập
   useEffect(() => {
     let user = null;
     try {
@@ -129,56 +129,46 @@ function MatchmakingPage() {
     };
   }, [on, off]);
 
-  // Tiện ích lấy tọa độ GPS hiện tại từ trình duyệt
-  const handleGetCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      showAlert('Trình duyệt của bạn không hỗ trợ định vị GPS.', 'Thông Báo', 'warning');
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        setFormData((prev) => ({
-          ...prev,
-          latitude: lat,
-          longitude: lng,
-          google_maps_url: `https://www.google.com/maps?q=${lat},${lng}`,
-          pitch_address: `Vị trí GPS (${lat}, ${lng})`
-        }));
-        showAlert(`Đã lấy tọa độ GPS thành công: ${lat}, ${lng}`, 'Thành Công', 'success');
-      },
-      (err) => {
-        showAlert('Không thể lấy vị trí: ' + err.message, 'Lỗi Định Vị', 'warning');
-      }
-    );
-  };
-
-  // Xử lý tạo bài đăng mới (Không cần ngày giờ, chỉ cần loại sân, địa chỉ GG, kèo tiền, trình độ, liên hệ)
-  const handleCreateSubmit = async (e) => {
+  // Xử lý gửi form đăng bài ghép trận mới
+  const handleCreatePost = async (e) => {
     e.preventDefault();
 
-    const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
-    if (!token) {
-      showAlert('Vui lòng đăng nhập trước khi đăng bài tìm đối thủ hoặc tuyển quân!', 'Cần Đăng Nhập', 'warning');
-      navigate('/login');
+    if (!formData.pitch_address && !formData.google_maps_url) {
+      showAlert('Vui lòng nhập địa chỉ sân hoặc dán liên kết Google Maps để các đội biết vị trí thi đấu!', 'Thiếu Vị Trí', 'warning');
       return;
     }
 
     if (!formData.contact_name || !formData.contact_phone) {
-      showAlert('Vui lòng nhập tên người liên hệ và số điện thoại!', 'Thiếu Thông Tin', 'warning');
+      showAlert('Vui lòng nhập tên và số điện thoại liên hệ!', 'Thiếu Thông Tin Liên Hệ', 'warning');
       return;
     }
 
     try {
       setSubmitting(true);
-      const res = await axiosClient.post('/matchmaking', formData);
-      if (res.data && res.data.success) {
-        showAlert('🎉 Đăng kèo lên bản đồ thành công! Kèo của bạn đã được hiển thị trên Map cho cộng đồng.', 'Thành Công', 'success');
-        setShowCreateModal(false);
+      const payload = {
+        title: formData.post_type === 'team_vs_team'
+          ? `[Tìm Đối] Kèo ${formData.pitch_type} - ${formData.pitch_address || 'Sân bóng'}`
+          : `[Tuyển Quân] Cần người đá ${formData.pitch_type} - ${formData.pitch_address || 'Sân bóng'}`,
+        post_type: formData.post_type,
+        pitch_type: formData.pitch_type,
+        pitch_name: formData.pitch_address || 'Sân bóng tự do',
+        pitch_address: formData.pitch_address,
+        google_maps_url: formData.google_maps_url,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+        price_share_type: formData.price_share_type,
+        skill_level: formData.skill_level,
+        positions_needed: formData.positions_needed,
+        contact_name: formData.contact_name,
+        contact_phone: formData.contact_phone,
+        zalo_link: formData.zalo_link || formData.contact_phone,
+        description: formData.description
+      };
 
-        // Reset form về mặc định
+      const res = await axiosClient.post('/matchmaking', payload);
+      if (res.data && res.data.success) {
+        await showAlert('Bài đăng của bạn đã được đưa lên Bản Đồ Ghép Trận thành công!', 'Đăng Kèo Thành Công', 'success');
+        setShowCreateModal(false);
         setFormData({
           post_type: 'team_vs_team',
           pitch_type: 'Sân 5',
@@ -190,93 +180,80 @@ function MatchmakingPage() {
           price_share_type: '50_50',
           skill_level: 'vui_ve',
           positions_needed: '',
-          contact_name: currentUser?.full_name || '',
+          contact_name: currentUser?.full_name || currentUser?.name || '',
           contact_phone: currentUser?.phone || '',
           zalo_link: '',
           description: ''
         });
-
         fetchPosts();
       }
     } catch (err) {
-      const errMsg = err.response?.data?.message || err.message;
-      showAlert(errMsg, 'Lỗi Đăng Kèo', 'error');
+      showAlert(err.response?.data?.message || err.message || 'Không thể tạo bài đăng ghép trận!', 'Lỗi Đăng Kèo', 'danger');
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Đóng bài đăng (Đã tìm thấy đối)
+  // Đóng bài đăng (khi đã tìm thấy đối thủ)
   const handleClosePost = async (postId) => {
-    let confirmed = false;
-    const askFn = confirm || showConfirm;
-    if (askFn) {
-      confirmed = await askFn({
-        title: 'Xác Nhận Khóa Kèo',
-        message: 'Bạn có chắc chắn muốn đóng kèo này? Bài đăng sẽ chuyển sang trạng thái "Đã tìm thấy đối" để tránh người khác gọi làm phiền.',
-        type: 'warning',
-        confirmText: 'Đóng Kèo Ngay'
-      });
-    } else {
-      confirmed = window.confirm('Bạn có chắc chắn muốn đóng kèo này không?');
-    }
-    if (!confirmed) return;
+    const isConfirm = await confirm({
+      title: 'Khóa Kèo Này?',
+      message: 'Bạn có chắc chắn muốn chuyển trạng thái sang "Đã tìm thấy đối"? Bài đăng sẽ được đánh dấu đã ghép xong trên bản đồ.',
+      type: 'warning',
+      confirmText: 'Xác Nhận Khóa',
+      cancelText: 'Hủy'
+    });
+    if (!isConfirm) return;
 
     try {
       const res = await axiosClient.patch(`/matchmaking/${postId}/close`);
       if (res.data && res.data.success) {
-        showAlert('Đã đóng kèo thành công!', 'Thông Báo', 'success');
+        showAlert('Đã khóa bài đăng thành công!', 'Thành Công', 'success');
         fetchPosts();
       }
     } catch (err) {
-      showAlert(err.response?.data?.message || err.message, 'Lỗi', 'error');
+      showAlert(err.response?.data?.message || 'Không thể khóa bài đăng', 'Lỗi', 'danger');
     }
   };
 
   // Xóa bài đăng
   const handleDeletePost = async (postId) => {
-    let confirmed = false;
-    const askFn = confirm || showConfirm;
-    if (askFn) {
-      confirmed = await askFn({
-        title: 'Xác Nhận Xóa Bài',
-        message: 'Bạn có chắc chắn muốn XÓA VĨNH VIỄN bài đăng ghép trận này không? Hành động này không thể hoàn tác.',
-        type: 'danger',
-        confirmText: 'Xóa Bài Ngay'
-      });
-    } else {
-      confirmed = window.confirm('Bạn có chắc chắn muốn XÓA VĨNH VIỄN bài đăng này không?');
-    }
-    if (!confirmed) return;
+    const isConfirm = await confirm({
+      title: 'Xóa Bài Đăng Này?',
+      message: 'Bạn có chắc chắn muốn xóa bài đăng ghép trận này không? Hành động này không thể hoàn tác.',
+      type: 'danger',
+      confirmText: 'Xác Nhận Xóa',
+      cancelText: 'Giữ Lại'
+    });
+    if (!isConfirm) return;
 
     try {
       const res = await axiosClient.delete(`/matchmaking/${postId}`);
       if (res.data && res.data.success) {
-        showAlert('Đã xóa bài đăng thành công!', 'Thông Báo', 'success');
+        showAlert('Đã xóa bài đăng khỏi bản đồ!', 'Thành Công', 'success');
         fetchPosts();
       }
     } catch (err) {
-      showAlert(err.response?.data?.message || err.message, 'Lỗi', 'error');
+      showAlert(err.response?.data?.message || 'Không thể xóa bài đăng', 'Lỗi', 'danger');
     }
   };
 
-  // Helper nhãn trình độ
+  // Helper hiển thị nhãn trình độ
   const getSkillBadge = (level) => {
     switch (level) {
       case 'vui_ve':
-        return { label: 'Vui vẻ / Dưỡng sinh', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' };
+        return { label: 'Vui vẻ / Dưỡng sinh', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' };
       case 'trung_binh':
-        return { label: 'Trung bình', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' };
+        return { label: 'Trung bình', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' };
       case 'kha':
-        return { label: 'Khá / Tốc độ', bg: '#fffbeb', color: '#b45309', border: '#fde68a' };
+        return { label: 'Khá / Tốc độ', bg: '#FFFBEB', color: '#B45309', border: '#FDE68A' };
       case 'ban_chuyen':
-        return { label: 'Bán chuyên / Phủi cứng', bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' };
+        return { label: 'Bán chuyên / Phủi cứng', bg: '#FEF2F2', color: '#B91C1C', border: '#FECACA' };
       default:
-        return { label: 'Tự do', bg: '#f8fafc', color: '#475569', border: '#e2e8f0' };
+        return { label: level || 'Tự do', bg: '#F1F5F9', color: '#475569', border: '#E2E8F0' };
     }
   };
 
-  // Helper nhãn chia tiền sân
   const getPriceShareLabel = (type) => {
     switch (type) {
       case '50_50':
@@ -296,13 +273,11 @@ function MatchmakingPage() {
     }
   };
 
-  // Lọc bài đăng hiển thị theo Loại Sân
   const displayedPosts = posts.filter((p) => {
     if (filterPitchType !== 'all' && p.pitch_type !== filterPitchType) return false;
     return true;
   });
 
-  // Lọc bài đăng do chính người dùng hiện tại sở hữu (dựa theo customer_id HOẶC số điện thoại liên hệ)
   const myPosts = posts.filter((p) => {
     if (!currentUser) return false;
     const isOwner = Boolean(
@@ -313,228 +288,203 @@ function MatchmakingPage() {
   });
 
   return (
-    <div className="home-container" style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', color: '#0F172A', fontFamily: 'var(--font-sans, sans-serif)' }}>
       <Navbar />
 
-      {/* Hero Header */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #047857 100%)',
-          color: 'white',
-          padding: '36px 20px',
-          textAlign: 'center',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
-        }}
-      >
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <div
+      {/* HERO SECTION SWISS ATHLETIC */}
+      <section style={{
+        backgroundColor: '#F8F9FA',
+        borderBottom: '1px solid #E2E8F0',
+        padding: '36px 24px'
+      }}>
+        <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
+          <div>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#ECFDF5',
+              color: '#047857',
+              border: '1px solid #A7F3D0',
+              padding: '3px 8px',
+              borderRadius: '2px',
+              fontSize: '11px',
+              fontWeight: '700',
+              fontFamily: 'var(--font-mono, monospace)',
+              marginBottom: '10px'
+            }}>
+              ● MATCHMAKING & SCOUTING SYSTEM 2026
+            </div>
+            <h1 style={{ fontSize: '28px', fontWeight: '900', letterSpacing: '-0.5px', color: '#0A3D24', margin: '0 0 8px 0' }}>
+              Bản Đồ Ghép Trận & Tìm Đối Sân Phủi
+            </h1>
+            <p style={{ fontSize: '13px', color: '#64748B', maxWidth: '640px', margin: 0, lineHeight: '1.6' }}>
+              Đăng kèo giao lưu hoặc tuyển quân tức thì theo tọa độ GPS sân bóng. Chủ động thỏa thuận tiền sân và kết nối trực tiếp qua Zalo / Số điện thoại.
+            </p>
+          </div>
+
+          <button
+            onClick={() => {
+              const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
+              if (!token) {
+                showAlert({
+                  title: 'Yêu cầu đăng nhập',
+                  message: 'Vui lòng đăng nhập để đăng bài tìm đối thủ hoặc tuyển quân!',
+                  type: 'warning'
+                }).then(() => navigate('/login'));
+                return;
+              }
+              setShowCreateModal(true);
+            }}
             style={{
+              backgroundColor: '#059669',
+              color: '#FFFFFF',
+              border: '1px solid #047857',
+              padding: '11px 22px',
+              fontSize: '13px',
+              fontWeight: '700',
+              borderRadius: '4px',
+              cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              background: 'rgba(255,255,255,0.15)',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '13px',
-              fontWeight: 'bold',
-              marginBottom: '12px'
+              boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)'
             }}
           >
-            <span>🗺️</span> BẢN ĐỒ KÈO PHỦI & TUYỂN QUÂN 2026
-          </div>
-          <h1 style={{ fontSize: '32px', fontWeight: '800', margin: '0 0 10px 0', letterSpacing: '-0.5px' }}>
-            🤝 Bản Đồ Ghép Trận & Tìm Bạn Đá Bóng Giao Hữu
-          </h1>
-          <p style={{ fontSize: '15px', color: '#e2e8f0', maxWidth: '750px', margin: '0 auto 22px auto', lineHeight: '1.6' }}>
-            Không cần đặt trước, không gò bó giờ giấc! Chỉ cần chọn loại sân, gửi link Google Maps, giao lưu vui vẻ hoặc so tài phủi cứng.
-          </p>
-
-          {/* Action Header: Nút Đăng Kèo Mới */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => {
-                const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
-                if (!token) {
-                  showAlert('Vui lòng đăng nhập để đăng bài tìm đối thủ hoặc tuyển quân!', 'Cần Đăng Nhập', 'warning');
-                  navigate('/login');
-                  return;
-                }
-                setShowCreateModal(true);
-              }}
-              style={{
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                padding: '13px 28px',
-                fontSize: '15px',
-                fontWeight: 'bold',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                boxShadow: '0 6px 16px rgba(16, 185, 129, 0.4)',
-                transition: 'all 0.2s ease',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <span style={{ fontSize: '18px' }}>+</span> Đăng Kèo Lên Bản Đồ (Tìm Đối / Tuyển Quân)
-            </button>
-          </div>
+            <span style={{ fontSize: '16px' }}>+</span> Đăng Kèo Lên Bản Đồ &rarr;
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* Main Container */}
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px' }}>
-        {/* Thanh Điều Khiển: Chuyển Đổi [Bản Đồ] vs [Danh Sách] & Bộ Lọc */}
-        <div
-          style={{
-            background: 'white',
-            borderRadius: '16px',
-            padding: '18px 20px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
-            marginBottom: '20px',
-            border: '1px solid #e2e8f0',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '16px',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}
-        >
-          {/* Switcher Chế độ xem */}
-          <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '12px', gap: '4px' }}>
+      {/* MAIN CONTAINER */}
+      <main style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '24px 20px', flex: 1 }}>
+        {/* THANH ĐIỀU KHIỂN & BỘ LỌC SWISS */}
+        <div style={{
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: '4px',
+          padding: '12px 16px',
+          marginBottom: '20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)'
+        }}>
+          {/* SWITCHER CHẾ ĐỘ XEM */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '1px',
+            backgroundColor: '#E2E8F0',
+            border: '1px solid #E2E8F0',
+            borderRadius: '4px',
+            overflow: 'hidden'
+          }}>
             <button
               onClick={() => setViewMode('map')}
               style={{
-                padding: '8px 18px',
-                borderRadius: '10px',
+                padding: '6px 14px',
                 border: 'none',
-                background: viewMode === 'map' ? '#2563eb' : 'transparent',
-                color: viewMode === 'map' ? 'white' : '#475569',
-                fontWeight: 'bold',
+                backgroundColor: viewMode === 'map' ? '#059669' : '#FFFFFF',
+                color: viewMode === 'map' ? '#FFFFFF' : '#475569',
+                fontWeight: viewMode === 'map' ? '700' : '500',
                 cursor: 'pointer',
-                fontSize: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.2s'
+                fontSize: '12px'
               }}
             >
-              <span>🗺️</span> Xem Trên Bản Đồ (Map)
+              🗺️ Bản Đồ (Map)
             </button>
             <button
               onClick={() => setViewMode('list')}
               style={{
-                padding: '8px 18px',
-                borderRadius: '10px',
+                padding: '6px 14px',
                 border: 'none',
-                background: viewMode === 'list' ? '#2563eb' : 'transparent',
-                color: viewMode === 'list' ? 'white' : '#475569',
-                fontWeight: 'bold',
+                backgroundColor: viewMode === 'list' ? '#059669' : '#FFFFFF',
+                color: viewMode === 'list' ? '#FFFFFF' : '#475569',
+                fontWeight: viewMode === 'list' ? '700' : '500',
                 cursor: 'pointer',
-                fontSize: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.2s'
+                fontSize: '12px'
               }}
             >
-              <span>📋</span> Danh Sách Thẻ ({displayedPosts.length})
+              📋 Danh Sách ({displayedPosts.length})
             </button>
           </div>
 
-          {/* Bộ lọc nhanh: Loại kèo & Loại sân */}
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {/* Lọc loại kèo */}
+          {/* BỘ LỌC NHANH THỤY SĨ */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              style={{
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '13px',
-                color: '#334155',
-                background: 'white',
-                fontWeight: '500'
-              }}
+              style={{ padding: '6px 10px', fontSize: '12px' }}
             >
-              <option value="all">🔥 Tất Cả Kèo (Đối & Tuyển Quân)</option>
+              <option value="all">Tất Cả Kèo (Đối & Tuyển)</option>
               <option value="team_vs_team">⚽ Tìm Đối Thủ (Đội vs Đội)</option>
               <option value="need_players">🏃 Tuyển Quân / Đá Ghép</option>
             </select>
 
-            {/* Lọc loại sân */}
             <select
               value={filterPitchType}
               onChange={(e) => setFilterPitchType(e.target.value)}
-              style={{
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '13px',
-                color: '#334155',
-                background: 'white',
-                fontWeight: '500'
-              }}
+              style={{ padding: '6px 10px', fontSize: '12px' }}
             >
-              <option value="all">🏟️ Tất Cả Loại Sân</option>
+              <option value="all">Mọi Loại Sân</option>
               <option value="Sân 5">Sân 5 Người</option>
               <option value="Sân 7">Sân 7 Người</option>
               <option value="Sân 11">Sân 11 Người</option>
               <option value="Futsal">Futsal Sàn Gỗ</option>
             </select>
 
-            {/* Lọc trình độ */}
             <select
               value={filterSkill}
               onChange={(e) => setFilterSkill(e.target.value)}
-              style={{
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '13px',
-                color: '#334155',
-                background: 'white',
-                fontWeight: '500'
-              }}
+              style={{ padding: '6px 10px', fontSize: '12px' }}
             >
-              <option value="all">🏅 Mọi Trình Độ</option>
+              <option value="all">Mọi Trình Độ</option>
               <option value="vui_ve">Vui Vẻ / Dưỡng Sinh</option>
               <option value="trung_binh">Trung Bình</option>
-              <option value="kha">Khá / Bắt Bóng Nhanh</option>
+              <option value="kha">Khá / Tốc Độ</option>
               <option value="ban_chuyen">Bán Chuyên / Phủi Cứng</option>
             </select>
           </div>
         </div>
 
-        {/* KHU VỰC QUẢN LÝ KÈO CỦA CHÍNH BẠN (DÀNH CHO NGƯỜI ĐĂNG KHÓA / XÓA BÀI) */}
+        {/* KÈO CỦA BẠN (NẾU CÓ) */}
         {myPosts.length > 0 && (
-          <div
-            style={{
-              background: '#f0fdf4',
-              borderRadius: '16px',
-              padding: '20px 22px',
-              border: '2px solid #86efac',
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.1)',
-              marginBottom: '26px'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderLeft: '4px solid #059669',
+            borderRadius: '4px',
+            padding: '16px 20px',
+            marginBottom: '24px',
+            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>⭐</span> KÈO DO BẠN ĐÃ ĐĂNG ({myPosts.length})
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#0A3D24' }}>
+                  KÈO DO BẠN ĐÃ ĐĂNG ({myPosts.length})
                 </h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#15803d' }}>
-                  Bạn có thể bấm <strong>"Khóa Kèo"</strong> khi đã tìm thấy đối thủ hoặc bấm <strong>"Xóa Bài"</strong> bất cứ lúc nào!
-                </p>
+                <span style={{ fontSize: '12px', color: '#64748B' }}>
+                  Bạn có thể bấm "Khóa Kèo" khi đã tìm thấy đối hoặc "Xóa Bài" bất cứ lúc nào.
+                </span>
               </div>
-              <span style={{ background: '#dcfce7', color: '#166534', padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold' }}>
-                👤 {currentUser?.full_name || currentUser?.name || currentUser?.phone}
+              <span style={{
+                backgroundColor: '#ECFDF5',
+                color: '#047857',
+                border: '1px solid #A7F3D0',
+                padding: '2px 8px',
+                borderRadius: '2px',
+                fontSize: '11px',
+                fontWeight: '700',
+                fontFamily: 'var(--font-mono, monospace)'
+              }}>
+                {currentUser?.full_name || currentUser?.phone}
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '14px' }}>
               {myPosts.map((post) => (
                 <MatchPostCard
                   key={`my-${post.id}`}
@@ -554,14 +504,15 @@ function MatchmakingPage() {
         {/* NỘI DUNG CHÍNH: BẢN ĐỒ HOẶC DANH SÁCH */}
         {viewMode === 'map' ? (
           <div>
-            <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '14px', color: '#64748b' }}>
-                📍 Đang hiển thị <strong>{displayedPosts.length}</strong> bài đăng trên bản đồ. Nhấp vào biểu tượng ⚽ hoặc 🏃 để xem thông tin và liên hệ.
-              </span>
-            </div>
-
-            {/* Canvas Bản Đồ Tương Tác Leaflet */}
-            <div style={{ height: '580px', width: '100%', marginBottom: '24px' }}>
+            <div style={{
+              height: '560px',
+              width: '100%',
+              borderRadius: '4px',
+              border: '1px solid #E2E8F0',
+              overflow: 'hidden',
+              marginBottom: '28px',
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)'
+            }}>
               <MatchmakingMap
                 posts={displayedPosts}
                 filterType={filterType}
@@ -569,12 +520,13 @@ function MatchmakingPage() {
               />
             </div>
 
-            {/* Kèm dải thẻ nhanh bên dưới bản đồ */}
-            <div style={{ marginTop: '24px' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#0f172a', marginBottom: '16px' }}>
-                📌 Các Kèo Nổi Bật Gần Đây
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>
+            <div>
+              <div style={{ borderBottom: '1px solid #E2E8F0', paddingBottom: '10px', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                  Kèo Thi Đấu Nổi Bật Gần Đây
+                </h3>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
                 {displayedPosts.slice(0, 6).map((post) => (
                   <MatchPostCard
                     key={post.id}
@@ -590,37 +542,36 @@ function MatchmakingPage() {
             </div>
           </div>
         ) : (
-          /* Chế độ Danh Sách Thẻ */
           <div>
             {loading ? (
-              <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
-                <div style={{ fontSize: '28px', marginBottom: '10px' }}>⏳</div>
+              <p style={{ textAlign: 'center', padding: '40px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
                 Đang tải danh sách bài đăng ghép trận...
-              </div>
+              </p>
             ) : displayedPosts.length === 0 ? (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '60px 20px',
-                  background: 'white',
-                  borderRadius: '16px',
-                  border: '1px dashed #cbd5e1'
-                }}
-              >
-                <div style={{ fontSize: '48px', marginBottom: '14px' }}>⚽</div>
-                <h3 style={{ fontSize: '18px', color: '#1e293b', marginBottom: '8px' }}>Chưa có kèo nào phù hợp với bộ lọc</h3>
-                <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '20px' }}>
+              <div style={{
+                textAlign: 'center',
+                padding: '48px 20px',
+                backgroundColor: '#FFFFFF',
+                borderRadius: '4px',
+                border: '1px solid #E2E8F0'
+              }}>
+                <div style={{ fontSize: '32px', marginBottom: '10px' }}>⚽</div>
+                <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0A3D24', marginBottom: '6px' }}>
+                  Chưa có kèo nào phù hợp với bộ lọc
+                </h3>
+                <p style={{ color: '#64748B', fontSize: '13px', marginBottom: '16px' }}>
                   Hãy là người đầu tiên đăng bài để tìm đối thủ hoặc tuyển quân!
                 </p>
                 <button
                   onClick={() => setShowCreateModal(true)}
                   style={{
-                    background: '#2563eb',
-                    color: 'white',
+                    backgroundColor: '#059669',
+                    color: '#FFFFFF',
                     border: 'none',
-                    padding: '10px 20px',
-                    borderRadius: '8px',
-                    fontWeight: 'bold',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    fontWeight: '700',
+                    fontSize: '13px',
                     cursor: 'pointer'
                   }}
                 >
@@ -628,7 +579,7 @@ function MatchmakingPage() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
                 {displayedPosts.map((post) => (
                   <MatchPostCard
                     key={post.id}
@@ -644,218 +595,167 @@ function MatchmakingPage() {
             )}
           </div>
         )}
-      </div>
+      </main>
 
-      {/* MODAL ĐĂNG KÈO MỚI (CHUẨN THEO YÊU CẦU: CHỌN LOẠI SÂN, ĐỊA CHỈ GOOGLE MAPS, BỎ NGÀY GIỜ, GIỮ LIÊN HỆ & CƯA TIỀN) */}
+      {/* MODAL ĐĂNG KÈO MỚI SWISS ATHLETIC */}
       {showCreateModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.7)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '16px'
-          }}
-        >
-          <div
-            style={{
-              background: 'white',
-              borderRadius: '20px',
-              maxWidth: '560px',
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-              position: 'relative'
-            }}
-          >
-            {/* Modal Header */}
-            <div
-              style={{
-                padding: '20px 24px',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                position: 'sticky',
-                top: 0,
-                background: 'white',
-                zIndex: 10,
-                borderTopLeftRadius: '20px',
-                borderTopRightRadius: '20px'
-              }}
-            >
+        <div style={{
+          position: 'fixed',
+          top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.45)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '20px'
+        }}>
+          <div style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: '4px',
+            border: '1px solid #CBD5E1',
+            borderTop: '4px solid #059669',
+            maxWidth: '560px',
+            width: '100%',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            padding: '24px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottom: '1px solid #E2E8F0',
+              paddingBottom: '14px',
+              marginBottom: '16px'
+            }}>
               <div>
-                <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#0f172a', margin: 0 }}>
-                  ⚽ Đăng Kèo Lên Bản Đồ (Tìm Đối / Tuyển Quân)
-                </h2>
-                <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>
-                  Không cần đặt sân trước! Chọn loại sân & gửi địa chỉ Google Maps để lên bản đồ
-                </p>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0A3D24' }}>
+                  🤝 Đăng Kèo Ghép Trận / Tuyển Quân
+                </h3>
+                <span style={{ fontSize: '12px', color: '#64748B' }}>
+                  Tự động ghim tọa độ lên Bản Đồ Ghép Trận GPS
+                </span>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
                 style={{
-                  background: '#f1f5f9',
+                  background: 'none',
                   border: 'none',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
+                  fontSize: '22px',
+                  color: '#64748B',
                   cursor: 'pointer',
-                  fontWeight: 'bold',
-                  color: '#64748b'
+                  padding: '2px 8px'
                 }}
               >
-                ✕
+                &times;
               </button>
             </div>
 
-            {/* Modal Body Form */}
-            <form onSubmit={handleCreateSubmit} style={{ padding: '20px 24px' }}>
-              {/* 1. Bạn muốn tìm gì? */}
-              <div style={{ marginBottom: '18px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '8px' }}>
-                  1. Bạn muốn tìm gì? *
+            <form onSubmit={handleCreatePost}>
+              {/* 1. MỤC ĐÍCH ĐĂNG KÈO */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>
+                  1. Mục đích đăng kèo *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <button
                     type="button"
                     onClick={() => setFormData((prev) => ({ ...prev, post_type: 'team_vs_team' }))}
                     style={{
-                      padding: '12px 10px',
-                      borderRadius: '10px',
-                      border: formData.post_type === 'team_vs_team' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                      background: formData.post_type === 'team_vs_team' ? '#eff6ff' : 'white',
-                      color: formData.post_type === 'team_vs_team' ? '#1d4ed8' : '#475569',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      fontSize: '13px'
+                      padding: '8px',
+                      borderRadius: '4px',
+                      border: '1px solid',
+                      borderColor: formData.post_type === 'team_vs_team' ? '#047857' : '#E2E8F0',
+                      backgroundColor: formData.post_type === 'team_vs_team' ? '#ECFDF5' : '#FFFFFF',
+                      color: formData.post_type === 'team_vs_team' ? '#047857' : '#475569',
+                      fontWeight: formData.post_type === 'team_vs_team' ? '700' : '500',
+                      fontSize: '12px'
                     }}
                   >
-                    ⚽ Tìm Đội Đá Giao Lưu
+                    ⚽ Đội vs Đội (Tìm Đối)
                   </button>
-
                   <button
                     type="button"
                     onClick={() => setFormData((prev) => ({ ...prev, post_type: 'need_players' }))}
                     style={{
-                      padding: '12px 10px',
-                      borderRadius: '10px',
-                      border: formData.post_type === 'need_players' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                      background: formData.post_type === 'need_players' ? '#eff6ff' : 'white',
-                      color: formData.post_type === 'need_players' ? '#1d4ed8' : '#475569',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      fontSize: '13px'
+                      padding: '8px',
+                      borderRadius: '4px',
+                      border: '1px solid',
+                      borderColor: formData.post_type === 'need_players' ? '#047857' : '#E2E8F0',
+                      backgroundColor: formData.post_type === 'need_players' ? '#ECFDF5' : '#FFFFFF',
+                      color: formData.post_type === 'need_players' ? '#047857' : '#475569',
+                      fontWeight: formData.post_type === 'need_players' ? '700' : '500',
+                      fontSize: '12px'
                     }}
                   >
-                    🏃 Tuyển Quân / Đá Ghép
+                    🏃 Tuyển Quân (Cần Người Đá)
                   </button>
                 </div>
               </div>
 
-              {/* 2. CHỌN LOẠI SÂN THI ĐẤU (KHÔNG CẦN CHỌN CỤ THỂ SÂN - CHỈ CHỌN LOẠI 5, 7, 11) */}
-              <div style={{ marginBottom: '18px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '8px' }}>
-                  2. Chọn Loại Sân Bóng *
+              {/* 2. LOẠI SÂN THI ĐẤU */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>
+                  2. Loại sân thi đấu *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                  {['Sân 5', 'Sân 7', 'Sân 11', 'Futsal'].map((sType) => (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                  {['Sân 5', 'Sân 7', 'Sân 11', 'Futsal'].map((stype) => (
                     <button
-                      key={sType}
+                      key={stype}
                       type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, pitch_type: sType }))}
+                      onClick={() => setFormData((prev) => ({ ...prev, pitch_type: stype }))}
                       style={{
-                        padding: '10px 4px',
-                        borderRadius: '8px',
-                        border: formData.pitch_type === sType ? '2px solid #059669' : '1px solid #cbd5e1',
-                        background: formData.pitch_type === sType ? '#ecfdf5' : 'white',
-                        color: formData.pitch_type === sType ? '#065f46' : '#334155',
-                        fontWeight: 'bold',
-                        cursor: 'pointer',
-                        fontSize: '13px',
-                        textAlign: 'center'
+                        padding: '6px 4px',
+                        borderRadius: '4px',
+                        border: '1px solid',
+                        borderColor: formData.pitch_type === stype ? '#047857' : '#E2E8F0',
+                        backgroundColor: formData.pitch_type === stype ? '#059669' : '#FFFFFF',
+                        color: formData.pitch_type === stype ? '#FFFFFF' : '#475569',
+                        fontWeight: formData.pitch_type === stype ? '700' : '500',
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-mono, monospace)'
                       }}
                     >
-                      {sType}
+                      {stype}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* 3. GỬI ĐỊA CHỈ HOẶC LINK GOOGLE MAPS */}
-              <div style={{ marginBottom: '18px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#334155' }}>
-                    3. Địa Chỉ Hoặc Link Google Maps *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleGetCurrentLocation}
-                    style={{
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      fontSize: '11px',
-                      color: '#2563eb',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    📍 Lấy Vị Trí GPS Của Tôi
-                  </button>
-                </div>
-
+              {/* 3. VỊ TRÍ SÂN BÓNG / GOOGLE MAPS */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                  3. Tên sân & Khu vực thi đấu *
+                </label>
                 <input
                   type="text"
-                  placeholder="Dán link Google Maps (VD: https://maps.app.goo.gl/... hoặc tọa độ 10.77, 106.70)"
-                  value={formData.google_maps_url}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, google_maps_url: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '13px',
-                    marginBottom: '8px'
-                  }}
-                />
-
-                <input
-                  type="text"
-                  placeholder="Ghi chú thêm tên sân / khu vực (VD: Sân Chuyên Việt - Cẩm Lệ, Đà Nẵng)"
+                  required
+                  placeholder="VD: Sân Chuyên Việt - Cẩm Lệ, Đà Nẵng"
                   value={formData.pitch_address}
                   onChange={(e) => setFormData((prev) => ({ ...prev, pitch_address: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '13px'
-                  }}
+                  style={{ width: '100%', marginBottom: '8px' }}
                 />
-                <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '4px' }}>
-                  💡 Hệ thống sẽ tự động ghim vị trí này lên bản đồ để các đội quanh khu vực dễ dàng bắt kèo!
-                </span>
+
+                <input
+                  type="text"
+                  placeholder="Link Google Maps (tùy chọn): https://maps.app.goo.gl/..."
+                  value={formData.google_maps_url}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, google_maps_url: e.target.value }))}
+                  style={{ width: '100%' }}
+                />
               </div>
 
-              {/* 4. KÈO CƯA TIỀN & TRÌNH ĐỘ (GIỮ NGUYÊN) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '18px' }}>
+              {/* 4. KÈO CƯA TIỀN & TRÌNH ĐỘ */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
                     4. Kèo cưa tiền sân *
                   </label>
                   <select
                     value={formData.price_share_type}
                     onChange={(e) => setFormData((prev) => ({ ...prev, price_share_type: e.target.value }))}
-                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    style={{ width: '100%' }}
                   >
                     <option value="50_50">Chia đôi (50/50)</option>
                     <option value="loser_all">Thua chịu toàn bộ (100%)</option>
@@ -867,26 +767,26 @@ function MatchmakingPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
                     5. Trình độ đội bạn *
                   </label>
                   <select
                     value={formData.skill_level}
                     onChange={(e) => setFormData((prev) => ({ ...prev, skill_level: e.target.value }))}
-                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    style={{ width: '100%' }}
                   >
-                    <option value="vui_ve">Vui vẻ / Dưỡng sinh (Không xoạc)</option>
-                    <option value="trung_binh">Trung bình (Biết đá cơ bản)</option>
+                    <option value="vui_ve">Vui vẻ / Dưỡng sinh</option>
+                    <option value="trung_binh">Trung bình</option>
                     <option value="kha">Khá / Bắt bóng nhanh</option>
                     <option value="ban_chuyen">Bán chuyên / Phủi cứng</option>
                   </select>
                 </div>
               </div>
 
-              {/* Nếu là Tuyển Quân: Nhập vị trí cần tuyển */}
+              {/* Vị trí tuyển nếu là need_players */}
               {formData.post_type === 'need_players' && (
-                <div style={{ marginBottom: '18px' }}>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+                <div style={{ marginBottom: '14px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
                     Vị trí cần tuyển gấp
                   </label>
                   <input
@@ -894,20 +794,26 @@ function MatchmakingPage() {
                     placeholder="VD: Cần 1 Thủ Môn + 1 Hậu vệ cánh trái"
                     value={formData.positions_needed}
                     onChange={(e) => setFormData((prev) => ({ ...prev, positions_needed: e.target.value }))}
-                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    style={{ width: '100%' }}
                   />
                 </div>
               )}
 
-              {/* 5. THÔNG TIN LIÊN HỆ (GIỮ NGUYÊN) */}
-              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '18px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#0f172a', marginBottom: '10px' }}>
-                  📞 Thông Tin Liên Hệ & Kết Nối *
+              {/* THÔNG TIN LIÊN HỆ */}
+              <div style={{
+                backgroundColor: '#F8F9FA',
+                padding: '12px',
+                borderRadius: '4px',
+                border: '1px solid #E2E8F0',
+                marginBottom: '14px'
+              }}>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '8px' }}>
+                  📞 Thông Tin Liên Hệ & Trao Đổi
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>
                       Tên người liên hệ *
                     </label>
                     <input
@@ -916,12 +822,12 @@ function MatchmakingPage() {
                       placeholder="VD: Anh Huy"
                       value={formData.contact_name}
                       onChange={(e) => setFormData((prev) => ({ ...prev, contact_name: e.target.value }))}
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                      style={{ width: '100%' }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>
                       Số điện thoại *
                     </label>
                     <input
@@ -930,54 +836,52 @@ function MatchmakingPage() {
                       placeholder="VD: 0945098987"
                       value={formData.contact_phone}
                       onChange={(e) => setFormData((prev) => ({ ...prev, contact_phone: e.target.value }))}
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                      style={{ width: '100%' }}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-                    💬 Số điện thoại Zalo (tùy chọn - mặc định lấy SĐT liên hệ)
+                  <label style={{ display: 'block', fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>
+                    Số Zalo trao đổi (Mặc định theo SĐT)
                   </label>
                   <input
                     type="tel"
-                    placeholder={formData.contact_phone ? `Mặc định theo SĐT: ${formData.contact_phone}` : "Nhập số điện thoại Zalo..."}
+                    placeholder={formData.contact_phone || "Nhập số điện thoại Zalo..."}
                     value={formData.zalo_link}
                     onChange={(e) => setFormData((prev) => ({ ...prev, zalo_link: e.target.value }))}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                    style={{ width: '100%' }}
                   />
-                  <small style={{ color: '#94a3b8', fontSize: '11px', display: 'block', marginTop: '4px' }}>
-                    💡 Người xem sẽ bấm nút sao chép số Zalo này để tìm kiếm và kết bạn trao đổi trực tiếp trên Zalo.
-                  </small>
                 </div>
               </div>
 
-              {/* 6. LỜI NHẮN / MÔ TẢ (GIỮ NGUYÊN) */}
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+              {/* LỜI NHẮN */}
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
                   Lời nhắn giao lưu / Giới thiệu đội bóng
                 </label>
                 <textarea
-                  rows="3"
-                  placeholder="VD: Đội văn phòng đá dưỡng sinh, không xoạc, ưu tiên giao lưu rèn luyện sức khỏe. Sau trận giao lưu nước mía..."
+                  rows="2"
+                  placeholder="VD: Đội văn phòng đá dưỡng sinh, không xoạc, ưu tiên giao lưu rèn luyện sức khỏe..."
                   value={formData.description}
                   onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                ></textarea>
+                  style={{ width: '100%' }}
+                />
               </div>
 
-              {/* Submit Buttons */}
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              {/* SUBMIT BUTTONS */}
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
                   style={{
-                    background: '#f1f5f9',
-                    border: '1px solid #cbd5e1',
-                    padding: '10px 18px',
-                    borderRadius: '8px',
-                    fontWeight: 'bold',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    fontWeight: '600',
                     color: '#475569',
+                    fontSize: '13px',
                     cursor: 'pointer'
                   }}
                 >
@@ -988,17 +892,17 @@ function MatchmakingPage() {
                   type="submit"
                   disabled={submitting}
                   style={{
-                    background: '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    padding: '10px 24px',
-                    borderRadius: '8px',
-                    fontWeight: 'bold',
-                    cursor: submitting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.4)'
+                    backgroundColor: '#059669',
+                    color: '#FFFFFF',
+                    border: '1px solid #047857',
+                    padding: '8px 20px',
+                    borderRadius: '4px',
+                    fontWeight: '700',
+                    fontSize: '13px',
+                    cursor: submitting ? 'not-allowed' : 'pointer'
                   }}
                 >
-                  {submitting ? 'Đang Đăng Kèo...' : '🚀 Đăng Lên Bản Đồ Ngay'}
+                  {submitting ? 'Đang Đăng Kèo...' : 'Đăng Lên Bản Đồ Ngay'}
                 </button>
               </div>
             </form>
@@ -1009,7 +913,7 @@ function MatchmakingPage() {
   );
 }
 
-// Sub-component hiển thị Card bài đăng
+// Sub-component thẻ bài đăng kèo chuẩn Thụy Sĩ
 function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, getPriceShareLabel, isMyPostHighlight = false }) {
   const skill = getSkillBadge(post.skill_level);
   const isMatched = post.status === 'matched';
@@ -1026,9 +930,7 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
         navigator.clipboard.writeText(zaloPhone).then(() => {
           setCopiedZalo(true);
           setTimeout(() => setCopiedZalo(false), 2000);
-        }).catch(() => {
-          fallbackCopy();
-        });
+        }).catch(() => fallbackCopy());
       } else {
         fallbackCopy();
       }
@@ -1048,13 +950,10 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
       document.execCommand('copy');
       setCopiedZalo(true);
       setTimeout(() => setCopiedZalo(false), 2000);
-    } catch (err) {
-      console.error('Copy failed:', err);
-    }
+    } catch (err) {}
     document.body.removeChild(ta);
   };
 
-  // Nhận diện chủ bài đăng linh hoạt: Khớp customer_id HOẶC khớp Số điện thoại đăng nhập HOẶC quyền Admin/Staff
   const isOwner = Boolean(
     currentUser && (
       currentUser.role === 'admin' ||
@@ -1071,12 +970,13 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
   return (
     <div
       style={{
-        background: 'white',
-        borderRadius: '16px',
-        padding: '20px',
-        boxShadow: isClosed ? '0 2px 6px rgba(0,0,0,0.03)' : '0 4px 14px rgba(0,0,0,0.06)',
-        border: isMyPostHighlight ? '2px solid #3b82f6' : (isClosed ? '1px solid #e2e8f0' : '1.5px solid #cbd5e1'),
-        opacity: isClosed ? 0.85 : 1,
+        backgroundColor: '#FFFFFF',
+        borderRadius: '4px',
+        padding: '16px',
+        border: '1px solid #E2E8F0',
+        borderTop: isMyPostHighlight ? '3px solid #059669' : (isClosed ? '3px solid #94A3B8' : '3px solid #059669'),
+        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+        opacity: isClosed ? 0.75 : 1,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -1084,231 +984,228 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
       }}
     >
       <div>
-        {/* Header Badge */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        {/* HEADER BADGE */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <span
               style={{
-                background: post.post_type === 'team_vs_team' ? '#dbeafe' : '#fef3c7',
-                color: post.post_type === 'team_vs_team' ? '#1e40af' : '#92400e',
-                padding: '4px 10px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 'bold'
+                backgroundColor: post.post_type === 'team_vs_team' ? '#EFF6FF' : '#FFFBEB',
+                color: post.post_type === 'team_vs_team' ? '#1D4ED8' : '#B45309',
+                border: `1px solid ${post.post_type === 'team_vs_team' ? '#BFDBFE' : '#FDE68A'}`,
+                padding: '2px 6px',
+                borderRadius: '2px',
+                fontSize: '11px',
+                fontWeight: '700',
+                fontFamily: 'var(--font-mono, monospace)'
               }}
             >
-              {post.post_type === 'team_vs_team' ? '⚽ Đội vs Đội' : '🏃 Tuyển Quân'}
+              {post.post_type === 'team_vs_team' ? '⚽ ĐỘI VS ĐỘI' : '🏃 TUYỂN QUÂN'}
             </span>
 
-            {/* Loại Sân */}
             <span
               style={{
-                background: '#ecfdf5',
-                color: '#065f46',
-                border: '1px solid #a7f3d0',
-                padding: '4px 8px',
-                borderRadius: '8px',
+                backgroundColor: '#ECFDF5',
+                color: '#047857',
+                border: '1px solid #A7F3D0',
+                padding: '2px 6px',
+                borderRadius: '2px',
                 fontSize: '11px',
-                fontWeight: 'bold'
+                fontWeight: '700',
+                fontFamily: 'var(--font-mono, monospace)'
               }}
             >
-              🏟️ {post.pitch_type || 'Sân 5'}
+              {post.pitch_type || 'SÂN 5'}
             </span>
 
-            {/* Huy hiệu chủ bài đăng */}
             {isOwner && (
               <span
                 style={{
-                  background: '#eff6ff',
-                  color: '#1d4ed8',
-                  border: '1px solid #bfdbfe',
-                  padding: '4px 8px',
-                  borderRadius: '8px',
-                  fontSize: '11px',
-                  fontWeight: 'bold'
+                  backgroundColor: '#F1F5F9',
+                  color: '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  padding: '2px 6px',
+                  borderRadius: '2px',
+                  fontSize: '10px',
+                  fontWeight: '700',
+                  fontFamily: 'var(--font-mono, monospace)'
                 }}
               >
-                👑 Bài của bạn
+                CỦA BẠN
               </span>
             )}
           </div>
 
-          {/* Trạng thái */}
           {isMatched ? (
-            <span style={{ background: '#f1f5f9', color: '#475569', fontSize: '11px', padding: '3px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
-              🔒 Đã Tìm Thấy Đối
+            <span style={{ backgroundColor: '#F1F5F9', color: '#64748B', fontSize: '10px', padding: '2px 6px', borderRadius: '2px', fontWeight: '700', fontFamily: 'var(--font-mono, monospace)' }}>
+              ĐÃ CÓ ĐỐI
             </span>
           ) : (
-            <span style={{ background: '#dcfce7', color: '#166534', fontSize: '11px', padding: '3px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
-              🟢 Đang Tìm Đối
+            <span style={{ backgroundColor: '#ECFDF5', color: '#047857', fontSize: '10px', padding: '2px 6px', borderRadius: '2px', fontWeight: '700', fontFamily: 'var(--font-mono, monospace)' }}>
+              ● ĐANG TÌM
             </span>
           )}
         </div>
 
-        {/* Tiêu đề bài đăng */}
-        <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#0f172a', margin: '0 0 10px 0', lineHeight: '1.4' }}>
+        {/* TIÊU ĐỀ */}
+        <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: '0 0 8px 0', lineHeight: '1.4' }}>
           {post.title}
         </h3>
 
-        {/* Khung Vị Trí / Google Maps */}
-        <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '10px', marginBottom: '12px', border: '1px solid #edf2f7' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '13px', color: '#1e293b' }}>
-            <span style={{ fontSize: '15px' }}>📍</span>
-            <div>
-              <strong style={{ color: '#0f172a' }}>{post.pitch_address || post.pitch_name || 'Vị trí theo bản đồ'}</strong>
-              {ggMapsLink && (
-                <div style={{ marginTop: '4px' }}>
-                  <a
-                    href={ggMapsLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ fontSize: '11px', color: '#2563eb', fontWeight: 'bold', textDecoration: 'underline' }}
-                  >
-                    🗺️ Xem trên Google Maps &rarr;
-                  </a>
-                </div>
-              )}
-            </div>
+        {/* VỊ TRÍ / GOOGLE MAPS */}
+        <div style={{
+          backgroundColor: '#F8F9FA',
+          padding: '8px 10px',
+          borderRadius: '4px',
+          marginBottom: '10px',
+          border: '1px solid #E2E8F0',
+          fontSize: '12px'
+        }}>
+          <div style={{ fontWeight: '600', color: '#0F172A' }}>
+            📍 {post.pitch_address || post.pitch_name || 'Vị trí theo bản đồ'}
           </div>
+          {ggMapsLink && (
+            <div style={{ marginTop: '2px' }}>
+              <a
+                href={ggMapsLink}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: '11px', color: '#059669', fontWeight: '700', textDecoration: 'underline' }}
+              >
+                Mở Google Maps &rarr;
+              </a>
+            </div>
+          )}
         </div>
 
-        {/* Thông số Kèo & Trình độ */}
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        {/* THÔNG SỐ KÈO */}
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
           <span
             style={{
-              background: skill.bg,
+              backgroundColor: skill.bg,
               color: skill.color,
               border: `1px solid ${skill.border}`,
-              padding: '3px 8px',
-              borderRadius: '6px',
+              padding: '2px 6px',
+              borderRadius: '2px',
               fontSize: '11px',
-              fontWeight: '600'
+              fontWeight: '600',
+              fontFamily: 'var(--font-mono, monospace)'
             }}
           >
-            🏅 {skill.label}
+            {skill.label}
           </span>
 
           <span
             style={{
-              background: '#f1f5f9',
+              backgroundColor: '#F1F5F9',
               color: '#334155',
-              border: '1px solid #e2e8f0',
-              padding: '3px 8px',
-              borderRadius: '6px',
+              border: '1px solid #E2E8F0',
+              padding: '2px 6px',
+              borderRadius: '2px',
               fontSize: '11px',
-              fontWeight: '600'
+              fontWeight: '600',
+              fontFamily: 'var(--font-mono, monospace)'
             }}
           >
-            💰 {getPriceShareLabel(post.price_share_type)}
+            {getPriceShareLabel(post.price_share_type)}
           </span>
 
           {post.positions_needed && (
             <span
               style={{
-                background: '#fdf4ff',
-                color: '#86198f',
-                border: '1px solid #f5d0fe',
-                padding: '3px 8px',
-                borderRadius: '6px',
+                backgroundColor: '#FDF4FF',
+                color: '#86198F',
+                border: '1px solid #F5D0FE',
+                padding: '2px 6px',
+                borderRadius: '2px',
                 fontSize: '11px',
-                fontWeight: '600'
+                fontWeight: '600',
+                fontFamily: 'var(--font-mono, monospace)'
               }}
             >
-              🎯 {post.positions_needed}
+              {post.positions_needed}
             </span>
           )}
         </div>
 
-        {/* Lời nhắn */}
+        {/* LỜI NHẮN */}
         {post.description && (
-          <p style={{ fontSize: '13px', color: '#475569', fontStyle: 'italic', margin: '0 0 14px 0', lineHeight: '1.5' }}>
+          <p style={{ fontSize: '12px', color: '#64748B', fontStyle: 'italic', margin: '0 0 10px 0', lineHeight: '1.4' }}>
             "{post.description}"
           </p>
         )}
 
-        {/* Người liên hệ */}
-        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '14px' }}>
-          <span>👤 Liên hệ: </span>
-          <strong style={{ color: '#1e293b' }}>{post.contact_name}</strong>
+        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '12px' }}>
+          Người liên hệ: <b style={{ color: '#0F172A' }}>{post.contact_name}</b>
         </div>
       </div>
 
-      {/* Nút Gọi & Zalo */}
+      {/* ACTION BUTTONS */}
       <div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
           <a
             href={`tel:${post.contact_phone}`}
             style={{
-              flex: 1,
               textAlign: 'center',
-              background: '#2563eb',
-              color: 'white',
-              padding: '8px 12px',
-              borderRadius: '8px',
+              backgroundColor: '#0F172A',
+              color: '#FFFFFF',
+              padding: '7px',
+              borderRadius: '4px',
               textDecoration: 'none',
               fontSize: '12px',
-              fontWeight: 'bold',
+              fontWeight: '600',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '4px'
             }}
           >
-            <span>📞</span> Gọi Ngay
+            📞 Gọi Ngay
           </a>
 
           <button
             type="button"
             onClick={handleCopyZalo}
             style={{
-              flex: 1,
               textAlign: 'center',
-              background: copiedZalo ? '#15803d' : '#0068ff',
-              color: 'white',
-              padding: '8px 12px',
-              borderRadius: '8px',
+              backgroundColor: copiedZalo ? '#059669' : '#0068FF',
+              color: '#FFFFFF',
+              padding: '7px',
+              borderRadius: '4px',
               border: 'none',
               cursor: 'pointer',
               fontSize: '12px',
-              fontWeight: 'bold',
+              fontWeight: '600',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '4px',
-              transition: 'background 0.2s'
+              transition: 'background-color 0.15s ease'
             }}
-            title="Bấm để sao chép số Zalo kết bạn"
           >
-            <span>{copiedZalo ? '✅' : '📋'}</span>
-            {copiedZalo ? 'Đã Chép SĐT!' : `Copy Zalo: ${zaloPhone}`}
+            {copiedZalo ? '✓ Đã Chép' : 'Copy Zalo'}
           </button>
         </div>
 
-        {/* Owner actions */}
+        {/* OWNER ACTIONS */}
         {isOwner && (
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px', borderTop: '1px dashed #cbd5e1', paddingTop: '10px' }}>
+          <div style={{ display: 'flex', gap: '6px', marginTop: '10px', borderTop: '1px solid #E2E8F0', paddingTop: '8px' }}>
             {!isClosed && (
               <button
                 type="button"
                 onClick={() => onClose(post.id)}
                 style={{
                   flex: 1,
-                  background: '#fef3c7',
-                  color: '#92400e',
-                  border: '1px solid #fde68a',
-                  padding: '7px 10px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '4px'
+                  backgroundColor: '#FFFBEB',
+                  color: '#B45309',
+                  border: '1px solid #FDE68A',
+                  padding: '5px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
                 }}
-                title="Khóa bài để không còn ai gọi làm phiền"
               >
-                🔒 Đã Tìm Thấy Đối
+                Khóa Kèo
               </button>
             )}
             <button
@@ -1316,23 +1213,18 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
               onClick={() => onDelete(post.id)}
               style={{
                 flex: isClosed ? 1 : 'none',
-                minWidth: isClosed ? 'auto' : '100px',
-                background: '#fee2e2',
-                color: '#991b1b',
-                border: '1px solid #fecaca',
-                padding: '7px 12px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '4px'
+                minWidth: isClosed ? 'auto' : '80px',
+                backgroundColor: 'transparent',
+                color: '#DC2626',
+                border: '1px solid #FECACA',
+                padding: '5px',
+                borderRadius: '4px',
+                fontSize: '11px',
+                fontWeight: '600',
+                cursor: 'pointer'
               }}
-              title="Xóa vĩnh viễn bài đăng này"
             >
-              🗑️ Xóa Bài Đăng
+              Xóa Bài
             </button>
           </div>
         )}

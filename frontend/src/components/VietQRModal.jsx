@@ -71,17 +71,20 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.45)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1100,
-      padding: '20px',
-      fontFamily: 'var(--font-sans, sans-serif)'
-    }}>
+    <div
+      className="modal-overlay vietqr-modal"
+      style={{
+        position: 'fixed',
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1100,
+        padding: '20px',
+        fontFamily: 'var(--font-sans, sans-serif)'
+      }}
+    >
       <div style={{
         backgroundColor: '#FFFFFF',
         borderRadius: '4px',

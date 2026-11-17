@@ -366,7 +366,7 @@ async function runBrowserE2ETests() {
         return brand ? brand.textContent.trim() : '';
       })()
     `);
-    assert(brandText.includes('Sân Bóng') || brandText.includes('Mini'), `Logo thương hiệu hiển thị rõ ràng trên thanh Navbar: "${brandText}"`);
+    assert(brandText.toLowerCase().includes('sân bóng') || brandText.includes('Mini'), `Logo thương hiệu hiển thị rõ ràng trên thanh Navbar: "${brandText}"`);
 
     // 2. Kiểm tra các nút Menu của Khách hàng
     const navButtons = await cdp.eval(`

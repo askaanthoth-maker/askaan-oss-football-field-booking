@@ -39,6 +39,7 @@ function Navbar() {
     }}>
       {/* LOGO THỤY SĨ: HÌNH VUÔNG XANH EMERALD + CHỮ ĐEN SẮC NÉT */}
       <div
+        className="navbar-brand brand"
         onClick={() => navigate('/')}
         style={{
           display: 'flex',
