@@ -71,23 +71,43 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 1100 }}>
-      <div className="modal-box" style={{ maxWidth: '480px', padding: '24px', textAlign: 'center' }}>
+    <div style={{
+      position: 'fixed',
+      top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: 'rgba(15, 23, 42, 0.45)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1100,
+      padding: '20px',
+      fontFamily: 'var(--font-sans, sans-serif)'
+    }}>
+      <div style={{
+        backgroundColor: '#FFFFFF',
+        borderRadius: '4px',
+        border: '1px solid #CBD5E1',
+        borderTop: '4px solid #059669',
+        maxWidth: '480px',
+        width: '100%',
+        padding: '24px',
+        textAlign: 'center',
+        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+      }}>
         {/* TIÊU ĐỀ MODAL */}
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          borderBottom: '1px solid #e2e8f0',
-          paddingBottom: '12px',
+          borderBottom: '1px solid #E2E8F0',
+          paddingBottom: '14px',
           marginBottom: '16px'
         }}>
           <div style={{ textAlign: 'left' }}>
-            <h3 style={{ margin: 0, color: '#064e3b', fontSize: '18px', fontWeight: '800' }}>
+            <h3 style={{ margin: 0, color: '#0A3D24', fontSize: '18px', fontWeight: '800' }}>
               💳 Quét Mã QR Thanh Toán
             </h3>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
-              Đơn đặt sân #{booking.id} - {booking.pitch_name || 'Sân bóng'}
+            <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+              Đơn đặt sân #{booking.id} • {booking.pitch_name || 'Sân bóng'}
             </span>
           </div>
           <button
@@ -97,7 +117,8 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
               border: 'none',
               fontSize: '22px',
               cursor: 'pointer',
-              color: '#64748b'
+              color: '#64748B',
+              padding: '2px 8px'
             }}
           >
             &times;
@@ -106,42 +127,42 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
         {/* HÌNH ẢNH MÃ QR */}
         <div style={{
-          background: '#ffffff',
+          backgroundColor: '#FFFFFF',
           padding: '12px',
-          borderRadius: '16px',
-          border: '1.5px solid #10b981',
+          borderRadius: '4px',
+          border: '1px solid #E2E8F0',
           display: 'inline-block',
-          boxShadow: '0 4px 14px rgba(16, 185, 129, 0.15)',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
           marginBottom: '16px'
         }}>
           <img
             src={qrUrl}
             alt={`Mã QR Thanh Toán Đơn #${booking.id}`}
-            style={{ width: '100%', maxWidth: '280px', height: 'auto', display: 'block', borderRadius: '8px' }}
+            style={{ width: '100%', maxWidth: '260px', height: 'auto', display: 'block', borderRadius: '2px' }}
             loading="lazy"
           />
         </div>
 
-        {/* MẸO HƯỚNG DẪN */}
+        {/* MẸO HƯỚNG DẪN XANH LỤC SÂN CỎ */}
         <div style={{
-          background: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          borderRadius: '10px',
+          backgroundColor: '#ECFDF5',
+          border: '1px solid #A7F3D0',
+          borderRadius: '4px',
           padding: '10px 14px',
           fontSize: '12px',
-          color: '#166534',
+          color: '#047857',
           marginBottom: '16px',
           lineHeight: '1.5',
           textAlign: 'left'
         }}>
-          💡 <b>Hướng dẫn:</b> {settings.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ và Quét mã QR trên để chuyển khoản tự động chính xác 100%!'}
+          ● <b>Hướng dẫn:</b> {settings.instructions || 'Mở app Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động chính xác 100%!'}
         </div>
 
-        {/* THÔNG TIN CHUYỂN KHOẢN CHI TIẾT (KHÔNG GHI RÕ TÊN NGÂN HÀNG NÀO) */}
+        {/* THÔNG TIN CHUYỂN KHOẢN CHI TIẾT */}
         <div style={{
-          background: '#f8fafc',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
+          backgroundColor: '#F8F9FA',
+          borderRadius: '4px',
+          border: '1px solid #E2E8F0',
           padding: '14px',
           fontSize: '13px',
           textAlign: 'left',
@@ -149,25 +170,25 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
         }}>
           {/* HÀNG 1: CHỦ TÀI KHOẢN */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
-            <span style={{ fontWeight: 'bold', color: '#0f172a' }}>{accountName}</span>
+            <span style={{ color: '#64748B' }}>Chủ tài khoản:</span>
+            <span style={{ fontWeight: '700', color: '#0F172A' }}>{accountName}</span>
           </div>
 
           {/* HÀNG 2: SỐ TÀI KHOẢN + NÚT SAO CHÉP */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b' }}>Số tài khoản:</span>
+            <span style={{ color: '#64748B' }}>Số tài khoản:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: '800', color: '#047857', fontSize: '14px', letterSpacing: '0.5px' }}>
+              <span style={{ fontWeight: '800', color: '#0A3D24', fontFamily: 'var(--font-mono, monospace)', fontSize: '14px' }}>
                 {accountNo}
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy(accountNo, 'accountNo')}
                 style={{
-                  background: copiedField === 'accountNo' ? '#10b981' : '#e2e8f0',
-                  color: copiedField === 'accountNo' ? '#ffffff' : '#334155',
-                  border: 'none',
-                  borderRadius: '6px',
+                  backgroundColor: copiedField === 'accountNo' ? '#059669' : '#FFFFFF',
+                  color: copiedField === 'accountNo' ? '#FFFFFF' : '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '2px',
                   padding: '2px 8px',
                   fontSize: '11px',
                   cursor: 'pointer',
@@ -181,19 +202,19 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
           {/* HÀNG 3: SỐ TIỀN + NÚT SAO CHÉP */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b' }}>Số tiền thanh toán:</span>
+            <span style={{ color: '#64748B' }}>Số tiền thanh toán:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: '900', color: '#dc2626', fontSize: '15px' }}>
+              <span style={{ fontWeight: '800', color: '#059669', fontFamily: 'var(--font-mono, monospace)', fontSize: '15px' }}>
                 {amount.toLocaleString('vi-VN')} đ
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy(amount.toString(), 'amount')}
                 style={{
-                  background: copiedField === 'amount' ? '#10b981' : '#e2e8f0',
-                  color: copiedField === 'amount' ? '#ffffff' : '#334155',
-                  border: 'none',
-                  borderRadius: '6px',
+                  backgroundColor: copiedField === 'amount' ? '#059669' : '#FFFFFF',
+                  color: copiedField === 'amount' ? '#FFFFFF' : '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '2px',
                   padding: '2px 8px',
                   fontSize: '11px',
                   cursor: 'pointer',
@@ -207,19 +228,27 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
           {/* HÀNG 4: NỘI DUNG CHUYỂN KHOẢN + NÚT SAO CHÉP */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: '#64748b' }}>Nội dung chuyển:</span>
+            <span style={{ color: '#64748B' }}>Nội dung chuyển:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: '800', color: '#2563eb', background: '#eff6ff', padding: '2px 8px', borderRadius: '4px' }}>
+              <span style={{
+                fontWeight: '700',
+                color: '#0A3D24',
+                backgroundColor: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                padding: '2px 8px',
+                borderRadius: '2px',
+                fontFamily: 'var(--font-mono, monospace)'
+              }}>
                 {description}
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy(description, 'description')}
                 style={{
-                  background: copiedField === 'description' ? '#10b981' : '#e2e8f0',
-                  color: copiedField === 'description' ? '#ffffff' : '#334155',
-                  border: 'none',
-                  borderRadius: '6px',
+                  backgroundColor: copiedField === 'description' ? '#059669' : '#FFFFFF',
+                  color: copiedField === 'description' ? '#FFFFFF' : '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '2px',
                   padding: '2px 8px',
                   fontSize: '11px',
                   cursor: 'pointer',
@@ -233,12 +262,20 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
         </div>
 
         {/* NÚT THAO TÁC */}
-        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
           {onPaymentSuccess && (
             <button
               type="button"
-              className="btn-success"
-              style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '13px' }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '4px',
+                backgroundColor: '#059669',
+                border: '1px solid #047857',
+                color: '#FFFFFF',
+                fontSize: '13px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
               onClick={onPaymentSuccess}
             >
               ✓ Xác Nhận Đã Nhận Tiền
@@ -246,8 +283,16 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
           )}
           <button
             type="button"
-            className="btn-secondary"
-            style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '13px' }}
+            style={{
+              padding: '8px 16px',
+              borderRadius: '4px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              color: '#0F172A',
+              fontSize: '13px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
             onClick={onClose}
           >
             Đóng
