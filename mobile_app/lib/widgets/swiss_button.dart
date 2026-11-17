@@ -8,28 +8,36 @@ enum SwissButtonVariant {
   danger,  // Nền đỏ cảnh báo
 }
 
+enum SwissButtonSize {
+  small,  // Cao 32px, font 11px
+  medium, // Cao 44px, font 13px (Mặc định)
+  large,  // Cao 52px, font 15px
+}
+
 /// SwissButton: Nút bấm phẳng phong cách Swiss Athletic Minimalist
 /// Đặc trưng: Bo góc sắc sảo 4px, không đổ bóng mờ ảo, dứt khoát 1 chạm.
 class SwissButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
   final SwissButtonVariant variant;
+  final SwissButtonSize size;
   final Widget? icon;
   final bool isLoading;
   final bool isFullWidth;
-  final double height;
-  final double fontSize;
+  final double? height;
+  final double? fontSize;
 
   const SwissButton({
     super.key,
     required this.text,
     required this.onPressed,
     this.variant = SwissButtonVariant.primary,
+    this.size = SwissButtonSize.medium,
     this.icon,
     this.isLoading = false,
     this.isFullWidth = false,
-    this.height = 44.0,
-    this.fontSize = 13.0,
+    this.height,
+    this.fontSize,
   });
 
   @override
@@ -63,14 +71,35 @@ class SwissButton extends StatelessWidget {
 
     final isEnabled = onPressed != null && !isLoading;
 
+    // Tính toán kích thước nút theo size hoặc override
+    final double effectiveHeight = height ??
+        (size == SwissButtonSize.small
+            ? 32.0
+            : size == SwissButtonSize.large
+                ? 52.0
+                : 44.0);
+
+    final double effectiveFontSize = fontSize ??
+        (size == SwissButtonSize.small
+            ? 11.0
+            : size == SwissButtonSize.large
+                ? 15.0
+                : 13.0);
+
+    final double horizontalPadding = size == SwissButtonSize.small
+        ? 10.0
+        : size == SwissButtonSize.large
+            ? 20.0
+            : 16.0;
+
     Widget buttonContent = Row(
       mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (isLoading) ...[
           SizedBox(
-            width: 16,
-            height: 16,
+            width: 14,
+            height: 14,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(textColor),
@@ -79,13 +108,13 @@ class SwissButton extends StatelessWidget {
           const SizedBox(width: 8),
         ] else if (icon != null) ...[
           icon!,
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
         ],
         Text(
           text,
           style: TextStyle(
             color: isEnabled ? textColor : AppColors.textMuted,
-            fontSize: fontSize,
+            fontSize: effectiveFontSize,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.2,
           ),
@@ -100,8 +129,8 @@ class SwissButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(4.0),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          height: effectiveHeight,
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           decoration: BoxDecoration(
             color: isEnabled ? backgroundColor : AppColors.subtle,
             borderRadius: BorderRadius.circular(4.0),

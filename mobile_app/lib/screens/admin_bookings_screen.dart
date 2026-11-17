@@ -184,7 +184,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  color: isSel ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surfaceLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
                                 ),
@@ -221,7 +221,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  color: isSel ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surfaceLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
                                 ),
@@ -243,7 +243,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade900.withOpacity(0.2),
+                          color: Colors.red.shade900.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: Colors.redAccent),
                         ),
@@ -288,8 +288,10 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                         data: {'additional_minutes': selectedMinutes},
                       );
 
+                      if (dialogCtx.mounted) {
+                        Navigator.of(dialogCtx).pop();
+                      }
                       if (!mounted) return;
-                      Navigator.of(dialogCtx).pop();
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -391,7 +393,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
               surface: Colors.white,
               onSurface: AppColors.textPrimary,
             ),
-            dialogBackgroundColor: Colors.white,
+            dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
           ),
           child: child!,
         );

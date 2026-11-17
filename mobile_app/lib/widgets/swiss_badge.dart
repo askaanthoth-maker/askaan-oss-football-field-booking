@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 
 enum SwissBadgeVariant {
-  success, // Xanh lá
-  warning, // Vàng hổ phách
-  danger,  // Đỏ
-  info,    // Xanh dương
-  neutral, // Xám
+  success,   // Xanh lá
+  warning,   // Vàng hổ phách
+  danger,    // Đỏ
+  info,      // Xanh dương
+  neutral,   // Xám
+  active,    // Hoạt động / Đã duyệt (Xanh Emerald)
+  live,      // Trực tiếp / Đang đá / Chờ duyệt (Hổ phách)
+  cancelled, // Đã hủy / Đang bảo trì (Đỏ)
 }
 
 /// SwissBadge: Huy hiệu viền 1px chuẩn Thụy Sĩ
@@ -30,16 +33,19 @@ class SwissBadge extends StatelessWidget {
 
     switch (variant) {
       case SwissBadgeVariant.success:
+      case SwissBadgeVariant.active:
         bg = AppColors.emeraldBg;
         fg = AppColors.primaryDark;
         border = AppColors.primaryLight;
         break;
       case SwissBadgeVariant.warning:
+      case SwissBadgeVariant.live:
         bg = AppColors.warningBg;
         fg = AppColors.warning;
         border = const Color(0xFFFDE68A);
         break;
       case SwissBadgeVariant.danger:
+      case SwissBadgeVariant.cancelled:
         bg = AppColors.dangerBg;
         fg = AppColors.danger;
         border = const Color(0xFFFECACA);
