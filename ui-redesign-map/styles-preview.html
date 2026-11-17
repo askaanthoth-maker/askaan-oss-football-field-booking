@@ -805,6 +805,7 @@
       --border-dark: 1px solid #111827;
       --color-black: #0F172A;
       --color-pitch-emerald: #059669;
+      --color-pitch-dark: #0A3D24;
       --font-sans: 'Plus Jakarta Sans', sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
 
@@ -812,29 +813,37 @@
       color: var(--color-black);
       font-family: var(--font-sans);
       border: var(--border-swiss);
+      border-top: 4px solid var(--color-pitch-emerald);
       border-radius: 4px;
       overflow: hidden;
       box-shadow: 0 10px 25px rgba(0,0,0,0.05);
     }
     .swiss-header {
       border-bottom: var(--border-swiss);
-      padding: 20px 32px;
+      padding: 18px 32px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     .swiss-brand {
       font-size: 18px;
-      font-weight: 800;
+      font-weight: 900;
       letter-spacing: -0.5px;
+      color: var(--color-pitch-dark);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .swiss-brand .sq {
-      width: 12px;
-      height: 12px;
+      width: 22px;
+      height: 22px;
       background: var(--color-pitch-emerald);
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-size: 12px;
     }
     .swiss-nav {
       display: flex;
@@ -847,7 +856,8 @@
       text-decoration: none;
     }
     .swiss-nav a:hover, .swiss-nav a.active {
-      color: var(--color-black);
+      color: var(--color-pitch-emerald);
+      font-weight: 700;
     }
 
     .swiss-body {
@@ -864,6 +874,7 @@
       font-weight: 800;
       letter-spacing: -1px;
       margin-bottom: 8px;
+      color: var(--color-pitch-dark);
     }
     .swiss-desc {
       font-size: 14px;
@@ -873,6 +884,7 @@
     }
     .swiss-matrix {
       border: var(--border-swiss);
+      border-left: 4px solid var(--color-pitch-emerald);
       background: var(--bg-canvas);
       margin-bottom: 20px;
     }
@@ -892,40 +904,55 @@
       background: #E5E7EB; /* Đường lưới 1px tự nhiên */
     }
     .swiss-slot-cell {
-      background: #FFFFFF;
+      background: #ECFDF5;
       padding: 12px 10px;
       text-align: center;
       cursor: pointer;
+      color: #047857;
       transition: background 0.15s;
     }
     .swiss-slot-cell:hover {
-      background: #F1F5F9;
+      background: #D1FAE5;
     }
     .swiss-slot-cell .time {
       font-family: var(--font-mono);
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
     }
     .swiss-slot-cell .tag {
       font-size: 11px;
-      color: #94A3B8;
+      color: #059669;
+      font-weight: 600;
       margin-top: 2px;
     }
+    .swiss-slot-cell.booked {
+      background: #F1F5F9;
+      color: #94A3B8;
+      cursor: not-allowed;
+    }
+    .swiss-slot-cell.booked .tag {
+      color: #94A3B8;
+    }
     .swiss-slot-cell.selected {
-      background: var(--color-black);
+      background: var(--color-pitch-emerald);
       color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
     }
     .swiss-slot-cell.selected .tag {
-      color: #A7F3D0;
+      color: #FFFFFF;
+      font-weight: 700;
     }
     .swiss-slot-cell.hold {
       background: #FFFBEB;
       color: #B45309;
     }
+    .swiss-slot-cell.hold .tag {
+      color: #B45309;
+    }
 
     .btn-swiss-checkout {
       width: 100%;
-      background: var(--color-black);
+      background: var(--color-pitch-emerald);
       color: #ffffff;
       border: none;
       padding: 14px;
@@ -934,10 +961,11 @@
       letter-spacing: 0.2px;
       cursor: pointer;
       border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
       transition: background 0.2s;
     }
     .btn-swiss-checkout:hover {
-      background: #1e293b;
+      background: #047857;
     }
 
     /* ════════════════════════════════════════════════════════════════════════

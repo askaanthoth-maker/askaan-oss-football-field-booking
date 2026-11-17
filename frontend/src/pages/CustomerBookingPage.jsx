@@ -554,20 +554,22 @@ function CustomerBookingPage() {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E2E8F0',
+                borderTop: '3px solid #059669',
                 borderRadius: '4px',
                 padding: '14px',
-                fontSize: '13px'
+                fontSize: '13px',
+                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ fontWeight: '800', color: '#0F172A' }}>{r.shift_name}</span>
+                <span style={{ fontWeight: '800', color: '#0A3D24' }}>{r.shift_name}</span>
                 <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '12px', fontWeight: '700', color: '#059669' }}>
                   {r.start_time.slice(0, 5)} - {r.end_time.slice(0, 5)}
                 </span>
               </div>
               <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
-                <span>Ngày thường: <b>x{r.price_multiplier}</b></span>
-                <span>Cuối tuần: <b style={{ color: '#D97706' }}>x{r.weekend_multiplier !== undefined && r.weekend_multiplier !== null ? r.weekend_multiplier : r.price_multiplier}</b></span>
+                <span>Ngày thường: <b style={{ color: '#059669', fontFamily: 'var(--font-mono, monospace)' }}>x{r.price_multiplier}</b></span>
+                <span>Cuối tuần: <b style={{ color: '#D97706', fontFamily: 'var(--font-mono, monospace)' }}>x{r.weekend_multiplier !== undefined && r.weekend_multiplier !== null ? r.weekend_multiplier : r.price_multiplier}</b></span>
               </div>
               <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>{r.note}</div>
             </div>
@@ -653,7 +655,7 @@ function CustomerBookingPage() {
                 type="button"
                 onClick={fetchAvailability}
                 style={{
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#059669',
                   color: '#FFFFFF',
                   border: 'none',
                   padding: '6px 14px',
@@ -840,16 +842,17 @@ function CustomerBookingPage() {
 
                               if (isMyModalSlot) {
                                 return (
-                                  <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#F8F9FA' }}>
+                                  <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#ECFDF5' }}>
                                     <div style={{
                                       padding: '8px 4px',
                                       borderRadius: '2px',
-                                      backgroundColor: '#0F172A',
+                                      backgroundColor: '#059669',
                                       color: '#FFFFFF',
                                       textAlign: 'center',
                                       fontSize: '11px',
                                       fontFamily: 'var(--font-mono, monospace)',
-                                      fontWeight: '700'
+                                      fontWeight: '700',
+                                      boxShadow: '0 2px 4px rgba(5, 150, 105, 0.25)'
                                     }}>
                                       ✓ ĐANG CHỌN ({bookingModal.duration}p)
                                     </div>
@@ -904,8 +907,8 @@ function CustomerBookingPage() {
                                       padding: '8px 4px',
                                       borderRadius: '2px',
                                       backgroundColor: '#ECFDF5',
-                                      border: '1px solid rgba(5, 150, 105, 0.25)',
-                                      color: '#059669',
+                                      border: '1px solid #10B981',
+                                      color: '#047857',
                                       textAlign: 'center',
                                       cursor: 'pointer',
                                       fontSize: '11px',
@@ -963,6 +966,7 @@ function CustomerBookingPage() {
             backgroundColor: '#FFFFFF',
             borderRadius: '4px',
             border: '1px solid #CBD5E1',
+            borderTop: '4px solid #059669',
             maxWidth: '560px',
             width: '100%',
             maxHeight: '90vh',
@@ -979,7 +983,7 @@ function CustomerBookingPage() {
               marginBottom: '18px'
             }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0F172A' }}>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0A3D24' }}>
                   Xác Nhận Đặt Sân: {bookingModal.pitchName}
                 </h3>
                 <span style={{ fontSize: '12px', color: '#64748B' }}>
@@ -1280,14 +1284,15 @@ function CustomerBookingPage() {
                   disabled={!bookingValidation.isValid}
                   style={{
                     flex: 2,
-                    backgroundColor: '#0F172A',
+                    backgroundColor: '#059669',
                     color: '#FFFFFF',
                     border: 'none',
                     padding: '11px',
                     borderRadius: '4px',
                     fontWeight: '700',
                     opacity: bookingValidation.isValid ? 1 : 0.5,
-                    cursor: bookingValidation.isValid ? 'pointer' : 'not-allowed'
+                    cursor: bookingValidation.isValid ? 'pointer' : 'not-allowed',
+                    boxShadow: '0 2px 4px rgba(5, 150, 105, 0.2)'
                   }}
                 >
                   Xác Nhận Đặt Sân ({grandTotal.toLocaleString('vi-VN')} đ)

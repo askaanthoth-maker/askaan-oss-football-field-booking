@@ -90,10 +90,12 @@ function WeekStrip({
       backgroundColor: '#FFFFFF',
       borderRadius: '4px',
       border: '1px solid #E2E8F0',
+      borderLeft: '4px solid #059669',
       padding: '16px 20px',
       marginBottom: '20px',
       boxSizing: 'border-box',
-      width: '100%'
+      width: '100%',
+      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)'
     }}>
       {/* HEADER ĐIỀU HƯỚNG TUẦN THỤY SĨ */}
       <div style={{
@@ -109,7 +111,7 @@ function WeekStrip({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <div style={{ width: '8px', height: '8px', backgroundColor: '#059669', borderRadius: '1px' }} />
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#0F172A', fontWeight: '800', letterSpacing: '-0.3px' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#0A3D24', fontWeight: '800', letterSpacing: '-0.3px' }}>
               {getDayOfWeekName(selectedDate)} — Ngày {formatDisplayDate(selectedDate)}
             </h3>
           </div>
@@ -140,14 +142,15 @@ function WeekStrip({
             type="button"
             onClick={handleCurrentWeek}
             style={{
-              backgroundColor: '#ECFDF5',
-              color: '#059669',
-              border: '1px solid rgba(5, 150, 105, 0.3)',
+              backgroundColor: '#059669',
+              color: '#FFFFFF',
+              border: '1px solid #047857',
               fontSize: '12px',
               fontWeight: '700',
-              padding: '6px 12px',
+              padding: '6px 14px',
               borderRadius: '4px',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              boxShadow: '0 1px 3px rgba(5, 150, 105, 0.25)'
             }}
           >
             Hôm Nay
@@ -217,8 +220,8 @@ function WeekStrip({
                   padding: '10px 4px',
                   borderRadius: '4px',
                   border: '1px solid',
-                  borderColor: isSelected ? '#0F172A' : '#E2E8F0',
-                  backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                  borderColor: isSelected ? '#047857' : '#E2E8F0',
+                  backgroundColor: isSelected ? '#059669' : '#FFFFFF',
                   color: isSelected ? '#FFFFFF' : isDisabled ? '#94A3B8' : '#0F172A',
                   cursor: isDisabled ? 'not-allowed' : 'pointer',
                   opacity: (isDisabled && !isSelected) ? 0.4 : 1,
@@ -227,7 +230,7 @@ function WeekStrip({
                   width: '100%',
                   margin: 0,
                   outline: 'none',
-                  boxShadow: 'none',
+                  boxShadow: isSelected ? '0 2px 6px rgba(5, 150, 105, 0.25)' : 'none',
                   position: 'relative',
                   transition: 'background-color 0.15s ease'
                 }}
@@ -268,8 +271,8 @@ function WeekStrip({
                 {/* TÊN THỨ */}
                 <span style={{
                   fontSize: '11px',
-                  fontWeight: '600',
-                  color: isSelected ? '#94A3B8' : '#64748B',
+                  fontWeight: '700',
+                  color: isSelected ? '#ECFDF5' : '#64748B',
                   lineHeight: '1.2',
                   marginBottom: '2px',
                   textTransform: 'uppercase'

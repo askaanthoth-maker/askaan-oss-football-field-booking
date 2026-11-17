@@ -1,33 +1,177 @@
+/* ════════════════════════════════════════════════════════════════════════
+   SÂN BÓNG XANH — UI 3.0: SWISS ATHLETIC MINIMALIST DESIGN SYSTEM
+   Phong cách: Tối giản Lưới Thụy Sĩ — Chính Xác, Tốc Độ & Phẳng Phiu
+   ════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── 1. BẢNG MÀU THỤY SĨ (SWISS CANVAS & SURFACES) ── */
+  --color-swiss-canvas: #FFFFFF;         /* Nền trắng tinh thể thao */
+  --color-swiss-surface: #F8F9FA;        /* Xám băng siêu nhạt */
+  --color-swiss-subtle: #F1F5F9;         /* Nền hover, slot đã kín sân */
+
+  /* ── 2. MỰC ĐEN & CHỮ SÂU (PITCH BLACK TYPOGRAPHY) ── */
+  --color-swiss-black: #0F172A;          /* Đen tuyền sắc sảo */
+  --color-swiss-muted: #64748B;          /* Chữ chú thích xám slate */
+
+  /* ── 3. MÀU XANH LỤC SÂN CỎ CHỦ ĐẠO (ATHLETIC PITCH GREEN) ── */
+  --color-swiss-emerald: #059669;        /* Xanh lục sân cỏ chính */
+  --color-swiss-emerald-hover: #047857;  /* Xanh lục đậm khi hover */
+  --color-swiss-emerald-dark: #065F46;   /* Xanh ngọc đậm */
+  --color-swiss-green-dark: #0A3D24;     /* Xanh lục sân bóng bề thế */
+  --color-swiss-green-pitch: #064E3B;    /* Xanh sẫm bóng lăn */
+  --color-swiss-emerald-bg: #ECFDF5;     /* Nền xanh nhạt thanh thoát */
+  --color-swiss-emerald-light: #A7F3D0;  /* Xanh ngọc sáng viền */
+  --color-swiss-emerald-glow: rgba(5, 150, 105, 0.15);
+
+  /* ── 4. TRẠNG THÁI NGỮ NGHĨA (SEMANTIC) ── */
+  --color-swiss-amber: #D97706;          /* Vàng cam giữ slot 5p */
+  --color-swiss-amber-bg: #FFFBEB;       /* Nền slot giữ chỗ 5p */
+  --color-swiss-red: #DC2626;            /* Đỏ kín sân / lỗi / hủy */
+  --color-swiss-red-bg: #FEF2F2;         /* Nền đỏ cảnh báo */
+
+  /* ── 5. ĐƯỜNG LƯỚI 1PX CHUẨN THỤY SĨ (HAIRLINE GRID) ── */
+  --color-swiss-border: #E2E8F0;         /* Đường lưới 1px tự nhiên */
+  --color-swiss-border-dark: #0F172A;    /* Viền đen active */
+  --border-swiss: 1px solid var(--color-swiss-border);
+  --border-swiss-dark: 1px solid var(--color-swiss-black);
+
+  /* ── 6. TYPOGRAPHY THỤY SĨ ── */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* ── 7. BO GÓC & ĐỘ SÂU (ZERO FUZZY SHADOWS) ── */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --shadow-none: none;
+  --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   RESET VÀ STYLING TOÀN CỤC (GLOBAL STYLES)
+   ════════════════════════════════════════════════════════════════════════ */
+
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
 }
 
 body {
-  background-color: #f8fafc;
-  color: #1e293b;
+  background-color: var(--color-swiss-canvas);
+  color: var(--color-swiss-black);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Nút bấm phẳng, tối giản, dứt khoát */
 button {
   cursor: pointer;
-  border: none;
+  border: var(--border-swiss);
   outline: none;
   font-size: 14px;
   font-weight: 600;
-  border-radius: 8px;
-  transition: all 0.2s ease-in-out;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-swiss-black);
+  color: #FFFFFF;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
+button:hover {
+  background-color: #1E293B;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+/* Form inputs mang tính kỹ thuật số phẳng */
 input, select, textarea {
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: var(--border-swiss);
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 14px;
   outline: none;
+  background-color: var(--color-swiss-canvas);
+  color: var(--color-swiss-black);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #10b981;
+  border-color: var(--color-swiss-black);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   UTILITY CLASSES SWISS ATHLETIC & PITCH GREEN ENHANCEMENTS
+   ════════════════════════════════════════════════════════════════════════ */
+
+.font-mono {
+  font-family: var(--font-mono) !important;
+}
+
+.border-swiss {
+  border: var(--border-swiss) !important;
+}
+
+.bg-surface {
+  background-color: var(--color-swiss-surface) !important;
+}
+
+/* Các lớp tiện ích màu Xanh Lục Sân Cỏ Đậm (Pitch Emerald) */
+.text-emerald {
+  color: var(--color-swiss-emerald) !important;
+}
+
+.text-pitch-dark {
+  color: var(--color-swiss-green-dark) !important;
+}
+
+.bg-emerald {
+  background-color: var(--color-swiss-emerald) !important;
+  color: #FFFFFF !important;
+}
+
+.bg-emerald-subtle {
+  background-color: var(--color-swiss-emerald-bg) !important;
+  color: var(--color-swiss-emerald-dark) !important;
+  border: 1px solid var(--color-swiss-emerald-light) !important;
+}
+
+.border-pitch-top {
+  border-top: 3px solid var(--color-swiss-emerald) !important;
+}
+
+.btn-emerald {
+  background-color: var(--color-swiss-emerald) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--color-swiss-emerald-hover) !important;
+  font-weight: 700 !important;
+  transition: all 0.15s ease !important;
+}
+
+.btn-emerald:hover {
+  background-color: var(--color-swiss-emerald-hover) !important;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3) !important;
+}
+
+/* Khung lưới ma trận Thụy Sĩ: các ô liền kề chia bởi đường 1px tự nhiên */
+.swiss-grid-matrix {
+  display: grid;
+  gap: 1px;
+  background-color: var(--color-swiss-border);
+  border: 1px solid var(--color-swiss-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.swiss-cell {
+  background-color: var(--color-swiss-canvas);
+  padding: 12px;
+  transition: background-color 0.15s ease;
+}
+
+.swiss-cell:hover {
+  background-color: var(--color-swiss-emerald-bg);
 }

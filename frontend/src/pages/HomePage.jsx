@@ -231,7 +231,7 @@ function HomePage() {
               color: '#0F172A',
               marginBottom: '14px'
             }}>
-              Đặt Sân Bóng Nhanh Chóng & Chuẩn Xác
+              Đặt Sân Bóng <span style={{ color: '#059669' }}>Nhanh Chóng</span> & Chuẩn Xác
             </h1>
 
             <p style={{
@@ -244,21 +244,22 @@ function HomePage() {
               Mặt cỏ Monofilament chống trượt êm chân, hệ thống đèn LED cao cấp 500 Lux không lóa mắt. Kiểm tra khung giờ trống và đặt lịch giữ chỗ trong 10 giây.
             </p>
 
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
               <button
                 onClick={() => handleBookingRedirect()}
                 style={{
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#059669',
                   color: '#FFFFFF',
                   padding: '12px 26px',
                   fontSize: '14px',
                   fontWeight: '700',
                   borderRadius: '4px',
-                  border: '1px solid #0F172A',
+                  border: '1px solid #047857',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(5, 150, 105, 0.3)'
                 }}
               >
                 Xem Lịch & Đặt Sân Ngay &rarr;
@@ -279,6 +280,40 @@ function HomePage() {
               >
                 Tìm Đối Thủ Ghép Kèo
               </button>
+            </div>
+
+            {/* THANH CHỈ SỐ THỂ THAO XANH LỤC SÂN CỎ */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '12px',
+              borderTop: '1px solid #E2E8F0',
+              paddingTop: '20px'
+            }}>
+              <div>
+                <div style={{ fontSize: '18px', fontWeight: '900', fontFamily: 'var(--font-mono, monospace)', color: '#059669' }}>
+                  100%
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
+                  Cỏ FIFA Pro
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '18px', fontWeight: '900', fontFamily: 'var(--font-mono, monospace)', color: '#059669' }}>
+                  500 Lux
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
+                  Đèn LED Chống Lóa
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '18px', fontWeight: '900', fontFamily: 'var(--font-mono, monospace)', color: '#059669' }}>
+                  10s
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
+                  Giữ Chỗ Realtime
+                </div>
+              </div>
             </div>
           </div>
 
@@ -589,7 +624,7 @@ function HomePage() {
                     disabled={authLoading}
                     style={{
                       width: '100%',
-                      backgroundColor: '#0F172A',
+                      backgroundColor: '#059669',
                       color: '#FFFFFF',
                       padding: '11px',
                       borderRadius: '4px',
@@ -642,11 +677,13 @@ function HomePage() {
                 style={{
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #E2E8F0',
+                  borderTop: '3px solid #059669',
                   borderRadius: '4px',
                   overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
-                  transition: 'border-color 0.15s ease'
+                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)'
                 }}
               >
                 <div style={{ position: 'relative', width: '100%', height: '170px', backgroundColor: '#F1F5F9' }}>
@@ -659,15 +696,16 @@ function HomePage() {
                     position: 'absolute',
                     top: '10px',
                     left: '10px',
-                    backgroundColor: '#0F172A',
-                    color: '#FFFFFF',
+                    backgroundColor: '#ECFDF5',
+                    color: '#047857',
+                    border: '1px solid #A7F3D0',
                     fontSize: '11px',
-                    fontWeight: '700',
+                    fontWeight: '800',
                     fontFamily: 'var(--font-mono, monospace)',
                     padding: '2px 8px',
                     borderRadius: '2px'
                   }}>
-                    {p.type}
+                    ● {p.type}
                   </span>
                 </div>
 
@@ -715,7 +753,7 @@ function HomePage() {
                       type="button"
                       onClick={() => handleBookingRedirect(p.id)}
                       style={{
-                        backgroundColor: '#0F172A',
+                        backgroundColor: '#059669',
                         color: '#FFFFFF',
                         border: 'none',
                         padding: '9px',
@@ -774,14 +812,15 @@ function HomePage() {
                     type="button"
                     onClick={() => setServiceTab(tab.id)}
                     style={{
-                      padding: '5px 12px',
+                      padding: '6px 14px',
                       borderRadius: '4px',
                       border: '1px solid',
-                      borderColor: serviceTab === tab.id ? '#0F172A' : '#E2E8F0',
-                      backgroundColor: serviceTab === tab.id ? '#0F172A' : '#FFFFFF',
+                      borderColor: serviceTab === tab.id ? '#047857' : '#E2E8F0',
+                      backgroundColor: serviceTab === tab.id ? '#059669' : '#FFFFFF',
                       color: serviceTab === tab.id ? '#FFFFFF' : '#475569',
                       fontWeight: serviceTab === tab.id ? '700' : '500',
-                      fontSize: '12px'
+                      fontSize: '12px',
+                      boxShadow: serviceTab === tab.id ? '0 2px 4px rgba(5, 150, 105, 0.2)' : 'none'
                     }}
                   >
                     {tab.label}

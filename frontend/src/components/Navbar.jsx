@@ -24,15 +24,17 @@ function Navbar() {
   return (
     <nav style={{
       backgroundColor: '#FFFFFF',
+      borderTop: '3px solid #059669',
       borderBottom: '1px solid #E2E8F0',
       color: '#0F172A',
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      padding: '14px 28px',
+      padding: '13px 28px',
       position: 'sticky',
       top: 0,
       zIndex: 100,
+      boxShadow: '0 1px 3px rgba(5, 150, 105, 0.05)',
       fontFamily: 'var(--font-sans, sans-serif)'
     }}>
       {/* LOGO THỤY SĨ: HÌNH VUÔNG XANH EMERALD + CHỮ ĐEN SẮC NÉT */}
@@ -41,35 +43,56 @@ function Navbar() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '10px',
+          gap: '12px',
           cursor: 'pointer'
         }}
       >
         <div style={{
-          width: '12px',
-          height: '12px',
+          width: '28px',
+          height: '28px',
           backgroundColor: '#059669',
-          borderRadius: '2px'
-        }} />
+          borderRadius: '4px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#FFFFFF',
+          fontWeight: '900',
+          fontSize: '14px',
+          fontFamily: 'var(--font-mono, monospace)',
+          boxShadow: '0 2px 6px rgba(5, 150, 105, 0.35)',
+          border: '1px solid #047857'
+        }}>
+          ⚽
+        </div>
         <div>
           <div style={{
             fontSize: '17px',
-            fontWeight: '800',
+            fontWeight: '900',
             letterSpacing: '-0.5px',
-            color: '#0F172A',
+            color: '#0A3D24',
             lineHeight: '1.1'
           }}>
             SÂN BÓNG XANH
           </div>
-          <span style={{
-            fontSize: '10px',
-            fontFamily: 'var(--font-mono, monospace)',
-            color: '#64748B',
-            letterSpacing: '1px',
-            textTransform: 'uppercase'
-          }}>
-            PITCHFLOW 2026
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+            <span style={{
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              backgroundColor: '#059669',
+              display: 'inline-block'
+            }} />
+            <span style={{
+              fontSize: '10px',
+              fontFamily: 'var(--font-mono, monospace)',
+              color: '#059669',
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+              fontWeight: '700'
+            }}>
+              PITCHFLOW • LIVE 24/7
+            </span>
+          </div>
         </div>
       </div>
 
@@ -300,13 +323,13 @@ function Navbar() {
             <button
               onClick={() => navigate('/login', { state: { tab: 'register' } })}
               style={{
-                background: '#0F172A',
+                background: '#059669',
                 color: '#FFFFFF',
                 border: 'none',
                 padding: '6px 14px',
                 borderRadius: '4px',
                 fontSize: '13px',
-                fontWeight: '600',
+                fontWeight: '700',
                 cursor: 'pointer'
               }}
             >
