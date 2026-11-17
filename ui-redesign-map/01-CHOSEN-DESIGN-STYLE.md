@@ -1,53 +1,35 @@
-# PHONG CÁCH CHÍNH THỨC: EDITORIAL FOOTBALL CLUB
-## CHI TIẾT NGÔN NGỮ THỊ GIÁC & CẢM HỨNG BÓNG ĐÁ CỔ ĐIỂN
+# PHONG CÁCH CHÍNH THỨC: SWISS ATHLETIC MINIMALIST
+## TRIẾT LÝ THIẾT KẾ LƯỚI THỤY SĨ & TÍNH CHÍNH XÁC THỂ THAO
 
-> **Quyết định phê duyệt**: Dự án áp dụng toàn diện phong cách **Editorial Football Club** (Tạp Chí Thể Thao & Câu Lạc Bộ Cổ Điển) trên tất cả các nền tảng Web & Mobile.
-
----
-
-## 1. Nguồn Cảm Hứng (The Heritage & Narrative)
-
-Phong cách này mang lại linh hồn của một câu lạc bộ bóng đá thực thụ:
-- **Tạp chí bóng đá nghệ thuật**: Những ấn phẩm in ấn hàng đầu như *MUNDIAL Magazine*, *France Football*, *These Football Times* – nơi bóng đá được kể qua lăng kính của nghệ thuật, đam mê và sự tôn trọng đối thủ.
-- **Văn hóa câu lạc bộ truyền thống**: Phòng truyền thống bằng gỗ sồi, cúp vô địch bằng đồng mạ vàng, những tấm vé vào sân bằng giấy dày có mép răng cưa thời thập niên 80-90.
-- **Khác biệt tuyệt đối với AI**: AI luôn tự động sinh ra giao diện "nhựa", phẳng lì, nền xám nhạt bóng bẩy. Editorial Football Club đi ngược lại: **giàu chất liệu (rich textures), đường nét in ấn sắc sảo, độ tương phản cao, nhã nhặn nhưng đầy nội lực**.
+> **Quyết định phê duyệt cuối cùng**: Áp dụng phong cách **Swiss Athletic Minimalist (Tối Giản Lưới Thụy Sĩ)** cho toàn bộ hệ thống Web & Mobile App của dự án **Sân Bóng Xanh**.
 
 ---
 
-## 2. Hệ Thống 4 Trụ Cột Thị Giác
+## 1. Nguồn Cảm Hứng & Triết Lý Cốt Lõi (The Swiss Legacy)
 
-### 📜 1. Chất Liệu Giấy In Báo (Parchment & Paper Canvas)
-- **Nền chính**: Sử dụng màu kem giấy tự nhiên (`Warm Paper #F6F4EE`), mang lại cảm giác dễ chịu cho mắt, không bị chói như màu trắng tinh `#ffffff` và không lạnh lùng như các giao diện công nghệ xám `#f8fafc`.
-- **Thẻ nội dung**: Màu trắng ngà (`#FFFFFF` hoặc `#FAFAF7`) với đường viền mực đen kẻ nét thanh (`1px solid #141716`).
-
-### 🌲 2. Sắc Màu Xanh Lục Bảo & Vàng Đồng Cúp Vô Địch
-- **British Racing Green (`#073822`)**: Tượng trưng cho mặt cỏ sân bóng tự nhiên được cắt tỉa hoàn hảo, sự uy nghiêm và bề thế của một câu lạc bộ đẳng cấp.
-- **Trophy Gold (`#C28E25` / `#D4A346`)**: Màu của những chiếc cúp, đường chỉ thêu trên áo đấu, tạo điểm nhấn cao cấp cho các giải đấu và slot giờ vàng.
-- **Mực Đen In Báo (`Carbon Ink #141716`)**: Dùng cho chữ, đường kẻ khung và các nút bấm chính.
-
-### ✍️ 3. Nghệ Thuật Typography Tạp Chí (Editorial Typography)
-- **Headline & Masthead**: Font Serif **`Newsreader`** (hoặc `Playfair Display`) với những đường cong có chân quý phái, tạo dấu ấn thị giác mạnh mẽ ngay từ trang bìa.
-- **Nội dung & Form**: Font Sans **`Plus Jakarta Sans`** sạch sẽ, tinh tế, dễ đọc mọi kích thước.
-- **Giờ thi đấu, Mã số vé, Bảng tỉ số**: Font Mono **`Chivo Mono`** hoặc **`JetBrains Mono`** mô phỏng chữ đánh máy của các thư ký sân vận động ngày xưa.
-
-### 🎫 4. Chi Tiết "Vé Trận Đấu Giấy" (Classic Matchday Paper Ticket)
-- Đơn đặt sân không còn là một cái bảng tẻ nhạt. Nó là **Một Chiếc Vé Giấy**:
-  - Tiêu đề: *OFFICIAL MATCH TICKET — ISSUE NO. #SBX-2026*.
-  - Đường kẻ rãnh xé vé đục lỗ hình bán nguyệt 2 bên (`Notched cut-outs & dashed perforation`).
-  - Dấu mộc tròn chứng thực của sân bóng (`Club Seal stamp`).
-  - Mã QR thanh toán & check-in được đóng khung trang trọng ở cuống vé.
+Phong cách này được truyền cảm hứng từ:
+- **Kiến trúc sân vận động Olympic & Hệ thống bảng chỉ dẫn Thụy Sĩ**: Tinh giản tuyệt đối, trật tự, sạch sẽ, không có bất kỳ một chi tiết thừa thãi nào.
+- **Sự chuẩn xác của đồng hồ bấm giờ thể thao**: Đồng hồ tính giờ của các giải vô địch thế giới do các hãng Thụy Sĩ chế tác (TAG Heuer, Tissot, Omega) — chuẩn xác đến từng mili-giây.
+- **Sản phẩm công nghệ thế hệ mới**: Lấy cảm hứng từ giao diện công năng đẳng cấp như *Linear.app*, *Vercel*, *Raycast* nhưng mang đậm chất thể thao sân cỏ.
 
 ---
 
-## 3. Kiến Trúc Khối & Đổ Bóng (Layout & Shadows)
+## 2. Bốn Đặc Điểm "Đặc Trị Vibe AI"
 
-- **Đường kẻ đôi ấn phẩm (Double Borders)**: Thường dùng ở tiêu đề báo hoặc ngăn cách các phần quan trọng (`border-bottom: 3px double #141716`).
-- **Đổ bóng cơ học (Hard Offset Shadows)**: Thay vì bóng mờ gradient, sử dụng bóng cứng sắc nét:
-  ```css
-  /* Thẻ nội dung chính */
-  box-shadow: 4px 4px 0px rgba(20, 23, 22, 0.12);
+### 📐 1. Hệ Thống Lưới Liền Kề Tự Nhiên (1px Grid Lines)
+- Thay vì mỗi thẻ là một hình hộp tròn lอย bồng bềnh với bóng đổ mờ ảo, phong cách Thụy Sĩ xếp các ô khung giờ liền kề nhau, ngăn cách bởi đường viền `1px solid #E5E7EB` (hoặc `#D1D5DB`).
+- Mọi thông tin nằm ngay ngắn trên một trục tọa độ thẳng hàng (Alignment), tạo cảm giác kiến trúc vững chãi và chuyên nghiệp.
 
-  /* Thẻ vé và nút quan trọng */
-  box-shadow: 6px 6px 0px #141716;
-  ```
-- **Bo góc (Border Radius)**: Tối giản tối đa (`2px - 4px`), giữ các đường nét góc cạnh đĩnh đạc như một trang sách.
+### ⚪ 2. Nền Sạch & Tương Phản Tuyệt Đối (Clean White & High Contrast)
+- **Nền chính**: Trắng tinh (`Canvas White #FFFFFF`) kết hợp xám băng nhẹ (`#F8F9FA`).
+- **Màu chữ**: Đen than chì sâu thẳm (`Pitch Black #0F172A`).
+- **Màu nhấn thể thao duy nhất**: **Xanh Sân Cỏ Chuẩn Quốc Tế (`Swiss Pitch Emerald #059669`)** — dùng cho slot đang khả dụng, nút xác nhận đặt sân và trạng thái online.
+
+### ⏱️ 3. Typography Dạng Bảng Số (Tabular Mono Numbers)
+- Thời gian đá bóng (`17:30 - 19:00`), số tiền (`450.000đ`), đồng hồ đếm ngược giữ slot (`4:59...`) sử dụng font **`JetBrains Mono`** hoặc **`Chivo Mono`**.
+- Chiều rộng của các chữ số bằng nhau tuyệt đối, giúp giao diện không bị giật hay nhảy khung khi đồng hồ đếm lùi thời gian thực qua WebSocket.
+
+### ⚡ 4. Tốc Độ Đặt Sân Tức Thì (Sub-second Interaction)
+- Không có popup che khuất màn hình lộn xộn.
+- Bấm vào slot là giỏ hàng tự cập nhật bên cạnh.
+- Quét mã QR thanh toán hoặc bấm giữ slot trong 1 chạm.

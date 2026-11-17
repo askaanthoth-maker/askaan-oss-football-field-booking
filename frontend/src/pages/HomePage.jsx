@@ -5,8 +5,6 @@ import PitchDetailModal from '../components/PitchDetailModal';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
-import EditorialBadge from '../components/common/EditorialBadge';
-import EditorialButton from '../components/common/EditorialButton';
 
 function HomePage() {
   const navigate = useNavigate();
@@ -122,7 +120,7 @@ function HomePage() {
           setPassword('');
           await showAlert({
             title: 'Thành công',
-            message: `Đăng nhập thành công! Chào mừng ${(custData || resolvedUser).full_name || 'bạn'} quay trở lại câu lạc bộ.`,
+            message: `Đăng nhập thành công! Chào mừng ${(custData || resolvedUser).full_name || 'bạn'} quay trở lại.`,
             type: 'success'
           });
         }
@@ -146,7 +144,7 @@ function HomePage() {
           setFullName('');
           await showAlert({
             title: 'Thành công',
-            message: 'Đăng ký tài khoản thành công! Bạn có thể chọn sân và giữ chỗ ngay.',
+            message: 'Đăng ký tài khoản thành công! Bạn có thể đặt sân ngay.',
             type: 'success'
           });
         }
@@ -172,7 +170,7 @@ function HomePage() {
     if (!token) {
       await showAlert({
         title: 'Yêu cầu đăng nhập',
-        message: 'Vui lòng đăng nhập hoặc tạo tài khoản ở khung Sổ Đăng Ký bên cạnh trước khi đặt sân!',
+        message: 'Vui lòng đăng nhập hoặc tạo tài khoản ở khung bên cạnh trước khi đặt sân!',
         type: 'warning'
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -186,256 +184,307 @@ function HomePage() {
     }
   };
 
-  // Helper chuyển đổi số La Mã cho các sân (I, II, III, IV...)
-  const toRoman = (num) => {
-    const romanMap = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-    return romanMap[num - 1] || num;
-  };
-
   return (
-    <div style={{ backgroundColor: 'var(--color-paper-base, #F6F4EE)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', color: '#0F172A', fontFamily: 'var(--font-sans, sans-serif)' }}>
       <Navbar />
 
-      {/* ════════════════════════════════════════════════════════════════════
-          HERO SECTION: TRANG BÌA ẤN BẢN "THE GREEN TURF GAZETTE"
-          ════════════════════════════════════════════════════════════════════ */}
+      {/* HERO SECTION: CỔNG THÔNG TIN SÂN BÓNG THỤY SĨ (SPEED & PRECISION) */}
       <section style={{
-        borderBottom: '3px double var(--color-carbon-ink, #141716)',
-        backgroundColor: '#F9F8F3',
-        padding: '48px 24px'
+        backgroundColor: '#F8F9FA',
+        borderBottom: '1px solid #E2E8F0',
+        padding: '50px 24px'
       }}>
         <div style={{
-          maxWidth: '1360px',
+          maxWidth: '1240px',
           margin: '0 auto',
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(360px, 1fr)',
-          gap: '48px',
-          alignItems: 'start'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gap: '40px',
+          alignItems: 'center'
         }}>
-
-          {/* CỘT TRÁI: BÀI BÁO TRANG BÌA & TIÊU ĐỀ ẤN PHẨM */}
+          
+          {/* CỘT TRÁI: GIỚI THIỆU HỆ THỐNG */}
           <div>
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px',
-              borderBottom: '1px solid var(--color-carbon-ink, #141716)',
-              paddingBottom: '4px',
+              gap: '6px',
+              backgroundColor: '#ECFDF5',
+              color: '#059669',
+              border: '1px solid rgba(5, 150, 105, 0.2)',
+              padding: '4px 10px',
+              borderRadius: '2px',
+              fontSize: '11px',
+              fontWeight: '700',
+              fontFamily: 'var(--font-mono, monospace)',
+              letterSpacing: '0.5px',
               marginBottom: '16px'
             }}>
-              <span style={{
-                fontFamily: 'var(--font-mono, monospace)',
-                fontSize: '11px',
-                letterSpacing: '1.5px',
-                color: 'var(--color-racing-green, #073822)',
-                fontWeight: '700',
-                textTransform: 'uppercase'
-              }}>
-                CHUYÊN MỤC ĐẶC BIỆT • TIÊU CHUẨN FIFA PRO 2026
-              </span>
+              ● TIÊU CHUẨN FIFA PRO • LIVE 24/7
             </div>
 
             <h1 style={{
-              fontFamily: 'var(--font-editorial, serif)',
-              fontSize: '44px',
-              lineHeight: '1.12',
-              fontWeight: '700',
-              color: 'var(--color-carbon-ink, #141716)',
-              letterSpacing: '-0.5px',
-              marginBottom: '18px'
+              fontSize: '38px',
+              fontWeight: '800',
+              letterSpacing: '-1px',
+              lineHeight: '1.15',
+              color: '#0F172A',
+              marginBottom: '14px'
             }}>
-              Khung Giờ Vàng Chiều Tối: Nơi Những Trận Derby Sân 7 Được Khởi Xướng
+              Đặt Sân Bóng Nhanh Chóng & Chuẩn Xác
             </h1>
 
-            <div style={{
-              borderLeft: '3px solid var(--color-trophy-gold, #C28E25)',
-              paddingLeft: '16px',
-              marginBottom: '26px'
+            <p style={{
+              fontSize: '15px',
+              color: '#475569',
+              lineHeight: '1.6',
+              marginBottom: '28px',
+              maxWidth: '540px'
             }}>
-              <p style={{
-                fontSize: '16px',
-                lineHeight: '1.65',
-                color: '#2A2E2C',
-                fontStyle: 'italic'
-              }}>
-                Mặt cỏ Monofilament êm chân đạt chuẩn thi đấu, dàn đèn cao áp 500 Lux không gây lóa mắt, phục vụ đầy đủ nước khoáng bù điện giải và áo tập phân đội tại quầy. Giữ chỗ an toàn trong 5 phút để bảo toàn khung giờ vàng cho đội bóng của bạn.
-              </p>
-            </div>
+              Mặt cỏ Monofilament chống trượt êm chân, hệ thống đèn LED cao cấp 500 Lux không lóa mắt. Kiểm tra khung giờ trống và đặt lịch giữ chỗ trong 10 giây.
+            </p>
 
-            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <EditorialButton
-                variant="primary"
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <button
                 onClick={() => handleBookingRedirect()}
-                style={{ fontSize: '17px', padding: '12px 28px' }}
-              >
-                ⚽ Mở Lịch Đấu & Đặt Sân Ngay →
-              </EditorialButton>
-
-              <EditorialButton
-                variant="outline"
-                onClick={() => {
-                  const el = document.getElementById('pitch-catalog');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                style={{
+                  backgroundColor: '#0F172A',
+                  color: '#FFFFFF',
+                  padding: '12px 26px',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  borderRadius: '4px',
+                  border: '1px solid #0F172A',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer'
                 }}
               >
-                📜 Xem Toàn Bộ Cụm Sân
-              </EditorialButton>
+                Xem Lịch & Đặt Sân Ngay &rarr;
+              </button>
+
+              <button
+                onClick={() => navigate('/matchmaking')}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  padding: '12px 20px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  borderRadius: '4px',
+                  border: '1px solid #CBD5E1',
+                  cursor: 'pointer'
+                }}
+              >
+                Tìm Đối Thủ Ghép Kèo
+              </button>
             </div>
           </div>
 
-          {/* CỘT PHẢI: KHUNG ĐĂNG KÝ / ĐĂNG NHẬP DẠNG SỔ ĐĂNG KÝ HỘI VIÊN */}
+          {/* CỘT PHẢI: KHUNG ĐĂNG NHẬP / TÀI KHOẢN PHẲNG THỤY SĨ */}
           <div style={{
             backgroundColor: '#FFFFFF',
-            border: '1px solid var(--color-carbon-ink, #141716)',
-            borderRadius: 'var(--radius-xs, 2px)',
-            padding: '28px',
-            boxShadow: 'var(--shadow-ticket, 6px 6px 0px #141716)'
+            border: '1px solid #E2E8F0',
+            borderRadius: '4px',
+            padding: '24px',
+            maxWidth: '440px',
+            width: '100%',
+            margin: '0 auto',
+            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)'
           }}>
-
             {adminOrStaff ? (
-              // BẢNG THÔNG TIN QUẢN TRỊ VIÊN / NHÂN VIÊN
-              <div style={{ textAlign: 'center' }}>
-                <div style={{
-                  display: 'inline-block',
-                  border: '1px solid var(--color-carbon-ink, #141716)',
-                  backgroundColor: adminOrStaff.role === 'admin' ? '#FEF3C7' : '#E8F2EC',
-                  padding: '6px 14px',
-                  borderRadius: '2px',
-                  fontFamily: 'var(--font-mono, monospace)',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  textTransform: 'uppercase',
-                  marginBottom: '12px'
-                }}>
-                  {adminOrStaff.role === 'admin' ? '🛡️ BAN QUẢN TRỊ' : '📋 NHÂN VIÊN TRỰC BAN'}
-                </div>
-
-                <h3 style={{
-                  fontFamily: 'var(--font-editorial, serif)',
-                  fontSize: '24px',
-                  fontWeight: '700',
-                  color: 'var(--color-carbon-ink, #141716)',
-                  marginBottom: '4px'
-                }}>
-                  Kính chào, {adminOrStaff.full_name || adminOrStaff.username}!
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--color-ink-muted, #636664)', marginBottom: '22px' }}>
-                  Phiên trực ban: <b>{adminOrStaff.username}</b>
-                </p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {adminOrStaff.role === 'admin' && (
-                    <EditorialButton
-                      variant="gold"
-                      fullWidth
-                      onClick={() => navigate('/admin')}
-                    >
-                      ⚙️ Vào Phòng Điều Hành Quản Trị
-                    </EditorialButton>
-                  )}
-                  <EditorialButton
-                    variant="primary"
-                    fullWidth
-                    onClick={() => navigate('/staff')}
-                  >
-                    📋 Vào Bàn Lễ Tân & Quét Vé
-                  </EditorialButton>
-                  <EditorialButton
-                    variant="outline"
-                    fullWidth
-                    onClick={handleLogout}
-                    style={{ color: 'var(--color-crimson-red, #9E1B32)' }}
-                  >
-                    Đăng Xuất Phiên Trực Ban
-                  </EditorialButton>
-                </div>
-              </div>
-            ) : customer ? (
-              // BẢNG THẺ HỘI VIÊN ĐÃ ĐĂNG NHẬP
+              // BẢNG ĐIỀU HÀNH CHO ADMIN / STAFF
               <div>
                 <div style={{
-                  borderBottom: '2px dashed var(--color-carbon-ink, #141716)',
-                  paddingBottom: '14px',
-                  marginBottom: '16px',
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
+                  alignItems: 'center',
+                  gap: '12px',
+                  borderBottom: '1px solid #E2E8F0',
+                  paddingBottom: '14px',
+                  marginBottom: '16px'
                 }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '4px',
+                    backgroundColor: adminOrStaff.role === 'admin' ? '#FEF3C7' : '#F1F5F9',
+                    color: adminOrStaff.role === 'admin' ? '#B45309' : '#0F172A',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '800',
+                    fontSize: '16px'
+                  }}>
+                    {adminOrStaff.role === 'admin' ? 'ADM' : 'STF'}
+                  </div>
                   <div>
-                    <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-ink-muted, #636664)' }}>
-                      CLUB MEMBER PASS
-                    </div>
-                    <div style={{ fontFamily: 'var(--font-editorial, serif)', fontSize: '20px', fontWeight: '700', color: 'var(--color-racing-green, #073822)' }}>
-                      HỘI VIÊN CHÍNH THỨC
-                    </div>
-                  </div>
-                  <span className="club-stamp">OFFICIAL</span>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--color-ink-muted, #636664)' }}>Họ và tên cầu thủ:</div>
-                  <div style={{ fontFamily: 'var(--font-editorial, serif)', fontSize: '22px', fontWeight: '700' }}>
-                    {customer.full_name}
-                  </div>
-                  <div style={{ fontSize: '13px', fontFamily: 'var(--font-mono, monospace)', color: '#444', marginTop: '4px' }}>
-                    SĐT: <strong>{customer.phone}</strong>
+                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A' }}>
+                      {adminOrStaff.full_name || adminOrStaff.username}
+                    </h3>
+                    <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+                      Quyền: {adminOrStaff.role.toUpperCase()}
+                    </span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <EditorialButton
-                    variant="primary"
-                    fullWidth
-                    onClick={() => handleBookingRedirect()}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {adminOrStaff.role === 'admin' && (
+                    <button
+                      onClick={() => navigate('/admin')}
+                      style={{
+                        width: '100%',
+                        backgroundColor: '#0F172A',
+                        color: '#FFFFFF',
+                        padding: '10px',
+                        borderRadius: '4px',
+                        border: 'none',
+                        fontWeight: '600',
+                        fontSize: '13px'
+                      }}
+                    >
+                      Bảng Quản Trị Hệ Thống &rarr;
+                    </button>
+                  )}
+                  <button
+                    onClick={() => navigate('/staff')}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#F8F9FA',
+                      color: '#0F172A',
+                      padding: '10px',
+                      borderRadius: '4px',
+                      border: '1px solid #CBD5E1',
+                      fontWeight: '600',
+                      fontSize: '13px'
+                    }}
                   >
-                    ⚽ Chọn Ca & Đặt Sân Ngay
-                  </EditorialButton>
-                  <EditorialButton
-                    variant="outline"
-                    fullWidth
-                    onClick={() => navigate('/my-bookings')}
-                  >
-                    🎫 Xem Bộ Sưu Tập Vé Của Tôi
-                  </EditorialButton>
+                    Bàn Lễ Tân & Điều Sân &rarr;
+                  </button>
                   <button
                     onClick={handleLogout}
                     style={{
-                      background: 'none',
+                      width: '100%',
+                      backgroundColor: 'transparent',
+                      color: '#DC2626',
+                      padding: '8px',
+                      borderRadius: '4px',
                       border: 'none',
-                      color: 'var(--color-crimson-red, #9E1B32)',
                       fontSize: '12px',
-                      textDecoration: 'underline',
-                      marginTop: '6px',
-                      cursor: 'pointer'
+                      fontWeight: '600'
                     }}
                   >
-                    Đăng xuất khỏi tài khoản
+                    Đăng Xuất Tài Khoản
+                  </button>
+                </div>
+              </div>
+            ) : customer ? (
+              // THẺ HỘI VIÊN KHÁCH HÀNG
+              <div>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  borderBottom: '1px solid #E2E8F0',
+                  paddingBottom: '14px',
+                  marginBottom: '16px'
+                }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '4px',
+                    backgroundColor: '#ECFDF5',
+                    color: '#059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '800'
+                  }}>
+                    FC
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A' }}>
+                      {customer.full_name}
+                    </h3>
+                    <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+                      SĐT: {customer.phone}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <button
+                    onClick={() => handleBookingRedirect()}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#059669',
+                      color: '#FFFFFF',
+                      padding: '11px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      fontWeight: '700',
+                      fontSize: '13px'
+                    }}
+                  >
+                    Vào Bảng Đặt Sân Ngay &rarr;
+                  </button>
+                  <button
+                    onClick={() => navigate('/my-bookings')}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#F8F9FA',
+                      color: '#0F172A',
+                      padding: '10px',
+                      borderRadius: '4px',
+                      border: '1px solid #CBD5E1',
+                      fontWeight: '600',
+                      fontSize: '13px'
+                    }}
+                  >
+                    Xem Thẻ Vé Đã Đặt
+                  </button>
+                  <button
+                    onClick={handleLogout}
+                    style={{
+                      width: '100%',
+                      backgroundColor: 'transparent',
+                      color: '#DC2626',
+                      padding: '8px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      fontSize: '12px',
+                      fontWeight: '600'
+                    }}
+                  >
+                    Đăng Xuất
                   </button>
                 </div>
               </div>
             ) : (
-              // FORM SỔ ĐĂNG KÝ HỘI VIÊN (CHƯA ĐĂNG NHẬP)
+              // FORM ĐĂNG NHẬP / ĐĂNG KÝ PHẲNG THỤY SĨ
               <div>
+                {/* 2 TAB LỰA CHỌN PHẲNG */}
                 <div style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
-                  border: '1px solid var(--color-carbon-ink, #141716)',
-                  borderRadius: '2px',
-                  marginBottom: '18px',
-                  overflow: 'hidden'
+                  gap: '1px',
+                  backgroundColor: '#E2E8F0',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '4px',
+                  overflow: 'hidden',
+                  marginBottom: '18px'
                 }}>
                   <button
                     type="button"
                     onClick={() => { setAuthMode('login'); setAuthError(''); }}
                     style={{
+                      backgroundColor: authMode === 'login' ? '#FFFFFF' : '#F8F9FA',
+                      color: authMode === 'login' ? '#0F172A' : '#64748B',
+                      fontWeight: authMode === 'login' ? '700' : '500',
                       padding: '8px',
                       border: 'none',
-                      backgroundColor: authMode === 'login' ? 'var(--color-racing-green, #073822)' : '#FFFFFF',
-                      color: authMode === 'login' ? '#FFFFFF' : 'var(--color-carbon-ink, #141716)',
-                      fontFamily: 'var(--font-editorial, serif)',
-                      fontSize: '15px',
-                      fontWeight: '700',
-                      cursor: 'pointer'
+                      borderRadius: 0,
+                      fontSize: '13px'
                     }}
                   >
                     Đăng Nhập
@@ -444,46 +493,28 @@ function HomePage() {
                     type="button"
                     onClick={() => { setAuthMode('register'); setAuthError(''); }}
                     style={{
+                      backgroundColor: authMode === 'register' ? '#FFFFFF' : '#F8F9FA',
+                      color: authMode === 'register' ? '#0F172A' : '#64748B',
+                      fontWeight: authMode === 'register' ? '700' : '500',
                       padding: '8px',
                       border: 'none',
-                      backgroundColor: authMode === 'register' ? 'var(--color-racing-green, #073822)' : '#FFFFFF',
-                      color: authMode === 'register' ? '#FFFFFF' : 'var(--color-carbon-ink, #141716)',
-                      fontFamily: 'var(--font-editorial, serif)',
-                      fontSize: '15px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      borderLeft: '1px solid var(--color-carbon-ink, #141716)'
+                      borderRadius: 0,
+                      fontSize: '13px'
                     }}
                   >
-                    Gia Nhập
+                    Đăng Ký
                   </button>
-                </div>
-
-                <div style={{ marginBottom: '14px' }}>
-                  <h3 style={{
-                    fontFamily: 'var(--font-editorial, serif)',
-                    fontSize: '22px',
-                    fontWeight: '700',
-                    color: 'var(--color-racing-green, #073822)'
-                  }}>
-                    {authMode === 'login' ? 'Sổ Đăng Nhập Hội Viên' : 'Đăng Ký Thành Viên Mới'}
-                  </h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-ink-muted, #636664)', marginTop: '2px' }}>
-                    {authMode === 'login'
-                      ? 'Dành cho Cầu thủ, Huấn luyện viên & Ban quản trị'
-                      : 'Đăng ký trong 10 giây để giữ khung giờ vàng'}
-                  </p>
                 </div>
 
                 {authError && (
                   <div style={{
-                    backgroundColor: '#FEE2E2',
-                    border: '1px solid var(--color-crimson-red, #9E1B32)',
-                    color: 'var(--color-crimson-red, #9E1B32)',
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FEE2E2',
+                    color: '#DC2626',
                     padding: '8px 12px',
+                    borderRadius: '4px',
                     fontSize: '12px',
-                    borderRadius: '2px',
-                    marginBottom: '14px'
+                    marginBottom: '12px'
                   }}>
                     {authError}
                   </div>
@@ -492,37 +523,39 @@ function HomePage() {
                 <form onSubmit={handleAuthSubmit}>
                   {authMode === 'register' && (
                     <div style={{ marginBottom: '12px' }}>
-                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '4px' }}>
-                        Họ và tên cầu thủ:
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                        Họ và tên:
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Ví dụ: Nguyễn Văn Hải"
+                        placeholder="Ví dụ: Nguyễn Văn An"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', boxSizing: 'border-box' }}
                       />
                     </div>
                   )}
 
                   <div style={{ marginBottom: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '4px' }}>
-                      {authMode === 'login' ? 'Số điện thoại hoặc Tài khoản:' : 'Số điện thoại:'}
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                      {authMode === 'login' ? 'Số điện thoại hoặc Username:' : 'Số điện thoại:'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder={authMode === 'login' ? '0987654321 hoặc tên tài khoản...' : 'Ví dụ: 0987654321'}
+                      placeholder="0987654321..."
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      style={{ width: '100%' }}
+                      style={{ width: '100%', boxSizing: 'border-box' }}
                     />
                   </div>
 
                   <div style={{ marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <label style={{ fontSize: '12px', fontWeight: '700' }}>Mật khẩu:</label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
+                        Mật khẩu:
+                      </label>
                       {authMode === 'login' && (
                         <button
                           type="button"
@@ -530,12 +563,11 @@ function HomePage() {
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: 'var(--color-racing-green, #073822)',
+                            color: '#059669',
                             fontSize: '11px',
-                            fontWeight: '700',
-                            textDecoration: 'underline',
-                            cursor: 'pointer',
-                            padding: 0
+                            fontWeight: '600',
+                            padding: 0,
+                            cursor: 'pointer'
                           }}
                         >
                           Quên mật khẩu?
@@ -548,18 +580,28 @@ function HomePage() {
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      style={{ width: '100%' }}
+                      style={{ width: '100%', boxSizing: 'border-box' }}
                     />
                   </div>
 
-                  <EditorialButton
-                    variant="primary"
+                  <button
                     type="submit"
-                    fullWidth
                     disabled={authLoading}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#0F172A',
+                      color: '#FFFFFF',
+                      padding: '11px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      fontWeight: '700',
+                      fontSize: '13px',
+                      cursor: authLoading ? 'not-allowed' : 'pointer',
+                      opacity: authLoading ? 0.7 : 1
+                    }}
                   >
-                    {authLoading ? 'Đang xác thực...' : authMode === 'login' ? 'Đăng Nhập Ngay →' : 'Xác Nhận Đăng Ký →'}
-                  </EditorialButton>
+                    {authLoading ? 'Đang xác thực...' : authMode === 'login' ? 'Đăng Nhập Ngay' : 'Xác Nhận Đăng Ký'}
+                  </button>
                 </form>
               </div>
             )}
@@ -568,171 +610,122 @@ function HomePage() {
         </div>
       </section>
 
-      {/* ════════════════════════════════════════════════════════════════════
-          DANH MỤC CỤM SÂN: GAZETTE PITCH SHEET (ĐÁNH SỐ LA MÃ I, II, III)
-          ════════════════════════════════════════════════════════════════════ */}
-      <main id="pitch-catalog" style={{ maxWidth: '1360px', width: '100%', margin: '0 auto', padding: '50px 24px', flex: 1 }}>
-        <div style={{
-          borderBottom: '3px double var(--color-carbon-ink, #141716)',
-          paddingBottom: '16px',
-          marginBottom: '36px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
+      {/* DANH SÁCH CỤM SÂN (SWISS PITCH GRID) */}
+      <main style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '44px 24px', flex: 1 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '1px solid #E2E8F0', paddingBottom: '14px', marginBottom: '24px' }}>
           <div>
-            <div style={{
-              fontFamily: 'var(--font-mono, monospace)',
-              fontSize: '11px',
-              letterSpacing: '1px',
-              textTransform: 'uppercase',
-              color: 'var(--color-ink-muted, #636664)'
-            }}>
-              MỤC LỤC SÂN BÃI THI ĐẤU
-            </div>
-            <h2 style={{
-              fontFamily: 'var(--font-editorial, serif)',
-              fontSize: '36px',
-              fontWeight: '700',
-              color: 'var(--color-carbon-ink, #141716)',
-              margin: '4px 0 0 0'
-            }}>
-              Danh Mục Cụm Sân Bóng Đá Tiêu Chuẩn
+            <h2 style={{ fontSize: '24px', fontWeight: '800', letterSpacing: '-0.5px', color: '#0F172A', margin: 0 }}>
+              Danh Mục Sân Bóng
             </h2>
+            <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
+              Toàn bộ cụm sân được bảo dưỡng cỏ nhân tạo và dàn đèn định kỳ hàng tuần.
+            </p>
           </div>
-
-          <div style={{ fontSize: '13px', color: 'var(--color-ink-muted, #636664)', fontStyle: 'italic' }}>
-            Tổng số: <strong>{pitches.length} sân thi đấu</strong> sẵn sàng đón các đội bóng
-          </div>
+          <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', color: '#059669', fontWeight: '700' }}>
+            ● {pitches.length} CỤM SÂN KHẢ DỤNG
+          </span>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', fontFamily: 'var(--font-editorial, serif)', fontSize: '20px' }}>
-            Đang tải dữ liệu cụm sân từ sổ lưu trữ...
-          </div>
+          <p style={{ textAlign: 'center', padding: '40px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+            Đang tải dữ liệu cụm sân...
+          </p>
         ) : (
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-            gap: '28px'
+            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            gap: '20px'
           }}>
-            {pitches.map((p, idx) => (
+            {pitches.map(p => (
               <div
                 key={p.id}
                 style={{
                   backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--color-carbon-ink, #141716)',
-                  borderRadius: 'var(--radius-xs, 2px)',
-                  boxShadow: 'var(--shadow-card, 4px 4px 0px rgba(20, 23, 22, 0.12))',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '4px',
+                  overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
-                  overflow: 'hidden'
+                  transition: 'border-color 0.15s ease'
                 }}
               >
-                {/* ẢNH SÂN VỚI TỈ LỆ 16:9 */}
-                <div style={{ position: 'relative', width: '100%', height: '210px', backgroundColor: '#073822' }}>
+                <div style={{ position: 'relative', width: '100%', height: '170px', backgroundColor: '#F1F5F9' }}>
                   <img
                     src={p.avatar_url}
                     alt={p.name}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      display: 'block'
-                    }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                  <div style={{
+                  <span style={{
                     position: 'absolute',
-                    top: '12px',
-                    left: '12px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--color-carbon-ink, #141716)',
-                    padding: '3px 8px',
-                    fontFamily: 'var(--font-mono, monospace)',
+                    top: '10px',
+                    left: '10px',
+                    backgroundColor: '#0F172A',
+                    color: '#FFFFFF',
                     fontSize: '11px',
-                    fontWeight: '700'
+                    fontWeight: '700',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    padding: '2px 8px',
+                    borderRadius: '2px'
                   }}>
-                    SÂN {toRoman(idx + 1)}
-                  </div>
-                  <div style={{
-                    position: 'absolute',
-                    bottom: '12px',
-                    right: '12px'
-                  }}>
-                    <EditorialBadge type="available">
-                      {p.type}
-                    </EditorialBadge>
-                  </div>
+                    {p.type}
+                  </span>
                 </div>
 
-                {/* THÂN THẺ SÂN */}
-                <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  <h3 style={{
-                    fontFamily: 'var(--font-editorial, serif)',
-                    fontSize: '24px',
-                    fontWeight: '700',
-                    color: 'var(--color-carbon-ink, #141716)',
-                    margin: '0 0 8px 0'
-                  }}>
-                    {p.name}
-                  </h3>
-
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'baseline',
-                    gap: '6px',
-                    marginBottom: '12px'
-                  }}>
-                    <span style={{
+                <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div>
+                    <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0F172A', marginBottom: '6px' }}>
+                      {p.name}
+                    </h3>
+                    <div style={{
                       fontFamily: 'var(--font-mono, monospace)',
-                      fontSize: '20px',
+                      fontSize: '16px',
                       fontWeight: '700',
-                      color: 'var(--color-racing-green, #073822)'
+                      color: '#059669',
+                      marginBottom: '8px'
                     }}>
-                      {Number(p.price_default).toLocaleString('vi-VN')} VNĐ
-                    </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-ink-muted, #636664)' }}>
-                      / ca đá tiêu chuẩn
-                    </span>
-                  </div>
+                      {Number(p.price_default).toLocaleString('vi-VN')} đ
+                      <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 'normal' }}> / ca</span>
+                    </div>
 
-                  <div
-                    onClick={() => setSelectedPitchDetailId(p.id)}
-                    style={{
-                      fontSize: '13px',
-                      color: 'var(--color-ink-muted, #636664)',
-                      marginBottom: '20px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <span>⭐ {p.average_rating} ({p.total_reviews} lượt đánh giá)</span>
-                    <span>•</span>
-                    <span style={{ color: 'var(--color-racing-green, #073822)', textDecoration: 'underline', fontWeight: '600' }}>
-                      Xem chi tiết sân
-                    </span>
-                  </div>
-
-                  {/* NÚT THAO TÁC CỦA THẺ SÂN */}
-                  <div style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '10px' }}>
-                    <EditorialButton
-                      variant="outline"
+                    <div
                       onClick={() => setSelectedPitchDetailId(p.id)}
-                      style={{ fontSize: '13px', padding: '8px' }}
+                      style={{ fontSize: '12px', color: '#64748B', marginBottom: '14px', cursor: 'pointer' }}
                     >
-                      🔍 Xem Ảnh Sân
-                    </EditorialButton>
-                    <EditorialButton
-                      variant="primary"
+                      ⭐ {p.average_rating} ({p.total_reviews} đánh giá) • <span style={{ color: '#0F172A', textDecoration: 'underline' }}>Xem thông số</span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPitchDetailId(p.id)}
+                      style={{
+                        backgroundColor: '#F8F9FA',
+                        color: '#0F172A',
+                        border: '1px solid #E2E8F0',
+                        padding: '9px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: '600'
+                      }}
+                    >
+                      Chi Tiết
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleBookingRedirect(p.id)}
-                      style={{ fontSize: '13px', padding: '8px' }}
+                      style={{
+                        backgroundColor: '#0F172A',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        padding: '9px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: '700'
+                      }}
                     >
-                      ⚽ Đặt Sân Này →
-                    </EditorialButton>
+                      Đặt Sân
+                    </button>
                   </div>
                 </div>
               </div>
@@ -740,50 +733,41 @@ function HomePage() {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════
-            BẢNG KÊ TIẾP TẾ PHÒNG THAY ĐỒ: LOCKER ROOM SUPPLIES LEDGER
-            ════════════════════════════════════════════════════════════════════ */}
-        <section style={{ marginTop: '60px' }}>
+        {/* QUẦY DỊCH VỤ & TIỆN ÍCH THỂ THAO ĐA DẠNG */}
+        <section style={{ marginTop: '56px' }}>
           <div style={{
             backgroundColor: '#FFFFFF',
-            border: '1px solid var(--color-carbon-ink, #141716)',
-            borderRadius: 'var(--radius-xs, 2px)',
-            padding: '28px',
-            boxShadow: 'var(--shadow-card, 4px 4px 0px rgba(20, 23, 22, 0.12))'
+            border: '1px solid #E2E8F0',
+            borderRadius: '4px',
+            padding: '24px'
           }}>
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: '16px',
-              borderBottom: '2px dashed var(--color-carbon-ink, #141716)',
+              gap: '14px',
+              borderBottom: '1px solid #E2E8F0',
               paddingBottom: '16px',
-              marginBottom: '20px'
+              marginBottom: '18px'
             }}>
               <div>
-                <h3 style={{
-                  fontFamily: 'var(--font-editorial, serif)',
-                  fontSize: '26px',
-                  fontWeight: '700',
-                  color: 'var(--color-racing-green, #073822)',
-                  margin: '0 0 4px 0'
-                }}>
-                  🥤 Bảng Kê Tiếp Tế Phòng Thay Đồ & Tiện Ích Sân Cỏ
+                <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                  Bảng Giá Dịch Vụ & Tiện Ích Tại Sân
                 </h3>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-ink-muted, #636664)', fontStyle: 'italic' }}>
-                  Phục vụ đầy đủ nước khoáng, trang thiết bị thi đấu, áo bib chia đội và dịch vụ trọng tài chuyên nghiệp.
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748B' }}>
+                  Nước uống bù khoáng, áo bib thi đấu và dịch vụ tổ chức giải đấu.
                 </p>
               </div>
 
-              {/* CÁC TAB LỌC PHONG CÁCH TEM BÁO */}
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {/* TABS LỌC THỤY SĨ */}
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                 {[
                   { id: 'all', label: `Tất Cả (${services.length})` },
-                  { id: 'rental', label: '🎽 Dụng Cụ Thuê' },
-                  { id: 'fnb', label: '🥤 Nước Giải Khát' },
-                  { id: 'medical', label: '🩹 Y Tế Sân Cỏ' },
-                  { id: 'event', label: '🏆 Trọng Tài & Sự Kiện' }
+                  { id: 'rental', label: 'Dụng Cụ Thuê' },
+                  { id: 'fnb', label: 'Ăn Uống' },
+                  { id: 'medical', label: 'Y Tế' },
+                  { id: 'event', label: 'Trọng Tài' }
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -791,15 +775,13 @@ function HomePage() {
                     onClick={() => setServiceTab(tab.id)}
                     style={{
                       padding: '5px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid var(--color-carbon-ink, #141716)',
-                      backgroundColor: serviceTab === tab.id ? 'var(--color-racing-green, #073822)' : '#FFFFFF',
-                      color: serviceTab === tab.id ? '#FFFFFF' : 'var(--color-carbon-ink, #141716)',
-                      fontFamily: 'var(--font-editorial, serif)',
-                      fontSize: '13px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      boxShadow: serviceTab === tab.id ? '2px 2px 0px var(--color-carbon-ink, #141716)' : 'none'
+                      borderRadius: '4px',
+                      border: '1px solid',
+                      borderColor: serviceTab === tab.id ? '#0F172A' : '#E2E8F0',
+                      backgroundColor: serviceTab === tab.id ? '#0F172A' : '#FFFFFF',
+                      color: serviceTab === tab.id ? '#FFFFFF' : '#475569',
+                      fontWeight: serviceTab === tab.id ? '700' : '500',
+                      fontSize: '12px'
                     }}
                   >
                     {tab.label}
@@ -808,26 +790,14 @@ function HomePage() {
               </div>
             </div>
 
-            {/* BẢNG DỮ LIỆU KẺ MỰC CHUẨN ẤN PHẨM */}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-                fontSize: '14px'
-              }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
-                  <tr style={{
-                    borderBottom: '2px solid var(--color-carbon-ink, #141716)',
-                    backgroundColor: '#FAF9F5',
-                    fontFamily: 'var(--font-mono, monospace)',
-                    fontSize: '12px',
-                    textTransform: 'uppercase'
-                  }}>
-                    <th style={{ padding: '12px 14px' }}>Tên Dịch Vụ / Tiện Ích</th>
-                    <th style={{ padding: '12px 14px' }}>Phân Loại</th>
-                    <th style={{ padding: '12px 14px' }}>Đơn Vị Tính</th>
-                    <th style={{ padding: '12px 14px' }}>Đơn Giá Niêm Yết</th>
+                  <tr style={{ backgroundColor: '#F8F9FA', borderBottom: '1px solid #E2E8F0', textAlign: 'left' }}>
+                    <th style={{ padding: '10px 14px', fontWeight: '700', color: '#0F172A' }}>Dịch Vụ</th>
+                    <th style={{ padding: '10px 14px', fontWeight: '700', color: '#0F172A' }}>Phân Loại</th>
+                    <th style={{ padding: '10px 14px', fontWeight: '700', color: '#0F172A' }}>Đơn Vị</th>
+                    <th style={{ padding: '10px 14px', fontWeight: '700', color: '#0F172A' }}>Đơn Giá Niêm Yết</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -838,24 +808,12 @@ function HomePage() {
                       return s.category === serviceTab;
                     })
                     .map(s => (
-                      <tr key={s.id} style={{ borderBottom: '1px solid rgba(20, 23, 22, 0.1)' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: '700' }}>{s.name}</td>
-                        <td style={{ padding: '12px 14px' }}>
-                          {s.category === 'rental' && <EditorialBadge type="available">🎽 Dụng Cụ Thuê</EditorialBadge>}
-                          {(s.category === 'fnb' || s.category === 'drink' || s.category === 'snack') && (
-                            <EditorialBadge type="available">🥤 Ăn Uống & Giải Khát</EditorialBadge>
-                          )}
-                          {s.category === 'medical' && <EditorialBadge type="danger">🩹 Y Tế Sân Cỏ</EditorialBadge>}
-                          {s.category === 'event' && <EditorialBadge type="gold">🏆 Trọng Tài & Sự Kiện</EditorialBadge>}
-                          {!['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category) && (
-                            <span style={{ fontSize: '12px', color: '#666' }}>{s.category}</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)' }}>
-                          <code>{s.unit}</code>
-                        </td>
-                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)', fontWeight: '700', color: 'var(--color-racing-green, #073822)' }}>
-                          {Number(s.price).toLocaleString('vi-VN')} VNĐ
+                      <tr key={s.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                        <td style={{ padding: '12px 14px', fontWeight: '600' }}>{s.name}</td>
+                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{s.category}</td>
+                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)' }}>{s.unit}</td>
+                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)', fontWeight: '700', color: '#059669' }}>
+                          {Number(s.price).toLocaleString('vi-VN')} đ
                         </td>
                       </tr>
                     ))}
@@ -866,42 +824,22 @@ function HomePage() {
         </section>
       </main>
 
-      {/* ════════════════════════════════════════════════════════════════════
-          FOOTER: DẤU ẤN CÂU LẠC BỘ BÓNG ĐÁ TRUYỀN THỐNG
-          ════════════════════════════════════════════════════════════════════ */}
+      {/* FOOTER TỐI GIẢN */}
       <footer style={{
-        backgroundColor: '#052A19',
-        color: '#E8F2EC',
-        borderTop: '3px double var(--color-carbon-ink, #141716)',
-        padding: '36px 24px',
-        textAlign: 'center'
+        backgroundColor: '#F8F9FA',
+        borderTop: '1px solid #E2E8F0',
+        padding: '24px',
+        textAlign: 'center',
+        fontSize: '12px',
+        color: '#64748B'
       }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <div style={{
-            fontFamily: 'var(--font-editorial, serif)',
-            fontSize: '24px',
-            fontWeight: '700',
-            letterSpacing: '1px',
-            color: '#FFFFFF',
-            marginBottom: '8px'
-          }}>
-            SÂN BÓNG XANH FOOTBALL CLUB • TIÊU CHUẨN 2026
-          </div>
-          <p style={{ fontSize: '13px', color: '#9FB5A9', maxWidth: '600px', margin: '0 auto 16px auto', lineHeight: '1.6' }}>
-            Hệ thống sân cỏ nhân tạo cao cấp phục vụ cộng đồng bóng đá phong trào. Hoạt động 06:00 đến 23:00 tất cả các ngày trong tuần.
-          </p>
-          <div style={{
-            fontFamily: 'var(--font-mono, monospace)',
-            fontSize: '11px',
-            letterSpacing: '1px',
-            color: 'var(--color-trophy-gold, #C28E25)'
-          }}>
-            © 2026 SÂN BÓNG XANH. ALL RIGHTS RESERVED. POWERED BY EDITORIAL FOOTBALL CLUB ENGINE.
-          </div>
+        <div style={{ fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+          SÂN BÓNG XANH — HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN FIFA
         </div>
+        <div>Nền tảng công nghệ quản lý sân bóng đá thông minh thế hệ mới</div>
       </footer>
 
-      {/* POPUP XEM CHI TIẾT SÂN, ẢNH GÓC SÂN & ĐÁNH GIÁ */}
+      {/* POPUP XEM CHI TIẾT SÂN */}
       <PitchDetailModal
         pitchId={selectedPitchDetailId}
         isOpen={Boolean(selectedPitchDetailId)}
@@ -909,7 +847,7 @@ function HomePage() {
         onBookPitch={(id) => handleBookingRedirect(id)}
       />
 
-      {/* MODAL QUÊN MẬT KHẨU BẰNG MÃ OTP (PHASE 13) */}
+      {/* MODAL QUÊN MẬT KHẨU OTP */}
       <ForgotPasswordModal
         isOpen={showForgotModal}
         onClose={() => setShowForgotModal(false)}

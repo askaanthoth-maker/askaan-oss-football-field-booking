@@ -6,8 +6,6 @@ import PitchDetailModal from '../components/PitchDetailModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
-import EditorialBadge from '../components/common/EditorialBadge';
-import EditorialButton from '../components/common/EditorialButton';
 
 function CustomerBookingPage() {
   const navigate = useNavigate();
@@ -21,7 +19,6 @@ function CustomerBookingPage() {
   const [loading, setLoading] = useState(false);
   const [selectedDetailPitchId, setSelectedDetailPitchId] = useState(null);
 
-  // Lấy tên Thứ trong tuần theo ngày YYYY-MM-DD
   const getDayOfWeekName = (dateStr) => {
     if (!dateStr) return '';
     const d = new Date(dateStr + 'T00:00:00');
@@ -29,7 +26,6 @@ function CustomerBookingPage() {
     return daysMap[d.getDay()];
   };
 
-  // Định dạng ngày hiển thị DD/MM/YYYY
   const formatDisplayDate = (dateStr) => {
     if (!dateStr) return '';
     const [yyyy, mm, dd] = dateStr.split('-');
@@ -46,9 +42,9 @@ function CustomerBookingPage() {
     duration: 60
   });
 
-  // Quản lý Tiện Ích & Dịch Vụ đính kèm đơn đặt sân (Phase 16)
+  // Quản lý Tiện Ích & Dịch Vụ đính kèm đơn đặt sân
   const [availableServices, setAvailableServices] = useState([]);
-  const [selectedServices, setSelectedServices] = useState({}); // { [serviceId]: quantity }
+  const [selectedServices, setSelectedServices] = useState({});
   const [serviceCategory, setServiceCategory] = useState('all');
   const [isServicesOpen, setIsServicesOpen] = useState(true);
 
@@ -108,13 +104,12 @@ function CustomerBookingPage() {
     note: ''
   });
 
-  const { socket, isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
+  const { isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
 
   useEffect(() => {
     fetchAvailability();
     subscribeDate(selectedDate);
 
-    // Lắng nghe biến động Real-time qua WebSocket từ Server
     const handleBookingCreated = (data) => {
       console.log('📡 [REAL-TIME] Đơn đặt mới:', data);
       fetchAvailability();
@@ -176,166 +171,258 @@ function CustomerBookingPage() {
       off('slot_locked', handleSlotLocked);
       off('slot_unlocked', handleSlotUnlocked);
     };
-  }, [selectedDate]);
+  }, [selectedDate, isConnected]);
 
   const fetchAvailability = async () => {
     try {
       setLoading(true);
-      const [resMatrix, resRules] = await Promise.all([
-        axiosClient.get(`/bookings/availability?date=${selectedDate}`),
-        axiosClient.get('/bookings/rules')
-      ]);
-
-      if (resMatrix.data.success) {
-        setMatrixData(resMatrix.data.data);
-      }
-      if (resRules.data.success) {
-        setRules(resRules.data.data);
+      const res = await axiosClient.get(`/bookings/check-availability?date=${selectedDate}`);
+      if (res.data.success) {
+        setMatrixData(res.data.data);
+        setRules(res.data.rules || []);
       }
     } catch (err) {
-      console.error('Lỗi khi tải ma trận sân:', err);
+      await showAlert({
+        title: 'Lỗi tải lịch sân',
+        message: err.response?.data?.message || err.message,
+        type: 'danger'
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const calculateEndTime = (startStr, durationMinutes) => {
+  const calculateEndTime = (startStr, durationMin) => {
     const [h, m] = startStr.split(':').map(Number);
-    const totalMinutes = h * 60 + m + Number(durationMinutes);
-    const endH = Math.floor(totalMinutes / 60);
-    const endM = totalMinutes % 60;
-    return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+    const totalMinutes = h * 60 + m + Number(durationMin);
+    const endH = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+    const endM = String(totalMinutes % 60).padStart(2, '0');
+    return `${endH}:${endM}`;
   };
 
-  const openBookingModal = (pitch, initialSlot) => {
-    const defaultDuration = 60;
-    const computedEnd = calculateEndTime(initialSlot.start_time.slice(0, 5), defaultDuration);
+  const getEstimatedPrice = () => {
+    if (!bookingModal.pitchPrice) return { total: 0, shiftName: '' };
 
-    holdSlot({
-      pitch_id: pitch.pitch_id,
-      booking_date: selectedDate,
-      start_time: `${initialSlot.start_time.slice(0, 5)}:00`,
-      end_time: `${computedEnd}:00`
-    });
+    const [h, m] = bookingModal.startTime.split(':').map(Number);
+    const startMin = h * 60 + m;
+    const endMin = startMin + Number(bookingModal.duration);
+    const pricePer30Min = Number(bookingModal.pitchPrice) / 2;
 
+    let isWeekend = false;
+    if (selectedDate) {
+      const [y, mon, d] = selectedDate.split('-').map(Number);
+      const dt = new Date(y, mon - 1, d);
+      const day = dt.getDay();
+      isWeekend = (day === 0 || day === 6);
+    }
+
+    let total = 0;
+    const shiftsUsed = new Set();
+    const multipliersUsed = [];
+
+    let cur = startMin;
+    while (cur < endMin) {
+      const curH = String(Math.floor(cur / 60)).padStart(2, '0');
+      const curM = String(cur % 60).padStart(2, '0');
+      const timeStr = `${curH}:${curM}:00`;
+
+      const matchedRule = rules.find(r => timeStr >= r.start_time && timeStr < r.end_time);
+      let multiplier = 1.0;
+      if (matchedRule) {
+        multiplier = isWeekend && matchedRule.weekend_multiplier !== undefined && matchedRule.weekend_multiplier !== null
+          ? Number(matchedRule.weekend_multiplier)
+          : Number(matchedRule.price_multiplier);
+        shiftsUsed.add(matchedRule.shift_name);
+      }
+      multipliersUsed.push(multiplier);
+      total += pricePer30Min * multiplier;
+      cur += 30;
+    }
+
+    const shiftName = Array.from(shiftsUsed).join(' + ') || 'Tiêu chuẩn';
+    const distinctMultipliers = Array.from(new Set(multipliersUsed)).map(m => `x${m}`).join(', ');
+
+    return {
+      total: Math.round(total),
+      shiftName,
+      isWeekend,
+      multiplierText: distinctMultipliers || 'x1'
+    };
+  };
+
+  const isTimeInPast = (dateStr, timeStr) => {
+    if (!dateStr || !timeStr) return false;
+    const [h, m] = timeStr.slice(0, 5).split(':').map(Number);
+    const [y, mon, d] = dateStr.split('-').map(Number);
+    const target = new Date(y, mon - 1, d, h, m, 0);
+    return target < new Date();
+  };
+
+  const startOptions = [
+    '05:00', '05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00',
+    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00',
+    '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'
+  ];
+
+  const formatTimeWithSeconds = (t) => {
+    if (!t) return '';
+    const parts = String(t).trim().split(':');
+    const h = parts[0].padStart(2, '0');
+    const m = parts[1].padStart(2, '0');
+    return `${h}:${m}:00`;
+  };
+
+  const handleOpenBookingModal = async (pitch, startSlotTime = '18:00') => {
+    if (pitch.pitch_status === 'maintenance') {
+      await showAlert({
+        title: 'Sân đang bảo trì',
+        message: 'Sân này đang trong quá trình bảo dưỡng mặt cỏ, quý khách vui lòng chọn sân khác!',
+        type: 'warning'
+      });
+      return;
+    }
+
+    const token = localStorage.getItem('customer_token');
+    if (!token) {
+      await showAlert({
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập tài khoản Khách hàng để thực hiện đặt sân trực tuyến!',
+        type: 'warning'
+      });
+      navigate('/');
+      return;
+    }
+
+    let initialTime = startSlotTime.slice(0, 5);
+    if (isTimeInPast(selectedDate, initialTime)) {
+      const nextAvailable = startOptions.find(t => !isTimeInPast(selectedDate, t));
+      if (!nextAvailable) {
+        await showAlert({
+          title: 'Khung giờ đã qua',
+          message: 'Tất cả khung giờ của ngày hôm nay đều đã kết thúc trong quá khứ. Quý khách vui lòng chọn ngày tiếp theo!',
+          type: 'info'
+        });
+        return;
+      }
+      initialTime = nextAvailable;
+    }
+
+    const cleanStart = formatTimeWithSeconds(initialTime);
+    const start5 = cleanStart.substring(0, 5);
+    const initialEndTime = calculateEndTime(start5, 60);
+
+    setSelectedServices({});
+    setIsServicesOpen(true);
     setBookingModal({
       isOpen: true,
       pitchId: pitch.pitch_id,
       pitchName: pitch.pitch_name,
       pitchPrice: pitch.price_default,
-      startTime: initialSlot.start_time.slice(0, 5),
-      duration: defaultDuration
+      startTime: start5,
+      duration: 60
+    });
+
+    holdSlot({
+      pitch_id: pitch.pitch_id,
+      date: selectedDate,
+      start_time: cleanStart,
+      end_time: formatTimeWithSeconds(initialEndTime)
     });
   };
 
-  const closeBookingModal = () => {
-    if (bookingModal.pitchId) {
-      const computedEnd = calculateEndTime(bookingModal.startTime, bookingModal.duration);
-      releaseSlot({
-        pitch_id: bookingModal.pitchId,
-        booking_date: selectedDate,
-        start_time: `${bookingModal.startTime}:00`,
-        end_time: `${computedEnd}:00`
-      });
-    }
-    setBookingModal({ ...bookingModal, isOpen: false });
-  };
+  const handleDurationChange = (newDur) => {
+    const dur = Number(newDur);
+    setBookingModal(prev => {
+      const oldDur = prev.duration;
+      const updated = { ...prev, duration: dur };
+      if (prev.isOpen && prev.pitchId) {
+        const cleanStart = formatTimeWithSeconds(prev.startTime);
+        const newEndTime = calculateEndTime(prev.startTime, dur);
 
-  const handleChangeDuration = (newDuration) => {
-    if (bookingModal.pitchId) {
-      const oldEnd = calculateEndTime(bookingModal.startTime, bookingModal.duration);
-      releaseSlot({
-        pitch_id: bookingModal.pitchId,
-        booking_date: selectedDate,
-        start_time: `${bookingModal.startTime}:00`,
-        end_time: `${oldEnd}:00`
-      });
+        if (dur < oldDur) {
+          const oldEndTime = calculateEndTime(prev.startTime, oldDur);
+          const cleanOldEnd = formatTimeWithSeconds(oldEndTime);
+          const cleanNewEnd = formatTimeWithSeconds(newEndTime);
+          setMatrixData(matrixPrev => matrixPrev.map(pitch => {
+            if (pitch.pitch_id !== Number(prev.pitchId)) return pitch;
+            return {
+              ...pitch,
+              slots: pitch.slots.map(s => {
+                if (s.start_time >= cleanNewEnd && s.end_time <= cleanOldEnd) {
+                  return { ...s, is_locked: false, hold_until: null };
+                }
+                return s;
+              })
+            };
+          }));
+        }
 
-      const newEnd = calculateEndTime(bookingModal.startTime, newDuration);
-      holdSlot({
-        pitch_id: bookingModal.pitchId,
-        booking_date: selectedDate,
-        start_time: `${bookingModal.startTime}:00`,
-        end_time: `${newEnd}:00`
-      });
-    }
-
-    setBookingModal({
-      ...bookingModal,
-      duration: newDuration
-    });
-  };
-
-  const getEstimatedPrice = () => {
-    if (!bookingModal.pitchPrice) return { total: 0, steps: [] };
-
-    const startH = parseInt(bookingModal.startTime.split(':')[0], 10);
-    const startM = parseInt(bookingModal.startTime.split(':')[1], 10);
-    const totalMinutes = Number(bookingModal.duration);
-    const stepCount = Math.floor(totalMinutes / 30);
-    const baseStepPrice = (bookingModal.pitchPrice / 2);
-
-    const checkDate = new Date(selectedDate + 'T00:00:00');
-    const dayOfWeek = checkDate.getDay();
-    const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
-
-    let totalPrice = 0;
-    const steps = [];
-
-    for (let i = 0; i < stepCount; i++) {
-      const currentStepStart = startH * 60 + startM + i * 30;
-      const stepH = Math.floor(currentStepStart / 60);
-      const stepM = currentStepStart % 60;
-      const stepTimeStr = `${String(stepH).padStart(2, '0')}:${String(stepM).padStart(2, '0')}:00`;
-
-      let matchedRule = rules.find(r => r.start_time <= stepTimeStr && r.end_time > stepTimeStr);
-      let multiplier = 1.0;
-      let ruleName = 'Giá gốc tiêu chuẩn';
-
-      if (matchedRule) {
-        multiplier = isWeekend && matchedRule.weekend_multiplier !== undefined && matchedRule.weekend_multiplier !== null
-          ? Number(matchedRule.weekend_multiplier)
-          : Number(matchedRule.price_multiplier);
-        ruleName = matchedRule.shift_name;
+        holdSlot({
+          pitch_id: prev.pitchId,
+          date: selectedDate,
+          start_time: cleanStart,
+          end_time: formatTimeWithSeconds(newEndTime)
+        });
       }
+      return updated;
+    });
+  };
 
-      const stepPrice = baseStepPrice * multiplier;
-      totalPrice += stepPrice;
-      steps.push({
-        time: `${String(stepH).padStart(2, '0')}:${String(stepM).padStart(2, '0')}`,
-        multiplier,
-        ruleName,
-        price: stepPrice
+  const handleStartTimeChange = (newStart) => {
+    setBookingModal(prev => {
+      const updated = { ...prev, startTime: newStart };
+      if (prev.isOpen && prev.pitchId) {
+        const cleanStart = formatTimeWithSeconds(newStart);
+        const newEndTime = calculateEndTime(newStart, prev.duration);
+        holdSlot({
+          pitch_id: prev.pitchId,
+          date: selectedDate,
+          start_time: cleanStart,
+          end_time: formatTimeWithSeconds(newEndTime)
+        });
+      }
+      return updated;
+    });
+  };
+
+  const handleCloseBookingModal = () => {
+    if (bookingModal.isOpen && bookingModal.pitchId) {
+      releaseSlot({
+        pitch_id: bookingModal.pitchId,
+        date: selectedDate,
+        start_time: formatTimeWithSeconds(bookingModal.startTime),
+        release_all: true
       });
     }
-
-    return { total: totalPrice, steps };
+    setSelectedServices({});
+    setBookingModal({ ...bookingModal, isOpen: false });
   };
 
   const validateBooking = () => {
     if (!bookingModal.isOpen) return { isValid: true };
 
-    const selectedDateTimeStr = `${selectedDate}T${bookingModal.startTime}:00`;
-    const selectedDateTime = new Date(selectedDateTimeStr);
-    const now = new Date();
+    const endTime = calculateEndTime(bookingModal.startTime, bookingModal.duration);
+    const [startH, startM] = bookingModal.startTime.split(':').map(Number);
+    const [endH, endM] = endTime.split(':').map(Number);
+    const startMin = startH * 60 + startM;
+    const endMin = endH * 60 + endM;
 
-    if (selectedDateTime < now) {
+    const [bYear, bMonth, bDay] = selectedDate.split('-').map(Number);
+    const bookingDateTime = new Date(bYear, bMonth - 1, bDay, startH, startM, 0);
+    const now = new Date();
+    if (bookingDateTime < now) {
       return {
         isValid: false,
         code: 'BR-BOOKING-01',
-        message: '[BR-BOOKING-01] Không thể đặt sân trong quá khứ. Vui lòng chọn khung giờ tương lai.'
+        message: '[BR-BOOKING-01] Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
       };
     }
 
-    const [sH, sM] = bookingModal.startTime.split(':').map(Number);
-    const startMin = sH * 60 + sM;
-    const endMin = startMin + Number(bookingModal.duration);
-
-    if (startMin % 30 !== 0 || Number(bookingModal.duration) % 30 !== 0) {
+    if (startMin >= endMin) {
       return {
         isValid: false,
-        code: 'BR-BOOKING-STEP',
-        message: '[BR-BOOKING-STEP] Khung giờ đặt sân phải có bước nhảy chia hết cho 30 phút.'
+        code: 'BR-BOOKING-02',
+        message: '[BR-BOOKING-02] Giờ bắt đầu (start_time) phải nhỏ hơn giờ kết thúc (end_time).'
       };
     }
 
@@ -424,11 +511,11 @@ function CustomerBookingPage() {
         const pitchName = bookingModal.pitchName || 'Sân bóng';
 
         const createMatch = await confirm({
-          title: '🎉 Đặt sân thành công! Bạn có muốn tìm đối thủ?',
+          title: 'Đặt sân thành công! Bạn có muốn tìm đối thủ?',
           message: `Ca đá của bạn: ${bookingModal.startTime} - ${endTime} tại ${pitchName}.\nTổng thanh toán: ${confirmedTotal.toLocaleString('vi-VN')} đ.\n\nBạn chưa có đội đá cùng? Bấm "Tạo Kèo Tìm Đối" để đưa ca này lên Bảng Tin Ghép Trận ngay!`,
           type: 'success',
-          confirmText: '🤝 Tạo Kèo Tìm Đối',
-          cancelText: '📋 Xem Vé Của Tôi',
+          confirmText: 'Tạo Kèo Tìm Đối',
+          cancelText: 'Xem Lịch Sử Đơn',
         });
 
         if (createMatch) {
@@ -450,282 +537,232 @@ function CustomerBookingPage() {
   const grandTotal = (estimated.total || 0) + totalServiceCost;
 
   return (
-    <div style={{ backgroundColor: 'var(--color-paper-base, #F6F4EE)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', color: '#0F172A', fontFamily: 'var(--font-sans, sans-serif)' }}>
       <Navbar />
 
-      <main style={{ maxWidth: '1360px', width: '100%', margin: '0 auto', padding: '36px 24px', flex: 1 }}>
-
-        {/* ════════════════════════════════════════════════════════════════════
-            BẢNG QUY ĐỊNH HỆ SỐ GIÁ KHUNG GIỜ (EDITORIAL SHIFT MATRIX)
-            ════════════════════════════════════════════════════════════════════ */}
+      <main style={{ maxWidth: '1360px', width: '100%', margin: '0 auto', padding: '28px 20px', flex: 1 }}>
+        {/* BẢNG QUY ĐỊNH KHUNG GIỜ VÀ HỆ SỐ GIÁ (SWISS RULES GRID) */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-          gap: '16px',
-          marginBottom: '28px'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '12px',
+          marginBottom: '20px'
         }}>
           {rules.map((r, idx) => (
             <div
               key={idx}
               style={{
                 backgroundColor: '#FFFFFF',
-                border: '1px solid var(--color-carbon-ink, #141716)',
-                borderRadius: 'var(--radius-xs, 2px)',
-                padding: '16px',
-                boxShadow: 'var(--shadow-card, 4px 4px 0px rgba(20, 23, 22, 0.08))'
+                border: '1px solid #E2E8F0',
+                borderRadius: '4px',
+                padding: '14px',
+                fontSize: '13px'
               }}
             >
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                borderBottom: '1px solid rgba(20, 23, 22, 0.1)',
-                paddingBottom: '8px',
-                marginBottom: '8px'
-              }}>
-                <span style={{
-                  fontFamily: 'var(--font-editorial, serif)',
-                  fontSize: '17px',
-                  fontWeight: '700',
-                  color: 'var(--color-racing-green, #073822)'
-                }}>
-                  {r.shift_name}
-                </span>
-                <span style={{
-                  fontFamily: 'var(--font-mono, monospace)',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  color: 'var(--color-carbon-ink, #141716)'
-                }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <span style={{ fontWeight: '800', color: '#0F172A' }}>{r.shift_name}</span>
+                <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '12px', fontWeight: '700', color: '#059669' }}>
                   {r.start_time.slice(0, 5)} - {r.end_time.slice(0, 5)}
                 </span>
               </div>
-
-              <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--color-ink-muted, #636664)' }}>Ngày thường (T2 - T6):</span>
-                  <strong style={{ color: 'var(--color-racing-green, #073822)', fontFamily: 'var(--font-mono, monospace)' }}>
-                    x{r.price_multiplier}
-                  </strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--color-ink-muted, #636664)' }}>Cuối tuần (T7 & CN):</span>
-                  <strong style={{ color: 'var(--color-trophy-gold, #C28E25)', fontFamily: 'var(--font-mono, monospace)' }}>
-                    x{r.weekend_multiplier !== undefined && r.weekend_multiplier !== null ? r.weekend_multiplier : r.price_multiplier}
-                  </strong>
-                </div>
-                <div style={{ fontSize: '11px', color: '#777', fontStyle: 'italic', marginTop: '4px' }}>
-                  {r.note}
-                </div>
+              <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
+                <span>Ngày thường: <b>x{r.price_multiplier}</b></span>
+                <span>Cuối tuần: <b style={{ color: '#D97706' }}>x{r.weekend_multiplier !== undefined && r.weekend_multiplier !== null ? r.weekend_multiplier : r.price_multiplier}</b></span>
               </div>
+              <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>{r.note}</div>
             </div>
           ))}
         </div>
 
-        {/* THANH CHỌN THỨ TRONG TUẦN (WEEK STRIP) */}
+        {/* THANH CHỌN THỨ TRONG TUẦN PRECISION TABS */}
         <WeekStrip
           selectedDate={selectedDate}
           onSelectDate={(newDate) => setSelectedDate(newDate)}
           allowPast={false}
-          title="Lịch Thi Đấu Trong Tuần"
-          subtitle="Bấm chọn nhanh các thứ trong tuần (Thứ Hai → Chủ Nhật) để xem khung giờ trống"
+          title="Lịch Thi Đấu Theo Tuần"
+          subtitle="Bước nhảy 30 phút • Đặt tối thiểu 60 phút • Đồng bộ Realtime"
         />
 
-        {/* ════════════════════════════════════════════════════════════════════
-            BẢNG LỊCH TRỰC QUAN THEO MỐC 30 PHÚT (MATCHDAY FIXTURE LEDGER)
-            ════════════════════════════════════════════════════════════════════ */}
+        {/* BẢNG MA TRẬN GIỜ THỤY SĨ (SWISS TIME MATRIX) */}
         <div style={{
           backgroundColor: '#FFFFFF',
-          border: '1px solid var(--color-carbon-ink, #141716)',
-          borderRadius: 'var(--radius-xs, 2px)',
-          padding: '24px',
-          boxShadow: 'var(--shadow-card, 4px 4px 0px rgba(20, 23, 22, 0.12))'
+          border: '1px solid #E2E8F0',
+          borderRadius: '4px',
+          overflow: 'hidden'
         }}>
-          {/* HEADER CỦA BẢNG LỊCH */}
+          {/* HEADER MA TRẬN */}
           <div style={{
+            padding: '16px 20px',
+            borderBottom: '1px solid #E2E8F0',
+            backgroundColor: '#F8F9FA',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            borderBottom: '2px dashed var(--color-carbon-ink, #141716)',
-            paddingBottom: '16px',
-            marginBottom: '16px',
             flexWrap: 'wrap',
             gap: '12px'
           }}>
             <div>
-              <div style={{
-                fontFamily: 'var(--font-mono, monospace)',
-                fontSize: '11px',
-                letterSpacing: '1px',
-                color: 'var(--color-ink-muted, #636664)',
-                textTransform: 'uppercase'
-              }}>
-                MASTER PITCH LEDGER
-              </div>
-              <h2 style={{
-                fontFamily: 'var(--font-editorial, serif)',
-                fontSize: '28px',
-                fontWeight: '700',
-                color: 'var(--color-carbon-ink, #141716)',
-                margin: '2px 0 0 0'
-              }}>
-                Sơ Đồ Ca Đá: {getDayOfWeekName(selectedDate)}, {formatDisplayDate(selectedDate)}
+              <h2 style={{ fontSize: '17px', fontWeight: '800', letterSpacing: '-0.3px', margin: 0, color: '#0F172A' }}>
+                Ma Trận Khung Giờ: {getDayOfWeekName(selectedDate)}, {formatDisplayDate(selectedDate)}
               </h2>
-              <p style={{ margin: '3px 0 0 0', fontSize: '13px', color: 'var(--color-ink-muted, #636664)', fontStyle: 'italic' }}>
-                Mốc 30 phút • Thời lượng đặt tối thiểu 60 phút • Nhấn vào ô slot màu xanh để chọn giờ.
-              </p>
+              <span style={{ fontSize: '12px', color: '#64748B' }}>
+                Bấm trực tiếp vào các ô màu xanh để chọn giờ bóng lăn.
+              </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                backgroundColor: isConnected ? 'var(--color-green-light, #E8F2EC)' : '#FEE2E2',
-                color: isConnected ? 'var(--color-racing-green, #073822)' : 'var(--color-crimson-red, #9E1B32)',
+                backgroundColor: isConnected ? '#ECFDF5' : '#FEF2F2',
+                color: isConnected ? '#059669' : '#DC2626',
+                border: `1px solid ${isConnected ? 'rgba(5, 150, 105, 0.2)' : '#FEE2E2'}`,
                 padding: '4px 10px',
                 borderRadius: '2px',
                 fontSize: '11px',
                 fontFamily: 'var(--font-mono, monospace)',
-                fontWeight: '700',
-                border: '1px solid var(--color-carbon-ink, #141716)'
+                fontWeight: '700'
               }}>
                 <span style={{
-                  width: '7px',
-                  height: '7px',
+                  width: '6px',
+                  height: '6px',
                   borderRadius: '50%',
-                  backgroundColor: isConnected ? 'var(--color-racing-green, #073822)' : 'var(--color-crimson-red, #9E1B32)'
+                  backgroundColor: isConnected ? '#059669' : '#DC2626'
                 }}></span>
-                {isConnected ? 'LIVE TRANSMISSION' : 'CONNECTING...'}
+                {isConnected ? 'LIVE 24/7' : 'OFFLINE'}
               </span>
 
-              <EditorialButton
-                variant="outline"
+              <button
+                type="button"
                 onClick={() => navigate('/my-bookings')}
-                style={{ fontSize: '12px', padding: '6px 12px' }}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  padding: '6px 12px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: '600'
+                }}
               >
-                🎫 Vé Của Tôi
-              </EditorialButton>
+                Đơn Của Tôi
+              </button>
 
-              <EditorialButton
-                variant="primary"
+              <button
+                type="button"
                 onClick={fetchAvailability}
-                style={{ fontSize: '12px', padding: '6px 14px' }}
+                style={{
+                  backgroundColor: '#0F172A',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '6px 14px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: '600'
+                }}
               >
-                ↻ Cập Nhật Lịch
-              </EditorialButton>
+                Làm Mới
+              </button>
             </div>
           </div>
 
-          {/* CHÚ GIẢI TRẠNG THÁI Ô SLOT */}
+          {/* CHÚ THÍCH TRẠNG THÁI (LEGEND THỤY SĨ) */}
           <div style={{
             display: 'flex',
             gap: '16px',
+            padding: '10px 20px',
+            borderBottom: '1px solid #E2E8F0',
+            backgroundColor: '#FFFFFF',
+            fontSize: '11px',
+            color: '#64748B',
             flexWrap: 'wrap',
-            padding: '10px 14px',
-            backgroundColor: '#FAF9F5',
-            border: '1px solid rgba(20, 23, 22, 0.1)',
-            borderRadius: '2px',
-            marginBottom: '20px',
-            fontSize: '12px'
+            fontFamily: 'var(--font-mono, monospace)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '12px', height: '12px', backgroundColor: 'var(--color-green-light, #E8F2EC)', border: '1px solid var(--color-racing-green, #073822)' }}></span>
-              <span>Khả dụng (Nhấn để đặt)</span>
+              <div style={{ width: '10px', height: '10px', backgroundColor: '#ECFDF5', border: '1px solid #059669', borderRadius: '2px' }}></div>
+              <span>Còn trống (Khả dụng)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '12px', height: '12px', backgroundColor: 'var(--color-gold-light, #FEF3C7)', border: '1px solid var(--color-trophy-gold, #C28E25)' }}></span>
-              <span>Đang giữ chỗ 5 phút</span>
+              <div style={{ width: '10px', height: '10px', backgroundColor: '#0F172A', borderRadius: '2px' }}></div>
+              <span>Bạn đang chọn</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '12px', height: '12px', backgroundColor: '#FEE2E2', border: '1px solid var(--color-crimson-red, #9E1B32)' }}></span>
-              <span>Đã cọc (Kín sân)</span>
+              <div style={{ width: '10px', height: '10px', backgroundColor: '#FFFBEB', border: '1px solid #D97706', borderRadius: '2px' }}></div>
+              <span>Khóa giữ chỗ (5p)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '12px', height: '12px', backgroundColor: '#EFEFEA', border: '1px dashed #999' }}></span>
-              <span>Đã qua giờ</span>
+              <div style={{ width: '10px', height: '10px', backgroundColor: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: '2px' }}></div>
+              <span>Đã qua / Kín lịch</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ width: '10px', height: '10px', backgroundColor: '#FEF3C7', border: '1px dashed #F59E0B', borderRadius: '2px' }}></div>
+              <span>Đang bảo trì</span>
             </div>
           </div>
 
-          {/* BẢNG LỊCH CHI TIẾT */}
+          {/* BẢNG LƯỚI MA TRẬN 1PX */}
           <div style={{ overflowX: 'auto' }}>
             {loading ? (
-              <p style={{ textAlign: 'center', padding: '40px', fontFamily: 'var(--font-editorial, serif)', fontSize: '18px' }}>
-                Đang tải dữ liệu lịch sân từ sổ lưu trữ...
+              <p style={{ textAlign: 'center', padding: '40px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+                Đang nạp dữ liệu ma trận khung giờ...
               </p>
             ) : (
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'center',
-                border: '1px solid var(--color-carbon-ink, #141716)'
-              }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
-                  <tr style={{
-                    backgroundColor: '#FAF9F5',
-                    borderBottom: '2px solid var(--color-carbon-ink, #141716)'
-                  }}>
+                  <tr style={{ backgroundColor: '#F8F9FA', borderBottom: '1px solid #E2E8F0' }}>
                     <th style={{
                       padding: '12px 14px',
-                      borderRight: '1px solid var(--color-carbon-ink, #141716)',
+                      textAlign: 'left',
                       fontFamily: 'var(--font-mono, monospace)',
                       fontSize: '12px',
-                      textTransform: 'uppercase',
-                      width: '160px'
+                      color: '#64748B',
+                      width: '130px',
+                      borderRight: '1px solid #E2E8F0'
                     }}>
-                      Khung Giờ (30p)
+                      KHUNG GIỜ
                     </th>
-                    {matrixData.map((p, idx) => {
+                    {matrixData.map(p => {
                       const isMaintenance = p.pitch_status === 'maintenance';
                       return (
                         <th
                           key={p.pitch_id}
                           style={{
                             padding: '12px 14px',
-                            borderRight: idx < matrixData.length - 1 ? '1px solid var(--color-carbon-ink, #141716)' : 'none',
-                            backgroundColor: isMaintenance ? '#FEF3C7' : '#FFFFFF'
+                            textAlign: 'center',
+                            borderRight: '1px solid #E2E8F0',
+                            backgroundColor: isMaintenance ? '#FFFBEB' : '#F8F9FA'
                           }}
                         >
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <span style={{
-                              fontFamily: 'var(--font-editorial, serif)',
-                              fontSize: '18px',
-                              fontWeight: '700',
-                              color: 'var(--color-carbon-ink, #141716)'
-                            }}>
-                              {p.pitch_name}
-                            </span>
-                            <span style={{ fontSize: '11px', color: 'var(--color-ink-muted, #636664)' }}>
-                              ({p.pitch_type})
-                            </span>
+                          <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '14px' }}>
+                            {p.pitch_name}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748B', margin: '2px 0 6px' }}>
+                            {p.pitch_type}
+                          </div>
+                          <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
                             <button
                               type="button"
                               onClick={() => setSelectedDetailPitchId(p.pitch_id)}
                               style={{
-                                marginTop: '4px',
-                                background: '#FFFFFF',
-                                border: '1px solid var(--color-carbon-ink, #141716)',
+                                background: 'transparent',
+                                border: '1px solid #CBD5E1',
                                 borderRadius: '2px',
-                                padding: '2px 8px',
-                                fontSize: '11px',
-                                color: 'var(--color-racing-green, #073822)',
-                                cursor: 'pointer',
-                                fontWeight: '700'
+                                padding: '2px 6px',
+                                fontSize: '10px',
+                                color: '#0F172A',
+                                cursor: 'pointer'
                               }}
                             >
-                              🔍 Ảnh Sân
+                              Thông Số Sân
                             </button>
-                            {isMaintenance && (
-                              <span style={{
-                                marginTop: '4px',
-                                backgroundColor: '#FEF3C7',
-                                color: '#92400E',
-                                padding: '1px 6px',
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                border: '1px solid #D97706'
-                              }}>
+                            {isMaintenance ? (
+                              <span style={{ fontSize: '10px', fontWeight: '700', color: '#B45309', backgroundColor: '#FEF3C7', padding: '2px 6px', borderRadius: '2px' }}>
                                 BẢO TRÌ
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: '10px', fontWeight: '700', color: '#059669', backgroundColor: '#ECFDF5', padding: '2px 6px', borderRadius: '2px' }}>
+                                SẴN SÀNG
                               </span>
                             )}
                           </div>
@@ -742,115 +779,160 @@ function CustomerBookingPage() {
                     return (
                       <React.Fragment key={slotIdx}>
                         {isNewShift && (
-                          <tr>
+                          <tr style={{ backgroundColor: '#F1F5F9', borderTop: '2px solid #E2E8F0', borderBottom: '1px solid #E2E8F0' }}>
                             <td
                               colSpan={matrixData.length + 1}
                               style={{
-                                backgroundColor: '#F0ECE1',
-                                borderTop: '2px solid var(--color-carbon-ink, #141716)',
-                                borderBottom: '1px solid var(--color-carbon-ink, #141716)',
-                                padding: '6px 16px',
-                                textAlign: 'left',
+                                padding: '6px 14px',
+                                fontSize: '11px',
                                 fontFamily: 'var(--font-mono, monospace)',
                                 fontWeight: '700',
-                                fontSize: '11px',
-                                color: 'var(--color-racing-green, #073822)',
-                                letterSpacing: '1px',
-                                textTransform: 'uppercase'
+                                color: '#0F172A',
+                                letterSpacing: '0.5px'
                               }}
                             >
-                              ● {slotItem.shift === 'morning' ? 'CA SÁNG (05:00 - 11:30)' : slotItem.shift === 'afternoon' ? 'CA CHIỀU (13:30 - 17:30)' : 'CA TỐI GIỜ VÀNG (17:30 - 23:00)'}
+                              ● {slotItem.shift.toUpperCase()}
                             </td>
                           </tr>
                         )}
 
-                        <tr style={{ borderBottom: '1px solid rgba(20, 23, 22, 0.12)' }}>
+                        <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                           <td style={{
-                            padding: '8px 12px',
-                            borderRight: '1px solid var(--color-carbon-ink, #141716)',
+                            padding: '8px 14px',
                             fontFamily: 'var(--font-mono, monospace)',
-                            fontSize: '13px',
                             fontWeight: '700',
-                            backgroundColor: '#FAF9F5'
+                            color: '#0F172A',
+                            borderRight: '1px solid #E2E8F0',
+                            backgroundColor: '#FAFAFA'
                           }}>
-                            {slotItem.start_time.slice(0, 5)} - {slotItem.end_time.slice(0, 5)}
+                            {slotItem.label}
                           </td>
 
-                          {matrixData.map((pitch, pIdx) => {
-                            const slot = pitch.slots?.[slotIdx];
-                            if (!slot) return <td key={pitch.pitch_id}>-</td>;
+                          {matrixData.map(pitch => {
+                            const s = pitch.slots[slotIdx];
+                            if (!s) return <td key={pitch.pitch_id} style={{ borderRight: '1px solid #E2E8F0' }}>-</td>;
 
-                            const isAvailable = slot.is_available && !slot.is_locked && !slot.is_booked;
-                            const isLocked = slot.is_locked;
-                            const isBooked = slot.is_booked;
+                            const isMaintenance = pitch.pitch_status === 'maintenance';
 
-                            return (
-                              <td
-                                key={pitch.pitch_id}
-                                style={{
-                                  padding: '6px 8px',
-                                  borderRight: pIdx < matrixData.length - 1 ? '1px solid rgba(20, 23, 22, 0.12)' : 'none'
-                                }}
-                              >
-                                {isAvailable ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => openBookingModal(pitch, slot)}
-                                    style={{
-                                      width: '100%',
-                                      padding: '8px 4px',
-                                      backgroundColor: 'var(--color-green-light, #E8F2EC)',
-                                      color: 'var(--color-racing-green, #073822)',
-                                      border: '1px solid var(--color-racing-green, #073822)',
-                                      borderRadius: '2px',
-                                      fontSize: '12px',
-                                      fontFamily: 'var(--font-mono, monospace)',
-                                      fontWeight: '700',
-                                      cursor: 'pointer',
-                                      transition: 'all 0.15s ease'
-                                    }}
-                                  >
-                                    ĐẶT SLOT
-                                  </button>
-                                ) : isLocked ? (
+                            if (isMaintenance) {
+                              return (
+                                <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FFFDF5' }}>
                                   <div style={{
-                                    padding: '8px 4px',
-                                    backgroundColor: 'var(--color-gold-light, #FEF3C7)',
-                                    color: '#92400E',
-                                    border: '1px solid var(--color-trophy-gold, #C28E25)',
+                                    padding: '8px',
                                     borderRadius: '2px',
-                                    fontSize: '11px',
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                    fontWeight: '700'
-                                  }}>
-                                    ĐANG GIỮ (5P)
-                                  </div>
-                                ) : isBooked ? (
-                                  <div style={{
-                                    padding: '8px 4px',
-                                    backgroundColor: '#FEE2E2',
-                                    color: 'var(--color-crimson-red, #9E1B32)',
-                                    border: '1px solid var(--color-crimson-red, #9E1B32)',
-                                    borderRadius: '2px',
-                                    fontSize: '11px',
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                    fontWeight: '700'
-                                  }}>
-                                    ĐÃ CỌC
-                                  </div>
-                                ) : (
-                                  <div style={{
-                                    padding: '8px 4px',
-                                    backgroundColor: '#F3F2EC',
-                                    color: '#999',
-                                    border: '1px dashed #CCC',
-                                    borderRadius: '2px',
+                                    backgroundColor: '#FEF3C7',
+                                    color: '#B45309',
+                                    textAlign: 'center',
                                     fontSize: '11px',
                                     fontFamily: 'var(--font-mono, monospace)'
                                   }}>
-                                    QUÁ GIỜ
+                                    BẢO TRÌ
                                   </div>
-                                )}
+                                </td>
+                              );
+                            }
+
+                            if (!s.is_booked) {
+                              const isMyModalSlot = bookingModal.isOpen &&
+                                bookingModal.pitchId === pitch.pitch_id &&
+                                s.start_time.substring(0, 5) >= bookingModal.startTime &&
+                                s.end_time.substring(0, 5) <= calculateEndTime(bookingModal.startTime, bookingModal.duration);
+
+                              if (isMyModalSlot) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#F8F9FA' }}>
+                                    <div style={{
+                                      padding: '8px 4px',
+                                      borderRadius: '2px',
+                                      backgroundColor: '#0F172A',
+                                      color: '#FFFFFF',
+                                      textAlign: 'center',
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                      fontWeight: '700'
+                                    }}>
+                                      ✓ ĐANG CHỌN ({bookingModal.duration}p)
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              if (s.is_locked) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FFFBEB' }}>
+                                    <div style={{
+                                      padding: '8px 4px',
+                                      borderRadius: '2px',
+                                      backgroundColor: '#FEF08A',
+                                      color: '#854D0E',
+                                      border: '1px solid #EAB308',
+                                      textAlign: 'center',
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                      fontWeight: '700'
+                                    }}>
+                                      ⏳ GIỮ CHỖ (5P)
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              const isPast = s.is_past !== undefined ? s.is_past : isTimeInPast(selectedDate, s.start_time);
+                              if (isPast) {
+                                return (
+                                  <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#F8F9FA' }}>
+                                    <div style={{
+                                      padding: '8px 4px',
+                                      borderRadius: '2px',
+                                      backgroundColor: '#F1F5F9',
+                                      color: '#94A3B8',
+                                      textAlign: 'center',
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)'
+                                    }}>
+                                      ĐÃ QUA
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              return (
+                                <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0' }}>
+                                  <div
+                                    onClick={() => handleOpenBookingModal(pitch, s.start_time)}
+                                    style={{
+                                      padding: '8px 4px',
+                                      borderRadius: '2px',
+                                      backgroundColor: '#ECFDF5',
+                                      border: '1px solid rgba(5, 150, 105, 0.25)',
+                                      color: '#059669',
+                                      textAlign: 'center',
+                                      cursor: 'pointer',
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                      fontWeight: '700',
+                                      transition: 'background-color 0.15s ease'
+                                    }}
+                                  >
+                                    + TRỐNG
+                                  </div>
+                                </td>
+                              );
+                            }
+
+                            return (
+                              <td key={pitch.pitch_id} style={{ padding: '4px', borderRight: '1px solid #E2E8F0', backgroundColor: '#FAFAFA' }}>
+                                <div style={{
+                                  padding: '8px 4px',
+                                  borderRadius: '2px',
+                                  backgroundColor: '#F1F5F9',
+                                  color: '#64748B',
+                                  textAlign: 'center',
+                                  fontSize: '11px',
+                                  fontFamily: 'var(--font-mono, monospace)'
+                                }}>
+                                  ĐÃ KÍN
+                                </div>
                               </td>
                             );
                           })}
@@ -863,315 +945,366 @@ function CustomerBookingPage() {
             )}
           </div>
         </div>
+      </main>
 
-        {/* ════════════════════════════════════════════════════════════════════
-            MODAL ĐẶT SÂN: PHIẾU ĐĂNG KÝ TRẬN ĐẤU (OFFICIAL MATCH ORDER FORM)
-            ════════════════════════════════════════════════════════════════════ */}
-        {bookingModal.isOpen && (
+      {/* MODAL ĐẶT SÂN LINH HOẠT THỤY SĨ */}
+      {bookingModal.isOpen && (
+        <div style={{
+          position: 'fixed',
+          top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.45)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '20px'
+        }}>
           <div style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
+            backgroundColor: '#FFFFFF',
+            borderRadius: '4px',
+            border: '1px solid #CBD5E1',
+            maxWidth: '560px',
             width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(20, 23, 22, 0.7)',
-            backdropFilter: 'blur(3px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '20px'
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            padding: '24px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
           }}>
             <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '2px solid var(--color-carbon-ink, #141716)',
-              borderRadius: 'var(--radius-xs, 2px)',
-              boxShadow: 'var(--shadow-ticket, 8px 8px 0px #141716)',
-              maxWidth: '680px',
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '28px'
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottom: '1px solid #E2E8F0',
+              paddingBottom: '14px',
+              marginBottom: '18px'
             }}>
-              {/* HEADER FORM */}
-              <div style={{
-                borderBottom: '3px double var(--color-carbon-ink, #141716)',
-                paddingBottom: '14px',
-                marginBottom: '20px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0F172A' }}>
+                  Xác Nhận Đặt Sân: {bookingModal.pitchName}
+                </h3>
+                <span style={{ fontSize: '12px', color: '#64748B' }}>
+                  Ngày: {formatDisplayDate(selectedDate)}
+                </span>
+              </div>
+              <button
+                onClick={handleCloseBookingModal}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '22px',
+                  color: '#64748B',
+                  cursor: 'pointer',
+                  padding: '4px 8px'
+                }}
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitBooking}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
                 <div>
-                  <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-ink-muted, #636664)', textTransform: 'uppercase' }}>
-                    OFFICIAL MATCH ORDER
-                  </div>
-                  <h3 style={{
-                    fontFamily: 'var(--font-editorial, serif)',
-                    fontSize: '26px',
-                    fontWeight: '700',
-                    color: 'var(--color-racing-green, #073822)',
-                    margin: '2px 0 0 0'
-                  }}>
-                    Phiếu Xác Nhận Giữ Khung Giờ Thi Đấu
-                  </h3>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                    Giờ bắt đầu:
+                  </label>
+                  <select
+                    value={bookingModal.startTime}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    style={{ width: '100%' }}
+                  >
+                    {startOptions.map((t, idx) => {
+                      const isPastOpt = isTimeInPast(selectedDate, t);
+                      return (
+                        <option
+                          key={idx}
+                          value={t}
+                          disabled={isPastOpt}
+                        >
+                          {t} {isPastOpt ? '— [Đã qua]' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={closeBookingModal}
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                    Thời lượng thuê:
+                  </label>
+                  <select
+                    value={bookingModal.duration}
+                    onChange={(e) => handleDurationChange(Number(e.target.value))}
+                    style={{ width: '100%' }}
+                  >
+                    <option value={60}>60 phút (1 tiếng)</option>
+                    <option value={90}>90 phút (1.5 tiếng)</option>
+                    <option value={120}>120 phút (2 tiếng)</option>
+                    <option value={150}>150 phút (2.5 tiếng)</option>
+                    <option value={180}>180 phút (3 tiếng)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                  Họ tên người đặt:
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.customer_name}
+                  onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                  Số điện thoại:
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.customer_phone}
+                  onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
+                  Ghi chú trận đấu (Tùy chọn):
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ví dụ: Cần chuẩn bị bóng trước 5 phút..."
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              {/* DỊCH VỤ ĐÍNH KÈM THỤY SĨ */}
+              <div style={{
+                marginBottom: '16px',
+                border: '1px solid #E2E8F0',
+                borderRadius: '4px',
+                overflow: 'hidden'
+              }}>
+                <div
+                  onClick={() => setIsServicesOpen(!isServicesOpen)}
                   style={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--color-carbon-ink, #141716)',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '2px',
-                    fontWeight: '700',
+                    padding: '10px 14px',
+                    backgroundColor: '#F8F9FA',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
                     cursor: 'pointer'
                   }}
                 >
-                  ✕
-                </button>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
+                    Dịch Vụ & Tiện Ích Kèm Theo ({totalSelectedServiceItems} món)
+                  </span>
+                  <span style={{ fontSize: '12px', color: '#64748B' }}>
+                    {isServicesOpen ? '▲ Thu gọn' : '▼ Mở rộng'}
+                  </span>
+                </div>
+
+                {isServicesOpen && (
+                  <div style={{ padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', gap: '4px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                      {[
+                        { id: 'all', label: 'Tất cả' },
+                        { id: 'rental', label: 'Dụng cụ' },
+                        { id: 'fnb', label: 'Nước uống' },
+                        { id: 'medical', label: 'Y tế' }
+                      ].map(cat => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setServiceCategory(cat.id)}
+                          style={{
+                            padding: '3px 10px',
+                            borderRadius: '4px',
+                            border: '1px solid',
+                            borderColor: serviceCategory === cat.id ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: serviceCategory === cat.id ? '#0F172A' : '#FFFFFF',
+                            color: serviceCategory === cat.id ? '#FFFFFF' : '#475569',
+                            fontSize: '11px',
+                            fontWeight: '600'
+                          }}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr', gap: '6px' }}>
+                      {filteredServices.map(item => {
+                        const qty = selectedServices[item.id] || 0;
+                        return (
+                          <div
+                            key={item.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '8px 10px',
+                              border: '1px solid #E2E8F0',
+                              borderRadius: '4px',
+                              fontSize: '12px'
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontWeight: '600', color: '#0F172A' }}>{item.name}</div>
+                              <div style={{ color: '#059669', fontFamily: 'var(--font-mono, monospace)' }}>
+                                {Number(item.price).toLocaleString('vi-VN')} đ / {item.unit}
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              {qty > 0 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateServiceQty(item.id, -1)}
+                                    style={{
+                                      width: '24px', height: '24px',
+                                      border: '1px solid #CBD5E1',
+                                      backgroundColor: '#FFFFFF',
+                                      color: '#0F172A',
+                                      borderRadius: '2px',
+                                      padding: 0
+                                    }}
+                                  >
+                                    -
+                                  </button>
+                                  <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: '700', minWidth: '18px', textAlign: 'center' }}>
+                                    {qty}
+                                  </span>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateServiceQty(item.id, 1)}
+                                style={{
+                                  padding: '4px 10px',
+                                  border: '1px solid #0F172A',
+                                  backgroundColor: qty > 0 ? '#0F172A' : '#FFFFFF',
+                                  color: qty > 0 ? '#FFFFFF' : '#0F172A',
+                                  borderRadius: '2px',
+                                  fontWeight: '600'
+                                }}
+                              >
+                                {qty > 0 ? '+' : '+ Thêm'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* CẢNH BÁO VALIDATION NẾU CÓ */}
+              {/* TỔNG TIỀN TẠM TÍNH THỤY SĨ */}
+              <div style={{
+                backgroundColor: '#F8F9FA',
+                border: '1px solid #E2E8F0',
+                borderRadius: '4px',
+                padding: '14px',
+                marginBottom: '16px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
+                  <span>Tiền thuê sân ({bookingModal.duration}p):</span>
+                  <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: '700' }}>
+                    {estimated.total.toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+                {totalServiceCost > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px', color: '#059669' }}>
+                    <span>Tiền dịch vụ kèm theo:</span>
+                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: '700' }}>
+                      +{totalServiceCost.toLocaleString('vi-VN')} đ
+                    </span>
+                  </div>
+                )}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  borderTop: '1px solid #E2E8F0',
+                  paddingTop: '8px',
+                  marginTop: '6px'
+                }}>
+                  <span style={{ fontSize: '14px', fontWeight: '800' }}>TỔNG THANH TOÁN:</span>
+                  <span style={{ fontSize: '20px', fontWeight: '800', fontFamily: 'var(--font-mono, monospace)', color: '#059669' }}>
+                    {grandTotal.toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+              </div>
+
+              {/* CẢNH BÁO QUY ĐỊNH */}
               {!bookingValidation.isValid && (
                 <div style={{
-                  backgroundColor: '#FEE2E2',
-                  border: '1px solid var(--color-crimson-red, #9E1B32)',
-                  color: 'var(--color-crimson-red, #9E1B32)',
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FEE2E2',
+                  color: '#DC2626',
                   padding: '10px 14px',
-                  borderRadius: '2px',
-                  fontSize: '13px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
                   marginBottom: '16px'
                 }}>
                   {bookingValidation.message}
                 </div>
               )}
 
-              {/* THÔNG TIN KHUNG GIỜ VÀ SÂN */}
-              <div style={{
-                backgroundColor: '#FAF9F5',
-                border: '1px solid var(--color-carbon-ink, #141716)',
-                padding: '16px',
-                marginBottom: '20px',
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '12px'
-              }}>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-ink-muted, #636664)', textTransform: 'uppercase' }}>Sân bóng:</div>
-                  <div style={{ fontFamily: 'var(--font-editorial, serif)', fontSize: '20px', fontWeight: '700' }}>
-                    {bookingModal.pitchName}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-ink-muted, #636664)', textTransform: 'uppercase' }}>Ngày thi đấu:</div>
-                  <div style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '15px', fontWeight: '700' }}>
-                    {formatDisplayDate(selectedDate)}
-                  </div>
-                </div>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={handleCloseBookingModal}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#FFFFFF',
+                    color: '#0F172A',
+                    border: '1px solid #CBD5E1',
+                    padding: '11px',
+                    borderRadius: '4px',
+                    fontWeight: '600'
+                  }}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={!bookingValidation.isValid}
+                  style={{
+                    flex: 2,
+                    backgroundColor: '#0F172A',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '11px',
+                    borderRadius: '4px',
+                    fontWeight: '700',
+                    opacity: bookingValidation.isValid ? 1 : 0.5,
+                    cursor: bookingValidation.isValid ? 'pointer' : 'not-allowed'
+                  }}
+                >
+                  Xác Nhận Đặt Sân ({grandTotal.toLocaleString('vi-VN')} đ)
+                </button>
               </div>
-
-              {/* CHỌN THỜI LƯỢNG TRẬN ĐẤU */}
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>
-                  Thời lượng trận đấu (Tối thiểu 60 phút):
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                  {[60, 90, 120, 150].map((dur) => (
-                    <button
-                      key={dur}
-                      type="button"
-                      onClick={() => handleChangeDuration(dur)}
-                      style={{
-                        padding: '10px',
-                        border: '1px solid var(--color-carbon-ink, #141716)',
-                        backgroundColor: bookingModal.duration === dur ? 'var(--color-racing-green, #073822)' : '#FFFFFF',
-                        color: bookingModal.duration === dur ? '#FFFFFF' : 'var(--color-carbon-ink, #141716)',
-                        fontFamily: 'var(--font-mono, monospace)',
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        borderRadius: '2px',
-                        cursor: 'pointer',
-                        boxShadow: bookingModal.duration === dur ? '2px 2px 0px var(--color-carbon-ink, #141716)' : 'none'
-                      }}
-                    >
-                      {dur} phút ({dur / 60}h)
-                    </button>
-                  ))}
-                </div>
-                <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--color-racing-green, #073822)', fontWeight: '700' }}>
-                  Giờ bóng lăn dự kiến: {bookingModal.startTime} → {calculateEndTime(bookingModal.startTime, bookingModal.duration)}
-                </div>
-              </div>
-
-              {/* CHỌN THÊM DỊCH VỤ TIẾP TẾ */}
-              <div style={{
-                border: '1px solid var(--color-carbon-ink, #141716)',
-                borderRadius: '2px',
-                padding: '14px',
-                marginBottom: '20px'
-              }}>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '10px'
-                }}>
-                  <strong style={{ fontSize: '13px', textTransform: 'uppercase' }}>
-                    🥤 Dịch vụ tiếp tế gọi thêm ({totalSelectedServiceItems} món)
-                  </strong>
-                  <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '13px', fontWeight: '700' }}>
-                    +{totalServiceCost.toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '8px' }}>
-                  {availableServices.slice(0, 6).map((svc) => {
-                    const qty = selectedServices[svc.id] || 0;
-                    return (
-                      <div
-                        key={svc.id}
-                        style={{
-                          border: '1px solid rgba(20, 23, 22, 0.15)',
-                          padding: '8px',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          backgroundColor: '#FAF9F5'
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '12px', fontWeight: '700' }}>{svc.name}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-racing-green, #073822)', fontFamily: 'var(--font-mono, monospace)' }}>
-                            {Number(svc.price).toLocaleString('vi-VN')} đ
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateServiceQty(svc.id, -1)}
-                            style={{ width: '22px', height: '22px', padding: 0 }}
-                          >
-                            -
-                          </button>
-                          <span style={{ fontSize: '12px', fontWeight: '700', width: '16px', textAlign: 'center' }}>
-                            {qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateServiceQty(svc.id, 1)}
-                            style={{ width: '22px', height: '22px', padding: 0 }}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* TỔNG KẾT TIỀN VÀ THÔNG TIN KHÁCH */}
-              <form onSubmit={handleSubmitBooking}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '4px' }}>
-                      Tên người đặt:
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.customer_name}
-                      onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '4px' }}>
-                      Số điện thoại:
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.customer_phone}
-                      onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{
-                  backgroundColor: '#FAF9F5',
-                  border: '1px solid var(--color-carbon-ink, #141716)',
-                  padding: '14px',
-                  marginBottom: '20px'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontSize: '13px' }}>
-                    <span>Tiền thuê sân:</span>
-                    <strong style={{ fontFamily: 'var(--font-mono, monospace)' }}>{(estimated.total || 0).toLocaleString('vi-VN')} đ</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
-                    <span>Tiền dịch vụ thêm:</span>
-                    <strong style={{ fontFamily: 'var(--font-mono, monospace)' }}>{totalServiceCost.toLocaleString('vi-VN')} đ</strong>
-                  </div>
-                  <div style={{
-                    borderTop: '1px solid rgba(20, 23, 22, 0.2)',
-                    paddingTop: '8px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline'
-                  }}>
-                    <strong style={{ fontSize: '15px' }}>TỔNG CỘNG:</strong>
-                    <span style={{
-                      fontFamily: 'var(--font-mono, monospace)',
-                      fontSize: '22px',
-                      fontWeight: '700',
-                      color: 'var(--color-racing-green, #073822)'
-                    }}>
-                      {grandTotal.toLocaleString('vi-VN')} VNĐ
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
-                  <EditorialButton
-                    variant="outline"
-                    onClick={closeBookingModal}
-                  >
-                    Hủy Bỏ
-                  </EditorialButton>
-                  <EditorialButton
-                    variant="primary"
-                    type="submit"
-                    disabled={!bookingValidation.isValid}
-                  >
-                    Xác Nhận Giữ Chỗ & Đặt Sân →
-                  </EditorialButton>
-                </div>
-              </form>
-            </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* POPUP CHI TIẾT SÂN */}
-        <PitchDetailModal
-          pitchId={selectedDetailPitchId}
-          isOpen={Boolean(selectedDetailPitchId)}
-          onClose={() => setSelectedDetailPitchId(null)}
-          onBookPitch={() => {
-            const p = matrixData.find(item => item.pitch_id === selectedDetailPitchId);
-            setSelectedDetailPitchId(null);
-            if (p) {
-              const firstAvail = p.slots.find(s => s.is_available && !s.is_booked && !s.is_locked);
-              if (firstAvail) openBookingModal(p, firstAvail);
-            }
-          }}
-        />
-
-      </main>
+      {/* POPUP CHI TIẾT SÂN */}
+      <PitchDetailModal
+        pitchId={selectedDetailPitchId}
+        isOpen={Boolean(selectedDetailPitchId)}
+        onClose={() => setSelectedDetailPitchId(null)}
+        onBookPitch={() => setSelectedDetailPitchId(null)}
+      />
     </div>
   );
 }
