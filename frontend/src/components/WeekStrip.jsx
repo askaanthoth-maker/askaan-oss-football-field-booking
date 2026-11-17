@@ -2,6 +2,7 @@ import React from 'react';
 
 /**
  * Component thanh chọn thứ trong tuần (Thứ 2 đến Chủ Nhật)
+ * Phong cách: Editorial Football Club (Tạp chí & Câu lạc bộ Cổ điển)
  * @param {string} selectedDate - Ngày đang chọn định dạng YYYY-MM-DD
  * @param {function} onSelectDate - Callback khi chọn ngày mới (newDateStr)
  * @param {boolean} allowPast - Cho phép chọn ngày trong quá khứ hay không (true cho Admin/Staff, false cho Customer)
@@ -12,8 +13,8 @@ function WeekStrip({
   selectedDate,
   onSelectDate,
   allowPast = false,
-  title = "Lịch Theo Tuần",
-  subtitle = "Bấm chọn nhanh từ Thứ 2 đến Chủ Nhật"
+  title = "Lịch Thi Đấu Trong Tuần",
+  subtitle = "Lựa chọn ngày bóng lăn từ Thứ Hai đến Chủ Nhật"
 }) {
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -90,45 +91,68 @@ function WeekStrip({
 
   return (
     <div style={{
-      background: '#ffffff',
-      borderRadius: '14px',
-      border: '1px solid #e2e8f0',
-      padding: '16px 18px',
-      marginBottom: '20px',
+      backgroundColor: '#FFFFFF',
+      borderRadius: 'var(--radius-xs, 2px)',
+      border: '1px solid var(--color-carbon-ink, #141716)',
+      padding: '18px 20px',
+      marginBottom: '24px',
       boxSizing: 'border-box',
       width: '100%',
       maxWidth: '100%',
-      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
+      boxShadow: 'var(--shadow-card, 4px 4px 0px rgba(20, 23, 22, 0.12))',
       overflow: 'hidden'
     }}>
-      {/* THANH ĐIỀU HƯỚNG & TIÊU ĐỀ */}
+      {/* THANH ĐIỀU HƯỚNG & TIÊU ĐỀ BÁO IN */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: '14px',
+        marginBottom: '16px',
+        borderBottom: '2px dashed var(--color-carbon-ink, #141716)',
+        paddingBottom: '14px',
         flexWrap: 'wrap',
         gap: '12px'
       }}>
-        <div style={{ minWidth: '220px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '20px' }}>📅</span>
-            <h3 style={{ margin: 0, fontSize: '16px', color: '#064e3b', fontWeight: '800' }}>
-              {getDayOfWeekName(selectedDate)} — Ngày {formatDisplayDate(selectedDate)}
-            </h3>
+        <div style={{ minWidth: '240px' }}>
+          <div style={{
+            fontSize: '11px',
+            fontFamily: 'var(--font-mono, monospace)',
+            letterSpacing: '1px',
+            color: 'var(--color-ink-muted, #636664)',
+            textTransform: 'uppercase'
+          }}>
+            FIXTURE CALENDAR
           </div>
-          <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+          <h3 style={{
+            margin: '2px 0 0 0',
+            fontFamily: 'var(--font-editorial, serif)',
+            fontSize: '22px',
+            color: 'var(--color-racing-green, #073822)',
+            fontWeight: '700'
+          }}>
+            {getDayOfWeekName(selectedDate)} — Ngày {formatDisplayDate(selectedDate)}
+          </h3>
+          <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: 'var(--color-ink-muted, #636664)', fontStyle: 'italic' }}>
             {subtitle}
           </p>
         </div>
 
-        {/* CÁC NÚT ĐIỀU HƯỚNG TUẦN */}
+        {/* CÁC NÚT ĐIỀU HƯỚNG TUẦN THEO PHONG CÁCH TEM BÁO */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={handlePrevWeek}
-            className="btn-secondary"
-            style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '6px' }}
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid var(--color-carbon-ink, #141716)',
+              padding: '6px 12px',
+              fontSize: '12px',
+              fontFamily: 'var(--font-editorial, serif)',
+              fontWeight: '700',
+              borderRadius: '2px',
+              cursor: 'pointer',
+              boxShadow: '1px 1px 0px var(--color-carbon-ink, #141716)'
+            }}
             title="Xem tuần trước"
           >
             &larr; Tuần Trước
@@ -138,30 +162,41 @@ function WeekStrip({
             type="button"
             onClick={handleCurrentWeek}
             style={{
-              background: '#ecfdf5',
-              color: '#059669',
-              border: '1px solid #a7f3d0',
+              backgroundColor: 'var(--color-green-light, #E8F2EC)',
+              color: 'var(--color-racing-green, #073822)',
+              border: '1px solid var(--color-racing-green, #073822)',
               fontSize: '12px',
-              fontWeight: 'bold',
-              padding: '6px 12px',
-              borderRadius: '6px',
-              cursor: 'pointer'
+              fontFamily: 'var(--font-editorial, serif)',
+              fontWeight: '700',
+              padding: '6px 14px',
+              borderRadius: '2px',
+              cursor: 'pointer',
+              boxShadow: '1px 1px 0px var(--color-racing-green, #073822)'
             }}
           >
-            Hôm Nay
+            ● Hôm Nay
           </button>
 
           <button
             type="button"
             onClick={handleNextWeek}
-            className="btn-secondary"
-            style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '6px' }}
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid var(--color-carbon-ink, #141716)',
+              padding: '6px 12px',
+              fontSize: '12px',
+              fontFamily: 'var(--font-editorial, serif)',
+              fontWeight: '700',
+              borderRadius: '2px',
+              cursor: 'pointer',
+              boxShadow: '1px 1px 0px var(--color-carbon-ink, #141716)'
+            }}
             title="Xem tuần sau"
           >
             Tuần Sau &rarr;
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '6px' }}>
             <input
               type="date"
               min={!allowPast ? todayStr : undefined}
@@ -170,16 +205,18 @@ function WeekStrip({
               style={{
                 padding: '5px 8px',
                 fontSize: '12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                outline: 'none'
+                fontFamily: 'var(--font-mono, monospace)',
+                borderRadius: '2px',
+                border: '1px solid var(--color-carbon-ink, #141716)',
+                outline: 'none',
+                backgroundColor: '#FAFAF7'
               }}
             />
           </div>
         </div>
       </div>
 
-      {/* DẢI 7 NÚT THỨ 2 ĐẾN CHỦ NHẬT (CHỐNG TRÀN VIỀN TUYỆT ĐỐI) */}
+      {/* DẢI 7 NÚT THỨ 2 ĐẾN CHỦ NHẬT PHONG CÁCH TEM BÁO CỔ ĐIỂN */}
       <div style={{
         width: '100%',
         maxWidth: '100%',
@@ -189,10 +226,10 @@ function WeekStrip({
       }}>
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(7, minmax(72px, 1fr))',
+          gridTemplateColumns: 'repeat(7, minmax(75px, 1fr))',
           gap: '8px',
           width: '100%',
-          minWidth: '540px',
+          minWidth: '560px',
           boxSizing: 'border-box'
         }}>
           {weekDays.map((dItem) => {
@@ -203,78 +240,82 @@ function WeekStrip({
               <button
                 key={dItem.dateStr}
                 type="button"
-                onClick={() => onSelectDate(dItem.dateStr)}
                 disabled={isDisabled}
+                onClick={() => onSelectDate(dItem.dateStr)}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '8px 4px',
-                  borderRadius: '10px',
-                  border: isSelected ? '2px solid #059669' : dItem.isWeekend ? '1px solid #fde68a' : '1px solid #e2e8f0',
-                  background: isSelected ? '#059669' : dItem.isWeekend ? '#fffdf5' : '#ffffff',
-                  color: isSelected ? '#ffffff' : isDisabled ? '#94a3b8' : '#1e293b',
+                  padding: '10px 4px',
+                  borderRadius: 'var(--radius-xs, 2px)',
+                  border: isSelected
+                    ? '2px solid var(--color-carbon-ink, #141716)'
+                    : '1px solid rgba(20, 23, 22, 0.2)',
+                  backgroundColor: isSelected
+                    ? 'var(--color-racing-green, #073822)'
+                    : isDisabled
+                    ? '#F0EFEA'
+                    : '#FFFFFF',
+                  color: isSelected
+                    ? '#FFFFFF'
+                    : isDisabled
+                    ? '#A5A8A4'
+                    : 'var(--color-carbon-ink, #141716)',
                   cursor: isDisabled ? 'not-allowed' : 'pointer',
-                  opacity: (isDisabled && !isSelected) ? 0.45 : 1,
-                  boxSizing: 'border-box',
-                  minHeight: '70px',
-                  width: '100%',
-                  margin: 0,
-                  outline: 'none',
-                  boxShadow: isSelected ? '0 2px 6px rgba(5, 150, 105, 0.25)' : 'none'
+                  boxShadow: isSelected
+                    ? 'var(--shadow-card, 4px 4px 0px var(--color-carbon-ink, #141716))'
+                    : 'none',
+                  transform: isSelected ? 'translate(-1px, -1px)' : 'none',
+                  transition: 'all 0.15s ease',
+                  position: 'relative'
                 }}
               >
-                {/* HUY HIỆU NẰM GỌN BÊN TRONG NÚT - KHÔNG TRÀN VIỀN */}
-                {dItem.isToday ? (
+                {/* HUY HIỆU HÔM NAY */}
+                {dItem.isToday && (
                   <span style={{
+                    position: 'absolute',
+                    top: '-6px',
+                    backgroundColor: isSelected ? 'var(--color-trophy-gold, #C28E25)' : 'var(--color-racing-green, #073822)',
+                    color: '#FFFFFF',
                     fontSize: '9px',
-                    fontWeight: '800',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    fontWeight: '700',
                     padding: '1px 5px',
-                    borderRadius: '4px',
-                    background: isSelected ? '#ffffff' : '#10b981',
-                    color: isSelected ? '#064e3b' : '#ffffff',
-                    marginBottom: '3px',
-                    lineHeight: '1.2'
+                    borderRadius: '2px',
+                    border: '1px solid var(--color-carbon-ink, #141716)'
                   }}>
                     HÔM NAY
                   </span>
-                ) : dItem.isWeekend ? (
-                  <span style={{
-                    fontSize: '9px',
-                    fontWeight: '800',
-                    padding: '1px 5px',
-                    borderRadius: '4px',
-                    background: isSelected ? '#ffffff' : '#fef3c7',
-                    color: isSelected ? '#b45309' : '#b45309',
-                    marginBottom: '3px',
-                    lineHeight: '1.2'
-                  }}>
-                    CUỐI TUẦN
-                  </span>
-                ) : (
-                  <span style={{ height: '14px', marginBottom: '3px' }}></span>
                 )}
 
-                {/* TÊN THỨ */}
                 <span style={{
-                  fontSize: '12px',
-                  fontWeight: isSelected ? '800' : '700',
-                  color: isSelected ? '#ffffff' : dItem.isWeekend ? '#b45309' : '#475569',
-                  lineHeight: '1.2',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  opacity: isSelected ? 0.9 : 0.75,
                   marginBottom: '2px'
                 }}>
                   {dItem.label}
                 </span>
 
-                {/* NGÀY THÁNG */}
                 <span style={{
-                  fontSize: '15px',
-                  fontWeight: '900',
-                  color: isSelected ? '#ffffff' : '#0f172a',
-                  lineHeight: '1.2'
+                  fontFamily: 'var(--font-editorial, serif)',
+                  fontSize: '20px',
+                  fontWeight: '700',
+                  lineHeight: '1.1'
                 }}>
-                  {dItem.displayDate}
+                  {dItem.dayNum}
+                </span>
+
+                <span style={{
+                  fontSize: '10px',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  marginTop: '2px',
+                  opacity: isSelected ? 0.85 : 0.6
+                }}>
+                  Th{dItem.monthNum}
                 </span>
               </button>
             );
@@ -286,4 +327,3 @@ function WeekStrip({
 }
 
 export default WeekStrip;
-
