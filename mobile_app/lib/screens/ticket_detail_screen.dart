@@ -14,7 +14,6 @@ import '../providers/booking_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/swiss_app_bar.dart';
 import '../widgets/swiss_button.dart';
-import '../widgets/swiss_badge.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final int bookingId;
@@ -211,7 +210,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  color: isSel ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surfaceLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
                                 ),
@@ -248,7 +247,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isSel ? AppColors.primary.withOpacity(0.15) : AppColors.surfaceLight,
+                                  color: isSel ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surfaceLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: isSel ? AppColors.primary : Colors.transparent, width: 2),
                                 ),
@@ -270,7 +269,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade900.withOpacity(0.2),
+                          color: Colors.red.shade900.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: Colors.redAccent),
                         ),
@@ -316,8 +315,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                         data: {'additional_minutes': selectedMinutes},
                       );
 
+                      if (dialogCtx.mounted) {
+                        Navigator.of(dialogCtx).pop();
+                      }
                       if (!mounted) return;
-                      Navigator.of(dialogCtx).pop();
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -446,7 +447,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                   if (customerName.isEmpty) {
                     customerName = authProvider.user?.username.trim() ?? 'Khách hàng';
                   }
-                  String customerPhone = authProvider.user?.phone?.trim() ?? _detailData?['customer_phone']?.toString().trim() ?? widget.initialBooking?.customerPhone.trim() ?? '';
+                  String customerPhone = authProvider.user?.phone.trim() ?? _detailData?['customer_phone']?.toString().trim() ?? widget.initialBooking?.customerPhone.trim() ?? '';
 
                   final res = await _dio.post(
                     ApiEndpoints.pitchReviews(pitchId),
@@ -695,7 +696,6 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                       size: 160.0,
                                       gapless: false,
                                     ),
-                                  ),
                                   ),
                                   const SizedBox(height: 12),
                                   const Text(
@@ -1044,7 +1044,6 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
       bookingId: widget.bookingId,
       amount: intAmount,
     );
-    final bankId = ApiConstants.vietQrBankId;
     final accountNo = ApiConstants.vietQrAccountNo;
     final accountName = ApiConstants.vietQrAccountName;
     final description = 'BOOKING ${widget.bookingId}';
