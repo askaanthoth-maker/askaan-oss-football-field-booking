@@ -1132,7 +1132,8 @@ function StaffDashboard() {
             <div style={{
               background: isAbsent ? '#fef2f2' : '#ecfdf5',
               border: isAbsent ? '1px solid #fecaca' : '1px solid #a7f3d0',
-              borderRadius: '10px',
+              borderLeft: isAbsent ? '4px solid #ef4444' : '4px solid #059669',
+              borderRadius: '4px',
               padding: '12px 18px',
               marginBottom: '16px',
               display: 'flex',
@@ -1142,21 +1143,21 @@ function StaffDashboard() {
               gap: '10px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '20px' }}>👤</span>
+                <span style={{ fontSize: '18px' }}>👤</span>
                 <div>
-                  <span style={{ fontSize: '13px', color: '#64748b' }}>Nhân viên trực ban: </span>
-                  <b style={{ fontSize: '14px', color: '#1e293b' }}>{myProfile?.full_name || currentUser.username}</b>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>Nhân viên trực ban: </span>
+                  <b style={{ fontSize: '14px', color: '#0f172a' }}>{myProfile?.full_name || currentUser.username}</b>
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '13px', color: '#475569', fontWeight: 'bold' }}>Ca trực của bạn:</span>
+                <span style={{ fontSize: '12px', color: '#475569', fontWeight: 'bold' }}>Ca trực của bạn:</span>
                 {isAbsent ? (
-                  <span style={{ background: '#fee2e2', color: '#b91c1c', padding: '3px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold' }}>
+                  <span style={{ background: '#fee2e2', color: '#b91c1c', padding: '2px 8px', borderRadius: '2px', fontSize: '11px', fontWeight: 'bold', fontFamily: 'var(--font-mono, monospace)' }}>
                     Chưa xếp ca / Vắng mặt
                   </span>
                 ) : (
-                  <span style={{ background: '#d1fae5', color: '#065f46', padding: '4px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '800' }}>
+                  <span style={{ background: '#d1fae5', color: '#065f46', padding: '2px 10px', borderRadius: '2px', fontSize: '12px', fontWeight: '800', fontFamily: 'var(--font-mono, monospace)' }}>
                     {myShifts}
                   </span>
                 )}
@@ -1232,20 +1233,21 @@ function StaffDashboard() {
                 gap: '6px',
                 background: isConnected ? '#ecfdf5' : '#fef2f2',
                 color: isConnected ? '#059669' : '#dc2626',
-                padding: '6px 12px',
-                borderRadius: '20px',
-                fontSize: '12px',
+                padding: '4px 10px',
+                borderRadius: '2px',
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono, monospace)',
                 fontWeight: 'bold',
                 border: `1px solid ${isConnected ? '#a7f3d0' : '#fecaca'}`
               }}>
                 <span style={{
-                  width: '8px',
-                  height: '8px',
+                  width: '6px',
+                  height: '6px',
                   borderRadius: '50%',
                   backgroundColor: isConnected ? '#10b981' : '#ef4444',
-                  boxShadow: isConnected ? '0 0 8px #10b981' : 'none'
+                  boxShadow: isConnected ? '0 0 6px #10b981' : 'none'
                 }}></span>
-                {isConnected ? '⚡ Real-time Live Sync' : '⚠️ Offline'}
+                {isConnected ? 'LIVE SYNC 24/7' : 'OFFLINE'}
               </span>
 
               <form onSubmit={handleQuickQrCheckin} style={{ display: 'flex', gap: '6px' }}>
@@ -1254,27 +1256,27 @@ function StaffDashboard() {
                   placeholder="Quét QR / Nhập ID đơn..."
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
-                  style={{ width: '200px' }}
+                  style={{ width: '190px' }}
                 />
-                <button type="submit" className="btn-info">✓ Check-in</button>
+                <button type="submit" className="btn-action-primary" style={{ padding: '6px 12px', fontSize: '12px' }}>✓ Check-in</button>
               </form>
 
               <button
                 type="button"
                 onClick={() => setIsCameraScannerOpen(true)}
                 style={{
-                  background: '#065f46',
+                  background: '#059669',
                   color: '#ffffff',
-                  border: 'none',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  fontSize: '13px',
-                  fontWeight: 'bold',
+                  border: '1px solid #047857',
+                  padding: '7px 14px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: '700',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  boxShadow: '0 2px 4px rgba(6, 95, 70, 0.2)'
+                  boxShadow: '0 1px 3px rgba(5, 150, 105, 0.2)'
                 }}
                 title="Bật Webcam hoặc Camera để quét trực tiếp mã QR trên vé của khách"
               >
@@ -1751,13 +1753,13 @@ function StaffDashboard() {
                   type="button"
                   onClick={() => setBookingFilterStatus(tab.id)}
                   style={{
-                    padding: '6px 12px',
+                    padding: '5px 12px',
                     fontSize: '12px',
-                    borderRadius: '20px',
-                    border: bookingFilterStatus === tab.id ? '1.5px solid #059669' : '1px solid #e2e8f0',
-                    background: bookingFilterStatus === tab.id ? '#ecfdf5' : '#ffffff',
-                    color: bookingFilterStatus === tab.id ? '#064e3b' : '#64748b',
-                    fontWeight: bookingFilterStatus === tab.id ? 'bold' : 'normal',
+                    borderRadius: '4px',
+                    border: bookingFilterStatus === tab.id ? '1px solid #047857' : '1px solid #e2e8f0',
+                    background: bookingFilterStatus === tab.id ? '#059669' : '#ffffff',
+                    color: bookingFilterStatus === tab.id ? '#ffffff' : '#475569',
+                    fontWeight: bookingFilterStatus === tab.id ? '700' : '500',
                     cursor: 'pointer'
                   }}
                 >
@@ -2024,12 +2026,14 @@ function StaffDashboard() {
                           <span style={{
                             fontSize: '11px',
                             fontWeight: 'bold',
+                            fontFamily: 'var(--font-mono, monospace)',
                             padding: '2px 8px',
-                            borderRadius: '999px',
+                            borderRadius: '2px',
                             backgroundColor: isMaintenance ? '#fffbeb' : '#ecfdf5',
-                            color: isMaintenance ? '#b45309' : '#059669'
+                            color: isMaintenance ? '#b45309' : '#059669',
+                            border: `1px solid ${isMaintenance ? '#fde68a' : '#a7f3d0'}`
                           }}>
-                            {isMaintenance ? '🛠️ BẢO TRÌ' : '🟢 HOẠT ĐỘNG'}
+                            {isMaintenance ? '🛠️ BẢO TRÌ' : '● HOẠT ĐỘNG'}
                           </span>
                         </div>
 
@@ -2319,14 +2323,15 @@ function StaffDashboard() {
                   <span>📅 Ngày đá: {getDayOfWeekName(selectedDate)}, {formatDisplayDate(selectedDate)}</span>
                   <span style={{
                     fontSize: '11px',
+                    fontFamily: 'var(--font-mono, monospace)',
                     padding: '2px 8px',
-                    borderRadius: '999px',
+                    borderRadius: '2px',
                     backgroundColor: deskEstimated.isWeekend ? '#fef3c7' : '#e0f2fe',
                     color: deskEstimated.isWeekend ? '#b45309' : '#0369a1',
                     fontWeight: 'bold',
                     border: deskEstimated.isWeekend ? '1px solid #fde68a' : '1px solid #bae6fd'
                   }}>
-                    {deskEstimated.isWeekend ? '🏖️ Giá Cuối Tuần (T7/CN)' : '🏢 Giá Ngày Thường (T2-T6)'}
+                    {deskEstimated.isWeekend ? 'GIÁ CUỐI TUẦN' : 'GIÁ NGÀY THƯỜNG'}
                   </span>
                 </div>
                 <div>Thời gian: <b>{deskModal.startTime}</b> &rarr; <b>{calculateEndTime(deskModal.startTime, deskModal.duration)}</b> ({deskModal.duration} phút)</div>
@@ -2654,7 +2659,7 @@ function StaffDashboard() {
                 <div style={{
                   padding: '24px',
                   background: '#f8fafc',
-                  borderRadius: '10px',
+                  borderRadius: '4px',
                   textAlign: 'center',
                   color: '#94a3b8',
                   fontSize: '13px',
@@ -2676,11 +2681,11 @@ function StaffDashboard() {
                       key={img.id}
                       style={{
                         position: 'relative',
-                        borderRadius: '10px',
+                        borderRadius: '4px',
                         overflow: 'hidden',
                         border: '1px solid #e2e8f0',
                         background: '#ffffff',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)'
                       }}
                     >
                       <div style={{ height: '130px', background: '#0f172a', overflow: 'hidden' }}>
@@ -2700,7 +2705,7 @@ function StaffDashboard() {
                           style={{
                             background: '#fee2e2',
                             color: '#dc2626',
-                            border: 'none',
+                            border: '1px solid #fecaca',
                             padding: '4px 8px',
                             borderRadius: '4px',
                             fontSize: '11px',
@@ -2721,7 +2726,7 @@ function StaffDashboard() {
             <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '20px 0' }} />
 
             {/* FORM TẢI ẢNH MỚI */}
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
               <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#064e3b' }}>
                 ➕ Tải Thêm Ảnh Góc Sân Mới:
               </h4>

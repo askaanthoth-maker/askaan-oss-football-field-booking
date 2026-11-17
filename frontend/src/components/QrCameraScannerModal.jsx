@@ -22,8 +22,8 @@ function QrCameraScannerModal({ isOpen, onClose, onScanSuccess }) {
         html5QrCodeRef.current = html5QrCode;
 
         const config = {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
+          fps: 15,
+          qrbox: { width: 240, height: 240 },
           aspectRatio: 1.0
         };
 
@@ -46,8 +46,8 @@ function QrCameraScannerModal({ isOpen, onClose, onScanSuccess }) {
               onScanSuccess(decodedText);
             });
           },
-          (errorMessage) => {
-            // Lỗi frame không có mã QR (bình thường trong quá trình quét)
+          () => {
+            // Frame không có mã QR (bình thường trong quá trình quét)
           }
         );
       } catch (err) {
@@ -77,72 +77,150 @@ function QrCameraScannerModal({ isOpen, onClose, onScanSuccess }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 9999 }}>
-      <div className="modal-box" style={{ maxWidth: '480px', textAlign: 'center', padding: '20px' }}>
-        <div className="modal-header" style={{ marginBottom: '14px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            📷 Quét Mã Vé Check-in Bằng Camera
-          </h3>
-          <button className="btn-close" onClick={onClose}>&times;</button>
+    <div style={{
+      position: 'fixed',
+      top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: 'rgba(15, 23, 42, 0.55)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 9999,
+      padding: '20px',
+      fontFamily: 'var(--font-sans, sans-serif)'
+    }}>
+      <div style={{
+        backgroundColor: '#FFFFFF',
+        borderRadius: '4px',
+        border: '1px solid #CBD5E1',
+        borderTop: '4px solid #059669',
+        maxWidth: '480px',
+        width: '100%',
+        textAlign: 'center',
+        padding: '24px',
+        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)'
+      }}>
+        {/* HEADER MODAL */}
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '14px',
+          borderBottom: '1px solid #E2E8F0',
+          paddingBottom: '12px'
+        }}>
+          <div style={{ textAlign: 'left' }}>
+            <h3 style={{ margin: 0, fontSize: '16px', color: '#0A3D24', fontWeight: '800' }}>
+              📷 Trạm Quét Camera // Check-in Siêu Tốc
+            </h3>
+            <span style={{ fontSize: '11px', color: '#059669', fontFamily: 'var(--font-mono, monospace)', fontWeight: '700' }}>
+              SWISS VIEWFINDER SCANNER
+            </span>
+          </div>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '22px',
+              color: '#64748B',
+              cursor: 'pointer',
+              padding: '2px 8px'
+            }}
+          >
+            &times;
+          </button>
         </div>
 
-        <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 14px 0' }}>
-          Hướng camera vào mã QR vé điện tử trên điện thoại của khách để check-in tự động vào sân:
+        <p style={{ fontSize: '13px', color: '#64748B', margin: '0 0 16px 0', textAlign: 'left' }}>
+          Hướng ống kính vào mã QR trên vé Match Day Pass của khách hàng để check-in tức thì:
         </p>
 
         {errorMessage ? (
           <div style={{
-            background: '#fef2f2',
-            border: '1px solid #ef4444',
-            color: '#b91c1c',
-            padding: '16px',
-            borderRadius: '10px',
-            fontSize: '13px',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FCA5A5',
+            color: '#DC2626',
+            padding: '14px',
+            borderRadius: '4px',
+            fontSize: '12px',
             marginBottom: '16px',
-            lineHeight: '1.5'
+            lineHeight: '1.5',
+            textAlign: 'left'
           }}>
             ⚠️ <b>Lỗi truy cập Camera:</b>
-            <div style={{ marginTop: '6px' }}>{errorMessage}</div>
+            <div style={{ marginTop: '4px' }}>{errorMessage}</div>
           </div>
         ) : (
           <div style={{
             position: 'relative',
-            borderRadius: '12px',
+            borderRadius: '4px',
             overflow: 'hidden',
-            background: '#0f172a',
-            margin: '0 auto 16px auto',
-            minHeight: '280px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+            backgroundColor: '#0F172A',
+            border: '1px solid #334155',
+            margin: '0 auto 18px auto',
+            minHeight: '280px'
           }}>
             <div id={scannerContainerId} style={{ width: '100%', minHeight: '280px' }}></div>
+
+            {/* KHUNG NGẮM SWISS VIEWFINDER 4 GÓC */}
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              width: '200px',
+              height: '200px',
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'none',
+              border: '1px dashed rgba(255, 255, 255, 0.4)'
+            }}>
+              {/* Góc trên-trái */}
+              <div style={{ position: 'absolute', top: '-2px', left: '-2px', width: '18px', height: '18px', borderTop: '3px solid #059669', borderLeft: '3px solid #059669' }}></div>
+              {/* Góc trên-phải */}
+              <div style={{ position: 'absolute', top: '-2px', right: '-2px', width: '18px', height: '18px', borderTop: '3px solid #059669', borderRight: '3px solid #059669' }}></div>
+              {/* Góc dưới-trái */}
+              <div style={{ position: 'absolute', bottom: '-2px', left: '-2px', width: '18px', height: '18px', borderBottom: '3px solid #059669', borderLeft: '3px solid #059669' }}></div>
+              {/* Góc dưới-phải */}
+              <div style={{ position: 'absolute', bottom: '-2px', right: '-2px', width: '18px', height: '18px', borderBottom: '3px solid #059669', borderRight: '3px solid #059669' }}></div>
+            </div>
+
             {isScanning && (
               <div style={{
                 position: 'absolute',
-                bottom: '10px',
+                bottom: '12px',
                 left: '50%',
                 transform: 'translateX(-50%)',
-                background: 'rgba(0,0,0,0.65)',
-                color: '#10b981',
-                padding: '4px 12px',
-                borderRadius: '20px',
+                backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                color: '#10B981',
+                padding: '4px 14px',
+                borderRadius: '2px',
                 fontSize: '11px',
-                fontWeight: 'bold',
+                fontFamily: 'var(--font-mono, monospace)',
+                fontWeight: '700',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
                 pointerEvents: 'none'
               }}>
-                🟢 Camera Đang Quét...
+                ● CAMERA ĐANG HOẠT ĐỘNG
               </div>
             )}
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <button
             type="button"
-            className="btn-secondary"
             onClick={onClose}
-            style={{ padding: '8px 24px', fontSize: '14px', borderRadius: '8px' }}
+            style={{
+              padding: '8px 20px',
+              fontSize: '13px',
+              borderRadius: '4px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              color: '#0F172A',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
           >
-            Đóng Camera
+            Đóng Trạm Quét
           </button>
         </div>
       </div>

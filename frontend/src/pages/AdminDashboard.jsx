@@ -1238,12 +1238,13 @@ function AdminDashboard() {
                   <h3 className="panel-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ fontSize: '18px' }}>📊 Tóm Tắt Doanh Số & Hiệu Suất</span>
                     <span style={{
-                      fontSize: '12px',
+                      fontSize: '11px',
                       background: '#ecfdf5',
                       color: '#059669',
-                      padding: '4px 12px',
-                      borderRadius: '20px',
-                      fontWeight: 'bold',
+                      padding: '3px 10px',
+                      borderRadius: '2px',
+                      fontWeight: '700',
+                      fontFamily: 'var(--font-mono, monospace)',
                       border: '1px solid #a7f3d0'
                     }}>
                       {getRevFilterLabel()}
@@ -1268,13 +1269,13 @@ function AdminDashboard() {
                       type="button"
                       onClick={() => setRevenueFilterMode(tab.id)}
                       style={{
-                        padding: '7px 14px',
+                        padding: '6px 14px',
                         fontSize: '12px',
-                        borderRadius: '20px',
-                        border: revenueFilterMode === tab.id ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                        borderRadius: '4px',
+                        border: revenueFilterMode === tab.id ? '1px solid #047857' : '1px solid #cbd5e1',
                         background: revenueFilterMode === tab.id ? '#059669' : '#ffffff',
                         color: revenueFilterMode === tab.id ? '#ffffff' : '#334155',
-                        fontWeight: revenueFilterMode === tab.id ? 'bold' : '500',
+                        fontWeight: revenueFilterMode === tab.id ? '700' : '500',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
                       }}
@@ -1293,7 +1294,7 @@ function AdminDashboard() {
                   gap: '12px',
                   background: '#f8fafc',
                   padding: '10px 14px',
-                  borderRadius: '10px',
+                  borderRadius: '4px',
                   border: '1px dashed #cbd5e1',
                   marginBottom: '16px',
                   flexWrap: 'wrap'
@@ -1451,13 +1452,14 @@ function AdminDashboard() {
                     color: isConnected ? '#059669' : '#dc2626',
                     fontWeight: 'bold',
                     fontSize: '11px',
+                    fontFamily: 'var(--font-mono, monospace)',
                     background: isConnected ? '#ecfdf5' : '#fef2f2',
                     padding: '2px 8px',
-                    borderRadius: '12px',
+                    borderRadius: '2px',
                     border: `1px solid ${isConnected ? '#a7f3d0' : '#fecaca'}`
                   }}>
                     <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isConnected ? '#10b981' : '#ef4444' }}></span>
-                    {isConnected ? '⚡ Real-time Live' : '⚠️ Offline'}
+                    {isConnected ? 'LIVE SYNC' : 'OFFLINE'}
                   </span>
                 </div>
               </div>
@@ -1467,7 +1469,7 @@ function AdminDashboard() {
                 marginTop: '16px',
                 padding: '16px',
                 background: '#ffffff',
-                borderRadius: '12px',
+                borderRadius: '4px',
                 border: '1px solid #e2e8f0',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
               }}>
@@ -1480,8 +1482,8 @@ function AdminDashboard() {
                       Phân tích công suất khai thác {pitches.length} sân bóng theo từng khung giờ trong {getRevFilterLabel()}
                     </p>
                   </div>
-                  <span style={{ fontSize: '12px', color: '#059669', fontWeight: '600', background: '#ecfdf5', padding: '4px 10px', borderRadius: '20px' }}>
-                    Tự động cập nhật tức thì qua WebSocket
+                  <span style={{ fontSize: '11px', color: '#059669', fontWeight: '700', fontFamily: 'var(--font-mono, monospace)', background: '#ecfdf5', padding: '3px 8px', borderRadius: '2px', border: '1px solid #a7f3d0' }}>
+                    TỰ ĐỘNG CẬP NHẬT REALTIME
                   </span>
                 </div>
 
@@ -1491,7 +1493,7 @@ function AdminDashboard() {
                       key={sh.id}
                       style={{
                         padding: '14px',
-                        borderRadius: '10px',
+                        borderRadius: '4px',
                         background: sh.badgeBg,
                         border: sh.isGold ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
                         position: 'relative',
@@ -1669,11 +1671,11 @@ function AdminDashboard() {
                       style={{
                         padding: '6px 12px',
                         fontSize: '12px',
-                        borderRadius: '20px',
-                        border: bookingFilterStatus === tab.id ? '1.5px solid #059669' : '1px solid #e2e8f0',
-                        background: bookingFilterStatus === tab.id ? '#ecfdf5' : '#ffffff',
-                        color: bookingFilterStatus === tab.id ? '#064e3b' : '#64748b',
-                        fontWeight: bookingFilterStatus === tab.id ? 'bold' : 'normal',
+                        borderRadius: '4px',
+                        border: bookingFilterStatus === tab.id ? '1px solid #047857' : '1px solid #e2e8f0',
+                        background: bookingFilterStatus === tab.id ? '#059669' : '#ffffff',
+                        color: bookingFilterStatus === tab.id ? '#ffffff' : '#475569',
+                        fontWeight: bookingFilterStatus === tab.id ? '700' : '500',
                         cursor: 'pointer'
                       }}
                     >
@@ -1907,12 +1909,14 @@ function AdminDashboard() {
                           <span style={{
                             fontSize: '11px',
                             fontWeight: 'bold',
+                            fontFamily: 'var(--font-mono, monospace)',
                             padding: '2px 8px',
-                            borderRadius: '999px',
+                            borderRadius: '2px',
                             backgroundColor: isMaintenance ? '#fffbeb' : '#ecfdf5',
-                            color: isMaintenance ? '#b45309' : '#059669'
+                            color: isMaintenance ? '#b45309' : '#059669',
+                            border: `1px solid ${isMaintenance ? '#fde68a' : '#a7f3d0'}`
                           }}>
-                            {isMaintenance ? '🛠️ ĐANG BẢO TRÌ' : '🟢 ĐANG HOẠT ĐỘNG'}
+                            {isMaintenance ? '🛠️ ĐANG BẢO TRÌ' : '● HOẠT ĐỘNG'}
                           </span>
                         </div>
 
@@ -2278,13 +2282,13 @@ function AdminDashboard() {
                                     alignItems: 'center',
                                     gap: '5px',
                                     padding: '5px 10px',
-                                    borderRadius: '16px',
+                                    borderRadius: '4px',
                                     fontSize: '12px',
                                     fontWeight: isChecked ? '700' : '500',
                                     cursor: 'pointer',
-                                    border: isChecked ? '1.5px solid #10b981' : '1px solid #cbd5e1',
+                                    border: isChecked ? '1px solid #059669' : '1px solid #cbd5e1',
                                     backgroundColor: isChecked ? '#ecfdf5' : '#f8fafc',
-                                    color: isChecked ? '#064e3b' : '#64748b',
+                                    color: isChecked ? '#047857' : '#64748b',
                                     transition: 'all 0.15s ease'
                                   }}
                                   title={`Bấm để ${isChecked ? 'hủy' : 'thêm'} ca ${def.label} (${def.time})`}
@@ -2459,11 +2463,11 @@ function AdminDashboard() {
                       type="button"
                       onClick={() => setServiceFilterCategory(tab.id)}
                       style={{
-                        padding: '6px 12px',
-                        borderRadius: '20px',
-                        border: serviceFilterCategory === tab.id ? '2px solid #059669' : '1px solid #cbd5e1',
-                        background: serviceFilterCategory === tab.id ? '#ecfdf5' : '#ffffff',
-                        color: serviceFilterCategory === tab.id ? '#064e3b' : '#475569',
+                        padding: '6px 14px',
+                        borderRadius: '4px',
+                        border: serviceFilterCategory === tab.id ? '1px solid #047857' : '1px solid #cbd5e1',
+                        background: serviceFilterCategory === tab.id ? '#059669' : '#ffffff',
+                        color: serviceFilterCategory === tab.id ? '#ffffff' : '#475569',
                         fontWeight: serviceFilterCategory === tab.id ? '700' : '500',
                         fontSize: '12px',
                         cursor: 'pointer'
@@ -3040,7 +3044,7 @@ function AdminDashboard() {
 
                 if (filtered.length === 0) {
                   return (
-                    <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '10px' }}>
+                    <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
                       Không có bài đăng ghép trận nào phù hợp với bộ lọc.
                     </div>
                   );
@@ -3197,7 +3201,7 @@ function AdminDashboard() {
 
         {/* TAB 8: CẤU HÌNH THANH TOÁN & MÃ QR */}
         {activeTab === 'payment' && (
-          <div className="panel-card" style={{ padding: '24px', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)' }}>
+          <div className="panel-card" style={{ padding: '24px', background: '#ffffff', borderRadius: '4px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div>
                 <h3 className="panel-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', color: '#0f172a', fontSize: '18px' }}>
@@ -3211,20 +3215,20 @@ function AdminDashboard() {
                 type="button"
                 onClick={fetchPaymentSettings}
                 className="btn-secondary"
-                style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold' }}
+                style={{ padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontWeight: 'bold' }}
               >
                 🔄 Tải Lại Cấu Hình
               </button>
             </div>
 
             {loadingPayment ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: '#10b981', fontWeight: 'bold' }}>
+              <div style={{ textAlign: 'center', padding: '40px', color: '#059669', fontWeight: 'bold' }}>
                 ⏳ Đang tải thông tin cấu hình...
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.2fr) minmax(300px, 0.8fr)', gap: '28px', alignItems: 'start' }}>
                 {/* CỘT TRÁI: FORM CẤU HÌNH */}
-                <form onSubmit={handleSavePaymentSettings} style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <form onSubmit={handleSavePaymentSettings} style={{ background: '#f8fafc', padding: '20px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
                   <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', color: '#1e293b', fontWeight: 'bold' }}>
                     ⚙️ Thông Tin Tài Khoản Thụ Hưởng
                   </h4>
@@ -3232,7 +3236,7 @@ function AdminDashboard() {
                   {/* HUY HIỆU TRẠNG THÁI CHẾ ĐỘ QUÉT QR */}
                   <div style={{
                     padding: '12px 14px',
-                    borderRadius: '10px',
+                    borderRadius: '4px',
                     marginBottom: '16px',
                     background: paymentForm.qr_image_url ? '#fffbeb' : '#f0fdf4',
                     border: paymentForm.qr_image_url ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
@@ -3333,20 +3337,20 @@ function AdminDashboard() {
                     </label>
 
                     {/* KHUNG TẢI ẢNH TỪ MÁY HOẶC NHẬP LINK */}
-                    <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                    <div style={{ background: '#ffffff', padding: '14px', borderRadius: '4px', border: '1px solid #cbd5e1' }}>
                       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '10px' }}>
                         <label style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          background: '#0284c7',
+                          background: '#059669',
                           color: '#ffffff',
                           padding: '8px 14px',
-                          borderRadius: '8px',
+                          borderRadius: '4px',
                           cursor: 'pointer',
                           fontSize: '12px',
                           fontWeight: 'bold',
-                          boxShadow: '0 2px 4px rgba(2, 132, 199, 0.2)'
+                          boxShadow: '0 1px 3px rgba(5, 150, 105, 0.2)'
                         }}>
                           <span>📁 Chọn File Ảnh QR Từ Máy Tính</span>
                           <input
@@ -3369,7 +3373,7 @@ function AdminDashboard() {
                               color: '#dc2626',
                               border: '1px solid #fecaca',
                               padding: '7px 12px',
-                              borderRadius: '8px',
+                              borderRadius: '4px',
                               fontSize: '12px',
                               fontWeight: 'bold',
                               cursor: 'pointer'
@@ -3391,7 +3395,7 @@ function AdminDashboard() {
                         disabled={paymentForm.qr_image_url?.startsWith('data:')}
                         onChange={(e) => setPaymentForm({ ...paymentForm, qr_image_url: e.target.value })}
                         placeholder="https://... hoặc bấm nút Chọn ảnh từ máy tính ở trên"
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: paymentForm.qr_image_url?.startsWith('data:') ? '#f1f5f9' : '#ffffff' }}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px', background: paymentForm.qr_image_url?.startsWith('data:') ? '#f1f5f9' : '#ffffff' }}
                       />
                     </div>
 
@@ -3409,7 +3413,7 @@ function AdminDashboard() {
                       value={paymentForm.instructions}
                       onChange={(e) => setPaymentForm({ ...paymentForm, instructions: e.target.value })}
                       placeholder="VD: Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động."
-                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                     />
                   </div>
 
@@ -3419,15 +3423,15 @@ function AdminDashboard() {
                     className="btn-primary"
                     style={{
                       width: '100%',
-                      padding: '12px',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      fontWeight: 'bold',
-                      background: '#10b981',
-                      border: 'none',
+                      padding: '11px',
+                      borderRadius: '4px',
+                      fontSize: '13px',
+                      fontWeight: '700',
+                      background: '#059669',
+                      border: '1px solid #047857',
                       color: 'white',
                       cursor: savingPayment ? 'not-allowed' : 'pointer',
-                      boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
+                      boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)'
                     }}
                   >
                     {savingPayment ? '⏳ Đang Lưu...' : '💾 Lưu Cấu Hình Thanh Toán'}
@@ -3435,31 +3439,31 @@ function AdminDashboard() {
                 </form>
 
                 {/* CỘT PHẢI: LIVE PREVIEW KHÁCH HÀNG */}
-                <div style={{ background: '#ffffff', padding: '20px', borderRadius: '14px', border: '1.5px solid #10b981', boxShadow: '0 4px 14px rgba(16, 185, 129, 0.1)' }}>
+                <div style={{ background: '#ffffff', padding: '20px', borderRadius: '4px', border: '1px solid #e2e8f0', borderTop: '3px solid #059669', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#064e3b' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#0A3D24' }}>
                       👁️ Xem Trước Giao Diện Khách Hàng
                     </span>
-                    <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '11px', padding: '2px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                    <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '11px', padding: '2px 8px', borderRadius: '2px', fontWeight: 'bold' }}>
                       🔒 Không Lộ Tên Ngân Hàng
                     </span>
                   </div>
 
                   <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-                    <div style={{ display: 'inline-block', padding: '10px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'inline-block', padding: '10px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
                       <img
                         src={paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? paymentForm.qr_image_url.trim() : `https://img.vietqr.io/image/${paymentForm.bank_code || 'MB'}-${paymentForm.account_number || '0987654321'}-compact2.png?amount=350000&addInfo=${encodeURIComponent((paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105'))}&accountName=${encodeURIComponent(paymentForm.account_name || 'SAN BONG DA ASKAAN')}`}
                         alt="QR Preview"
-                        style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '8px' }}
+                        style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '2px' }}
                       />
                     </div>
                   </div>
 
-                  <div style={{ background: '#f0fdf4', padding: '10px 12px', borderRadius: '8px', fontSize: '11px', color: '#166534', marginBottom: '14px' }}>
+                  <div style={{ background: '#f0fdf4', padding: '10px 12px', borderRadius: '4px', fontSize: '11px', color: '#166534', marginBottom: '14px', border: '1px solid #bbf7d0' }}>
                     💡 <b>Hướng dẫn:</b> {paymentForm.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.'}
                   </div>
 
-                  <div style={{ background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '12px', fontSize: '12px' }}>
+                  <div style={{ background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0', padding: '12px', fontSize: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
                       <strong style={{ color: '#0f172a' }}>{paymentForm.account_name || 'SAN BONG DA ASKAAN'}</strong>
@@ -3519,7 +3523,7 @@ function AdminDashboard() {
                 <div style={{
                   padding: '24px',
                   background: '#f8fafc',
-                  borderRadius: '10px',
+                  borderRadius: '4px',
                   textAlign: 'center',
                   color: '#94a3b8',
                   fontSize: '13px',
@@ -3541,11 +3545,11 @@ function AdminDashboard() {
                       key={img.id}
                       style={{
                         position: 'relative',
-                        borderRadius: '10px',
+                        borderRadius: '4px',
                         overflow: 'hidden',
                         border: '1px solid #e2e8f0',
                         background: '#ffffff',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
                       }}
                     >
                       <div style={{ height: '130px', background: '#0f172a', overflow: 'hidden' }}>
@@ -3586,7 +3590,7 @@ function AdminDashboard() {
             <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '20px 0' }} />
 
             {/* FORM TẢI ẢNH MỚI */}
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
               <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#064e3b' }}>
                 ➕ Tải Thêm Ảnh Góc Sân Mới:
               </h4>
