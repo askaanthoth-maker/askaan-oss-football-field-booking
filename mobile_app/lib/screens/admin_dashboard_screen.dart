@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 import 'admin_bookings_screen.dart';
 import 'admin_pitches_screen.dart';
 import 'admin_qr_scanner_screen.dart';
@@ -485,18 +488,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text(
-          'Bảng Điều Hành Chủ Sân',
-          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'BẢNG ĐIỀU HÀNH CHỦ SÂN',
+        subtitle: 'BÁO CÁO DOANH THU & ĐIỀU PHỐI',
+        showBack: true,
         actions: [
           IconButton(
             tooltip: 'Làm mới dữ liệu',
-            icon: const Icon(Icons.refresh, color: AppColors.primaryLight),
+            icon: const Icon(Icons.refresh, size: 20, color: AppColors.pitchBlack),
             onPressed: _fetchDashboardData,
           ),
         ],
@@ -514,10 +514,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 12),
                         Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
                         const SizedBox(height: 16),
-                        ElevatedButton(
+                        SwissButton(
+                          text: 'THỬ LẠI',
+                          variant: SwissButtonVariant.primary,
                           onPressed: _fetchDashboardData,
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                          child: const Text('Thử lại', style: TextStyle(color: Colors.white)),
                         ),
                       ],
                     ),
@@ -566,45 +566,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildWelcomeBanner() {
     final nowStr = DateFormat('EEEE, dd/MM/yyyy', 'vi_VN').format(DateTime.now());
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primary.withValues(alpha: 0.25),
-            AppColors.surface,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.analytics, color: AppColors.primaryLight, size: 26),
+            height: 3,
+            width: 48,
+            color: AppColors.primary,
+            margin: const EdgeInsets.only(bottom: 12),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Báo Cáo Điều Hành Hệ Thống',
-                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.forestGreen,
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  nowStr,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                child: const Icon(Icons.analytics_outlined, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'BÁO CÁO ĐIỀU HÀNH HỆ THỐNG',
+                      style: TextStyle(
+                        color: AppColors.pitchBlack,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      nowStr.toUpperCase(),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SwissBadge(label: 'LIVE', variant: SwissBadgeVariant.active),
+            ],
           ),
         ],
       ),
@@ -621,20 +637,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'Tóm Tắt Doanh Số & Hiệu Suất',
-              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
+              'TÓM TẮT DOANH SỐ & HIỆU SUẤT',
+              style: TextStyle(
+                color: AppColors.pitchBlack,
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+                letterSpacing: 0.5,
+              ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                _getFilterFullDescription(),
-                style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
+            SwissBadge(
+              label: _getFilterFullDescription().toUpperCase(),
+              variant: SwissBadgeVariant.live,
             ),
           ],
         ),
@@ -680,8 +693,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.surfaceLight),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
@@ -692,7 +705,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ? Icons.calendar_month
                           : Icons.date_range,
                   size: 16,
-                  color: AppColors.primaryLight,
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -702,7 +715,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : _revenueFilterMode == 'month'
                             ? 'Đang xem: Tháng ${_selectedMonth.toString().padLeft(2, '0')}/$_selectedYear'
                             : 'Đang xem: Năm $_selectedYear',
-                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: AppColors.pitchBlack, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
                 InkWell(
@@ -718,8 +731,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     child: Text(
-                      'Đổi mốc ▾',
-                      style: TextStyle(color: AppColors.primaryLight, fontSize: 12, fontWeight: FontWeight.bold),
+                      'ĐỔI MỐC ▾',
+                      style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w900),
                     ),
                   ),
                 ),
@@ -740,29 +753,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _buildStatCard(
               title: 'Doanh Thu (${_getFilterLabel()})',
               value: _currencyFormat.format(_filteredRevenue),
-              icon: Icons.account_balance_wallet,
-              color: Colors.greenAccent,
+              icon: Icons.account_balance_wallet_outlined,
+              color: AppColors.primary,
             ),
             // Thẻ 2: Lượt Đặt Sân
             _buildStatCard(
               title: 'Lượt Đặt (${_getFilterLabel()})',
               value: '$_filteredBookingCount lượt',
-              icon: Icons.calendar_month,
-              color: Colors.amberAccent,
+              icon: Icons.calendar_month_outlined,
+              color: Colors.amber.shade700,
             ),
             // Thẻ 3: Đã Hoàn Tất
             _buildStatCard(
               title: 'Đã Hoàn Tất',
               value: '$_filteredCompletedCount trận',
               icon: Icons.check_circle_outline,
-              color: Colors.cyanAccent,
+              color: Colors.teal.shade700,
             ),
             // Thẻ 4: Trung bình / Đơn
             _buildStatCard(
               title: 'TB / Lượt Đặt',
               value: _currencyFormat.format(_filteredAvgPerBooking),
               icon: Icons.trending_up,
-              color: Colors.purpleAccent,
+              color: Colors.indigo.shade700,
             ),
           ],
         ),
@@ -770,24 +783,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         // Thanh tóm tắt tích lũy toàn hệ thống
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: AppColors.surfaceLight.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(10),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Tổng tích lũy: ${_currencyFormat.format(_totalRevenue)}',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                'TỔNG TÍCH LŨY: ${_currencyFormat.format(_totalRevenue)}',
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w700),
               ),
               Text(
-                'Chờ duyệt: $_pendingCount đơn',
+                'CHỜ DUYỆT: $_pendingCount ĐƠN',
                 style: TextStyle(
-                  color: _pendingCount > 0 ? Colors.orangeAccent : AppColors.textMuted,
+                  color: _pendingCount > 0 ? Colors.orange.shade800 : AppColors.textSecondary,
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ],
@@ -807,28 +821,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               _recomputeFilteredRevenue();
             });
           },
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? AppColors.pitchBlack : AppColors.surface,
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.surfaceLight,
-            width: isSelected ? 1.5 : 1,
+            color: isSelected ? AppColors.pitchBlack : AppColors.border,
+            width: 1.0,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: isSelected ? Colors.white : AppColors.textSecondary),
-            const SizedBox(width: 4),
+            Icon(icon, size: 12, color: isSelected ? Colors.white : AppColors.textSecondary),
+            const SizedBox(width: 5),
             Text(
-              label,
+              label.toUpperCase(),
               style: TextStyle(
-                color: isSelected ? Colors.white : AppColors.textSecondary,
+                color: isSelected ? Colors.white : AppColors.pitchBlack,
                 fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                letterSpacing: 0.5,
               ),
             ),
           ],
@@ -848,18 +863,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: isAlert ? Colors.orangeAccent.withValues(alpha: 0.6) : AppColors.surfaceLight,
-          width: isAlert ? 1.5 : 1,
+          color: isAlert ? Colors.orange.shade800 : AppColors.border,
+          width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -870,12 +878,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Expanded(
                 child: Text(
-                  title,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                  title.toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(icon, color: color, size: 18),
+              Icon(icon, color: color, size: 16),
             ],
           ),
           FittedBox(
@@ -883,9 +896,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Text(
               value,
               style: TextStyle(
-                color: isAlert ? Colors.orangeAccent : AppColors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
+                color: isAlert ? Colors.orange.shade800 : AppColors.pitchBlack,
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+                letterSpacing: -0.5,
               ),
             ),
           ),
@@ -900,24 +914,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Phân Bổ Trạng Thái Đơn',
-            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
+            'PHÂN BỔ TRẠNG THÁI ĐƠN',
+            style: TextStyle(
+              color: AppColors.pitchBlack,
+              fontWeight: FontWeight.w900,
+              fontSize: 13,
+              letterSpacing: 0.5,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniStatusItem('Chờ duyệt', _pendingCount, Colors.orangeAccent),
-              _buildMiniStatusItem('Đã duyệt', _confirmedCount, AppColors.primary),
-              _buildMiniStatusItem('Đang đá', _checkedInCount, Colors.cyan),
-              _buildMiniStatusItem('Hoàn tất', _completedCount, Colors.green),
-              _buildMiniStatusItem('Đã hủy', _cancelledCount, AppColors.danger),
+              _buildMiniStatusItem('CHỜ DUYỆT', _pendingCount, Colors.orange.shade800),
+              _buildMiniStatusItem('ĐÃ DUYỆT', _confirmedCount, AppColors.primary),
+              _buildMiniStatusItem('ĐANG ĐÁ', _checkedInCount, Colors.cyan.shade800),
+              _buildMiniStatusItem('HOÀN TẤT', _completedCount, Colors.teal.shade800),
+              _buildMiniStatusItem('ĐÃ HỦY', _cancelledCount, AppColors.danger),
             ],
           ),
         ],
@@ -929,22 +949,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Column(
       children: [
         Container(
-          width: 38,
+          width: 44,
           height: 38,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-            border: Border.all(color: color, width: 1.5),
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color, width: 1.0),
           ),
           child: Center(
             child: Text(
               '$count',
-              style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14),
             ),
           ),
         ),
         const SizedBox(height: 6),
-        Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 10)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+        ),
       ],
     );
   }
@@ -962,7 +990,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -971,10 +1000,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Biến Động Doanh Thu 7 Ngày',
-                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
+                'BIẾN ĐỘNG DOANH THU 7 NGÀY',
+                style: TextStyle(
+                  color: AppColors.pitchBlack,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
               ),
-              Icon(Icons.bar_chart, color: AppColors.primaryLight, size: 20),
+              Icon(Icons.bar_chart, color: AppColors.primary, size: 20),
             ],
           ),
           const SizedBox(height: 16),
@@ -997,28 +1031,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         if (amount > 0)
                           Text(
                             '${(amount / 1000).round()}k',
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 9),
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 9, fontWeight: FontWeight.bold),
                           ),
                         const SizedBox(height: 4),
                         Container(
                           height: 70 * ratio,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isToday
-                                  ? [Colors.cyanAccent, AppColors.primary]
-                                  : [AppColors.primary, AppColors.primary.withValues(alpha: 0.4)],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                            ),
-                            borderRadius: BorderRadius.circular(6),
+                            color: isToday ? AppColors.primary : AppColors.pitchBlack,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           d['label'],
                           style: TextStyle(
-                            color: isToday ? Colors.cyanAccent : AppColors.textSecondary,
-                            fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
+                            color: isToday ? AppColors.primary : AppColors.textSecondary,
+                            fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
                             fontSize: 10,
                           ),
                         ),
@@ -1040,18 +1068,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Công Cụ Quản Lý Nhanh',
-          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
+          'CÔNG CỤ QUẢN LÝ NHANH',
+          style: TextStyle(
+            color: AppColors.pitchBlack,
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+            letterSpacing: 0.5,
+          ),
         ),
         const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: _buildActionTile(
-                title: 'Duyệt Đơn',
+                title: 'DUYỆT ĐƠN',
                 subtitle: '$_pendingCount đơn chờ',
                 icon: Icons.rule,
-                color: Colors.orangeAccent,
+                color: Colors.orange.shade800,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const AdminBookingsScreen()),
@@ -1062,7 +1095,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _buildActionTile(
-                title: 'Quét QR Vé',
+                title: 'QUÉT QR VÉ',
                 subtitle: 'Đón khách vào sân',
                 icon: Icons.qr_code_scanner,
                 color: AppColors.primary,
@@ -1080,10 +1113,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             Expanded(
               child: _buildActionTile(
-                title: 'Bảo Trì Sân',
+                title: 'BẢO TRÌ SÂN',
                 subtitle: 'Gạt tắt mở sân',
-                icon: Icons.handyman,
-                color: Colors.cyanAccent,
+                icon: Icons.handyman_outlined,
+                color: Colors.teal.shade800,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const AdminPitchesScreen()),
@@ -1095,35 +1128,45 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         const SizedBox(height: 10),
         InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(4),
           onTap: _showStaffShiftDialog,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.surfaceLight),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.badge, color: AppColors.primaryLight, size: 22),
+                const Icon(Icons.badge_outlined, color: AppColors.pitchBlack, size: 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Theo Dõi Ca Trực Nhân Viên',
-                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+                        'THEO DÕI CA TRỰC NHÂN VIÊN',
+                        style: TextStyle(
+                          color: AppColors.pitchBlack,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                       Text(
-                        '${_staffList.length} nhân sự trong hệ thống',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                        '${_staffList.length} NHÂN SỰ TRỰC BAN',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.textSecondary),
+                const Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.textSecondary),
               ],
             ),
           ),
@@ -1141,31 +1184,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.surfaceLight),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(4),
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text(subtitle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.pitchBlack,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1179,24 +1237,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildPendingApprovalsSection() {
     if (_pendingBookings.isEmpty) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: AppColors.border),
         ),
         child: const Center(
           child: Column(
             children: [
-              Icon(Icons.check_circle_outline, color: AppColors.success, size: 36),
+              Icon(Icons.check_circle_outline, color: AppColors.primary, size: 36),
               SizedBox(height: 8),
               Text(
-                'Tất cả đơn đặt đã được duyệt!',
-                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+                'TẤT CẢ ĐƠN ĐẶT ĐÃ ĐƯỢC XỬ LÝ',
+                style: TextStyle(
+                  color: AppColors.pitchBlack,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
               ),
               SizedBox(height: 2),
               Text(
-                'Hiện không có đơn nào đang chờ xử lý.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                'Hiện không có đơn nào đang chờ duyệt.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
               ),
             ],
           ),
@@ -1211,19 +1275,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'Đơn Chờ Duyệt Cần Xử Lý Ngay',
-              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
+              'ĐƠN CHỜ DUYỆT CẦN XỬ LÝ NGAY',
+              style: TextStyle(
+                color: AppColors.pitchBlack,
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+                letterSpacing: 0.5,
+              ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.orangeAccent.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '${_pendingBookings.length} đơn',
-                style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
+            SwissBadge(
+              label: '${_pendingBookings.length} ĐƠN',
+              variant: SwissBadgeVariant.live,
             ),
           ],
         ),
@@ -1238,61 +1300,80 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.4)),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Đơn #${b['id']} - ${b['pitch_name'] ?? "Sân bóng"}',
-                        style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                      Text(
-                        _currencyFormat.format(price),
-                        style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                    ],
+                  Container(
+                    height: 3,
+                    color: Colors.orange.shade800,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Khách: ${b['customer_name'] ?? "Khách"} (${b['customer_phone'] ?? ""})',
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Ngày: ${b['booking_date']?.toString().split("T")[0]} | Giờ: ${b['start_time']} - ${b['end_time']}',
-                    style: const TextStyle(color: AppColors.primaryLight, fontSize: 12),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                        onPressed: () => _handleUpdateStatus(b['id'], 'cancelled'),
-                        icon: const Icon(Icons.cancel, size: 16),
-                        label: const Text('Từ chối', style: TextStyle(fontSize: 12)),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'ĐƠN #${b['id']} · ${b['pitch_name'] ?? "SÂN BÓNG"}',
+                              style: const TextStyle(
+                                color: AppColors.pitchBlack,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            Text(
+                              _currencyFormat.format(price),
+                              style: const TextStyle(
+                                color: AppColors.pitchBlack,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
-                        onPressed: () => _handleUpdateStatus(b['id'], 'confirmed'),
-                        icon: const Icon(Icons.check, size: 16),
-                        label: const Text('Duyệt đơn', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        Text(
+                          'Khách: ${b['customer_name'] ?? "Khách"} · SĐT: ${b['customer_phone'] ?? ""}',
+                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Ngày: ${b['booking_date']?.toString().split("T")[0]} · Giờ: ${b['start_time']} - ${b['end_time']}',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            SwissButton(
+                              text: 'TỪ CHỐI',
+                              variant: SwissButtonVariant.danger,
+                              size: SwissButtonSize.small,
+                              onPressed: () => _handleUpdateStatus(b['id'], 'cancelled'),
+                            ),
+                            const SizedBox(width: 8),
+                            SwissButton(
+                              text: 'DUYỆT ĐƠN',
+                              variant: SwissButtonVariant.primary,
+                              size: SwissButtonSize.small,
+                              onPressed: () => _handleUpdateStatus(b['id'], 'confirmed'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1309,12 +1390,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         title: const Row(
           children: [
-            Icon(Icons.badge, color: AppColors.primaryLight),
+            Icon(Icons.badge_outlined, color: AppColors.pitchBlack),
             SizedBox(width: 8),
-            Text('Ca Trực Nhân Viên', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'CA TRỰC NHÂN VIÊN',
+              style: TextStyle(
+                color: AppColors.pitchBlack,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
           ],
         ),
         content: SizedBox(
@@ -1324,36 +1413,43 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               : ListView.separated(
                   shrinkWrap: true,
                   itemCount: _staffList.length,
-                  separatorBuilder: (_, __) => const Divider(color: AppColors.surfaceLight),
+                  separatorBuilder: (_, __) => const Divider(color: AppColors.border),
                   itemBuilder: (c, idx) {
                     final s = _staffList[idx];
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.surfaceLight,
-                        child: Icon(Icons.person, color: AppColors.primaryLight, size: 20),
-                      ),
-                      title: Text(s['full_name'] ?? s['username'], style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
-                      subtitle: Text('Tài khoản: ${s['username']}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      leading: Container(
+                        width: 32,
+                        height: 32,
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
+                          color: AppColors.pitchBlack,
+                          borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(
-                          s['shift_assigned'] ?? 'Chưa xếp ca',
-                          style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
+                        child: const Icon(Icons.person, color: Colors.white, size: 16),
+                      ),
+                      title: Text(
+                        s['full_name'] ?? s['username'],
+                        style: const TextStyle(
+                          color: AppColors.pitchBlack,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
+                      ),
+                      subtitle: Text('Tài khoản: ${s['username']}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                      trailing: SwissBadge(
+                        label: (s['shift_assigned'] ?? 'CHƯA XẾP CA').toString().toUpperCase(),
+                        variant: SwissBadgeVariant.neutral,
                       ),
                     );
                   },
                 ),
         ),
         actions: [
-          TextButton(
+          SwissButton(
+            text: 'ĐÓNG',
+            variant: SwissButtonVariant.outline,
+            size: SwissButtonSize.small,
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Đóng', style: TextStyle(color: AppColors.primaryLight)),
           ),
         ],
       ),

@@ -5,6 +5,9 @@ import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
 import '../widgets/app_image.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class AdminPitchesScreen extends StatefulWidget {
   const AdminPitchesScreen({super.key});
@@ -64,7 +67,7 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(nextStatus == 'maintenance' ? 'Đã bật chế độ bảo trì cho sân!' : 'Đã mở lại sân hoạt động bình thường!'),
-            backgroundColor: nextStatus == 'maintenance' ? Colors.orange : AppColors.success,
+            backgroundColor: nextStatus == 'maintenance' ? Colors.orange.shade800 : AppColors.primary,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -81,14 +84,15 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Giám Sát & Bảo Trì Sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'GIÁM SÁT & BẢO TRÌ SÂN',
+        subtitle: 'ĐIỀU HÀNH HOẠT ĐỘNG SÂN BÓNG',
+        showBack: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.primaryLight),
+            tooltip: 'Làm mới',
+            icon: const Icon(Icons.refresh, color: AppColors.pitchBlack, size: 20),
             onPressed: _fetchPitches,
           ),
         ],
@@ -96,9 +100,27 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
           : _errorMessage != null
-              ? Center(child: Text(_errorMessage!, style: const TextStyle(color: AppColors.danger)))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
+                        const SizedBox(height: 12),
+                        Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
+                        const SizedBox(height: 16),
+                        SwissButton(
+                          text: 'THỬ LẠI',
+                          variant: SwissButtonVariant.primary,
+                          onPressed: _fetchPitches,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : _pitches.isEmpty
-                  ? const Center(child: Text('Chưa có sân bóng nào.', style: TextStyle(color: AppColors.textMuted)))
+                  ? const Center(child: Text('Chưa có sân bóng nào.', style: TextStyle(color: AppColors.textSecondary)))
                   : RefreshIndicator(
                       onRefresh: _fetchPitches,
                       color: AppColors.primary,
@@ -112,102 +134,108 @@ class _AdminPitchesScreenState extends State<AdminPitchesScreen> {
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 14),
-                            padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isMaintenance ? Colors.orangeAccent.withValues(alpha: 0.6) : AppColors.surfaceLight,
-                                width: isMaintenance ? 1.5 : 1,
-                              ),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: AppImage(
-                                            imageUrl: p['avatar_url'] ?? p['image'],
-                                            width: 44,
-                                            height: 44,
-                                            fit: BoxFit.cover,
+                                Container(
+                                  height: 3,
+                                  color: isMaintenance ? Colors.orange.shade800 : AppColors.primary,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Row(
+                                              children: [
+                                                ClipRRect(
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  child: AppImage(
+                                                    imageUrl: p['avatar_url'] ?? p['image'],
+                                                    width: 48,
+                                                    height: 48,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        p['name'] ?? 'Sân bóng',
+                                                        style: const TextStyle(
+                                                          color: AppColors.pitchBlack,
+                                                          fontWeight: FontWeight.w900,
+                                                          fontSize: 15,
+                                                          letterSpacing: 0.5,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        'Giá: ${_currencyFormat.format(price)}/giờ',
+                                                        style: const TextStyle(
+                                                          color: AppColors.primary,
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          p['name'] ?? 'Sân bóng',
-                                          style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
-                                        ),
-                                      ],
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(8),
+                                          SwissBadge(
+                                            label: 'SÂN ${p['type']} NGƯỜI',
+                                            variant: SwissBadgeVariant.live,
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        'Sân ${p['type']} người',
-                                        style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Giá cơ bản: ${_currencyFormat.format(price)}/giờ',
-                                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                                    ),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.star, color: Colors.amber, size: 16),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${p['average_rating'] ?? 5.0}',
-                                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                const Divider(color: AppColors.surfaceLight, height: 20),
+                                      const SizedBox(height: 12),
+                                      const Divider(color: AppColors.border, height: 1),
+                                      const SizedBox(height: 12),
 
-                                // Công tắc gạt Bật/Tắt bảo trì
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          isMaintenance ? Icons.handyman : Icons.check_circle,
-                                          color: isMaintenance ? Colors.orangeAccent : AppColors.success,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          isMaintenance ? 'Đang BẢO TRÌ (Khóa đặt)' : 'Đang HOẠT ĐỘNG',
-                                          style: TextStyle(
-                                            color: isMaintenance ? Colors.orangeAccent : AppColors.success,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
+                                      // Công tắc gạt Bật/Tắt bảo trì
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              SwissBadge(
+                                                label: isMaintenance ? 'BẢO TRÌ (KHÓA)' : 'HOẠT ĐỘNG',
+                                                variant: isMaintenance ? SwissBadgeVariant.cancelled : SwissBadgeVariant.active,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                isMaintenance ? 'Sân đang bảo trì' : 'Sân sẵn sàng nhận đơn',
+                                                style: const TextStyle(
+                                                  color: AppColors.textSecondary,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    Switch(
-                                      value: isMaintenance,
-                                      activeColor: Colors.orangeAccent,
-                                      onChanged: (_) => _toggleMaintenance(p['id'], isMaintenance),
-                                    ),
-                                  ],
+                                          Switch(
+                                            value: isMaintenance,
+                                            activeColor: Colors.orange.shade800,
+                                            inactiveTrackColor: AppColors.border,
+                                            onChanged: (_) => _toggleMaintenance(p['id'], isMaintenance),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

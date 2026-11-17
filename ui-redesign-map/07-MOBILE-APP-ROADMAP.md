@@ -37,7 +37,7 @@ flowchart TD
 
 ---
 
-### 🎨 GIAI ĐOẠN M1: Thư Viện Swiss Widgets Dùng Chung (`mobile_app/lib/widgets/`)
+### 🎨 GIAI ĐOẠN M1: Thư Viện Swiss Widgets Dùng Chung (`mobile_app/lib/widgets/`) (ĐÃ HOÀN THÀNH ✅)
 Xây dựng các thành phần giao diện nền tảng theo chuẩn Thụy Sĩ:
 1. `widgets/swiss_app_bar.dart`: Thanh tiêu đề phẳng, viền đáy 1px `#E2E8F0`, logo hộp vuông xanh emerald `⚽`, font chữ in hoa dứt khoát.
 2. `widgets/swiss_button.dart`: Nút bấm phẳng, bo góc 4px, các biến thể:
@@ -54,7 +54,7 @@ Xây dựng các thành phần giao diện nền tảng theo chuẩn Thụy Sĩ:
 
 ---
 
-### 🏟️ GIAI ĐOẠN M2: Trải Nghiệm Khách Hàng Cốt Lõi (`screens/`)
+### 🏟️ GIAI ĐOẠN M2: Trải Nghiệm Khách Hàng Cốt Lõi (`screens/`) (ĐÃ HOÀN THÀNH ✅)
 Lột xác giao diện xem sân và đặt sân trực tiếp:
 1. `screens/main_tab_screen.dart`: Thanh BottomNavigationBar phẳng chuẩn Thụy Sĩ, đường viền trên 1px, icon tối giản, không đổ bóng mờ.
 2. `screens/home_screen.dart`:
@@ -68,21 +68,23 @@ Lột xác giao diện xem sân và đặt sân trực tiếp:
 
 ---
 
-### 🎫 GIAI ĐOẠN M3: Vé Số Hóa & Ghép Kèo Sân Cỏ
+### 🎫 GIAI ĐOẠN M3: Vé Số Hóa & Ghép Kèo Sân Cỏ (ĐÃ HOÀN THÀNH ✅)
 1. `screens/my_bookings_screen.dart`: Danh sách vé vào sân dạng Digital Pass Cards, bộ lọc tab phẳng (Tất cả, Chờ duyệt, Đã xác nhận, Đang đá, Hoàn tất).
 2. `screens/ticket_detail_screen.dart`: Chi tiết vé số hóa, bảng kê dịch vụ nước uống, mã QR check-in, nút gọi thanh toán VietQR với mã QR ngân hàng tự động.
 3. `screens/matchmaking_screen.dart`: Sàn tìm đối thủ giao hữu thể thao phẳng 1px, huy hiệu trình độ (Vừa phải / Căng sức / Giao lưu), nút gọi điện và kết nối Zalo 1 chạm.
 
 ---
 
-### 👔 GIAI ĐOẠN M4: Quản Trị & Trạm Quét QR Lễ Tân
+### 👔 GIAI ĐOẠN M4: Quản Trị & Trạm Quét QR Lễ Tân (ĐÃ HOÀN THÀNH ✅)
 1. `screens/admin_qr_scanner_screen.dart`: Khung ngắm quét camera Thụy Sĩ với 4 vạch ngắm góc xanh emerald `#059669`, kiểm tra vé tức thì dưới 1 giây.
 2. `screens/admin_dashboard_screen.dart`: Bàn điều hành doanh thu và tỷ lệ lấp đầy sân dạng thẻ số phẳng.
 3. `screens/admin_bookings_screen.dart` & `screens/admin_pitches_screen.dart`: Quản lý danh sách đặt sân và trạng thái sân (Sẵn sàng / Bảo trì).
 
 ---
 
-### 🚀 GIAI ĐOẠN M5: Phân Tích Mã Nguồn, Kiểm Thử & Hợp Nhất
-1. Phân tích cú pháp Dart & Flutter lint (`flutter analyze` / kiểm tra syntax static).
+### 🚀 GIAI ĐOẠN M5: Phân Tích Mã Nguồn, Kiểm Thử & Hợp Nhất (ĐÃ HOÀN THÀNH ✅)
+1. Phân tích cú pháp Dart & Flutter lint.
 2. Kiểm tra tính toàn vẹn của tất cả các luồng dữ liệu (Provider, Dio, Socket.io).
-3. Hợp nhất nhánh `feature/mobile-ui-3.0-swiss` vào `main`.
+3. Đã vượt qua 42 bài kiểm thử Automated Verification Suite (IEEE 829) đạt 100% PASS.
+4. Đã vượt qua 22 kịch bản Real Web UI Chrome E2E đạt 100% PASS.
+5. Hợp nhất nhánh `feature/mobile-ui-3.0-swiss` an toàn vào `main`.

@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 import 'admin_qr_scanner_screen.dart';
 
 class AdminBookingsScreen extends StatefulWidget {
@@ -89,12 +92,20 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         title: const Row(
           children: [
-            Icon(Icons.check_circle_outline, color: Colors.greenAccent),
+            Icon(Icons.check_circle_outline, color: AppColors.primary),
             SizedBox(width: 8),
-            Text('Hoàn tất trận đấu', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'HOÀN TẤT TRẬN ĐẤU',
+              style: TextStyle(
+                color: AppColors.pitchBlack,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
           ],
         ),
         content: Text(
@@ -102,21 +113,20 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
         actions: [
-          TextButton(
+          SwissButton(
+            text: 'HỦY',
+            variant: SwissButtonVariant.outline,
+            size: SwissButtonSize.small,
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: AppColors.textMuted)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.teal.shade700,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
+          SwissButton(
+            text: 'XÁC NHẬN HOÀN TẤT',
+            variant: SwissButtonVariant.primary,
+            size: SwissButtonSize.small,
             onPressed: () {
               Navigator.pop(ctx);
               _updateStatus(bookingId, 'completed');
             },
-            child: const Text('Xác nhận hoàn tất', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -324,12 +334,20 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         title: const Row(
           children: [
             Icon(Icons.cancel_outlined, color: AppColors.danger),
             SizedBox(width: 8),
-            Text('Hủy đơn đặt sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'HỦY ĐƠN ĐẶT SÂN',
+              style: TextStyle(
+                color: AppColors.pitchBlack,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
           ],
         ),
         content: Text(
@@ -337,21 +355,20 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
         actions: [
-          TextButton(
+          SwissButton(
+            text: 'ĐÓNG',
+            variant: SwissButtonVariant.outline,
+            size: SwissButtonSize.small,
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng', style: TextStyle(color: AppColors.textMuted)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
+          SwissButton(
+            text: 'XÁC NHẬN HỦY',
+            variant: SwissButtonVariant.danger,
+            size: SwissButtonSize.small,
             onPressed: () {
               Navigator.pop(ctx);
               _updateStatus(bookingId, 'cancelled');
             },
-            child: const Text('Xác nhận hủy', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -419,15 +436,15 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Quản Lý Đơn Đặt Sân', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'QUẢN LÝ ĐƠN ĐẶT SÂN',
+        subtitle: 'ĐIỀU HÀNH & KIỂM SOÁT ĐƠN',
+        showBack: true,
         actions: [
           IconButton(
             tooltip: 'Quét QR Check-in',
-            icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 24),
+            icon: const Icon(Icons.qr_code_scanner, color: AppColors.pitchBlack, size: 20),
             onPressed: () async {
               final refreshed = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(builder: (_) => const AdminQrScannerScreen()),
@@ -439,7 +456,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           ),
           IconButton(
             tooltip: 'Làm mới',
-            icon: const Icon(Icons.refresh, color: AppColors.primaryLight),
+            icon: const Icon(Icons.refresh, color: AppColors.pitchBlack, size: 20),
             onPressed: _fetchBookings,
           ),
         ],
@@ -449,32 +466,39 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           // 1. Thanh tìm kiếm
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: TextField(
-              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Tìm theo tên khách, SĐT, mã đơn, tên sân...',
-                hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-                prefixIcon: const Icon(Icons.search, color: AppColors.primary, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 16, color: AppColors.textMuted),
-                        onPressed: () {
-                          setState(() {
-                            _searchQuery = '';
-                          });
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.border),
               ),
-              onChanged: (val) {
-                setState(() {
-                  _searchQuery = val.trim();
-                });
-              },
+              child: TextField(
+                style: const TextStyle(color: AppColors.pitchBlack, fontSize: 13, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: 'TÌM THEO TÊN KHÁCH, SĐT, MÃ ĐƠN, TÊN SÂN...',
+                  hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 11, letterSpacing: 0.5),
+                  prefixIcon: const Icon(Icons.search, color: AppColors.pitchBlack, size: 18),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 16, color: AppColors.textSecondary),
+                          onPressed: () {
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                        )
+                      : null,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  border: InputBorder.none,
+                ),
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val.trim();
+                  });
+                },
+              ),
             ),
           ),
 
@@ -483,17 +507,17 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
 
           // 3. Thanh lọc trạng thái 6 nút
           Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _buildFilterChip('Tất cả (${_allBookings.length})', 'all'),
-                _buildFilterChip('Chờ duyệt', 'pending'),
-                _buildFilterChip('Đã duyệt', 'confirmed'),
-                _buildFilterChip('Đang đá', 'checked_in'),
-                _buildFilterChip('Hoàn tất', 'completed'),
-                _buildFilterChip('Đã hủy', 'cancelled'),
+                _buildFilterChip('TẤT CẢ (${_allBookings.length})', 'all'),
+                _buildFilterChip('CHỜ DUYỆT', 'pending'),
+                _buildFilterChip('ĐÃ DUYỆT', 'confirmed'),
+                _buildFilterChip('ĐANG ĐÁ', 'checked_in'),
+                _buildFilterChip('HOÀN TẤT', 'completed'),
+                _buildFilterChip('ĐÃ HỦY', 'cancelled'),
               ],
             ),
           ),
@@ -510,16 +534,19 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.inbox_outlined, size: 48, color: AppColors.textMuted),
+                                const Icon(Icons.inbox_outlined, size: 48, color: AppColors.textSecondary),
                                 const SizedBox(height: 10),
                                 const Text(
                                   'Không tìm thấy đơn đặt sân phù hợp.',
-                                  style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+                                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                                 ),
                                 if (_selectedDate != null || _searchQuery.isNotEmpty || _selectedFilter != 'all')
                                   Padding(
                                     padding: const EdgeInsets.only(top: 8.0),
-                                    child: TextButton.icon(
+                                    child: SwissButton(
+                                      text: 'XÓA BỘ LỌC',
+                                      variant: SwissButtonVariant.outline,
+                                      size: SwissButtonSize.small,
                                       onPressed: () {
                                         setState(() {
                                           _selectedDate = null;
@@ -527,8 +554,6 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                                           _searchQuery = '';
                                         });
                                       },
-                                      icon: const Icon(Icons.filter_alt_off, size: 16),
-                                      label: const Text('Xóa bộ lọc'),
                                     ),
                                   ),
                               ],
@@ -578,7 +603,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
         children: [
           // Nút Tất cả ngày
           _buildDateChip(
-            label: 'Tất cả ngày',
+            label: 'TẤT CẢ NGÀY',
             isSelected: isAllDates,
             icon: Icons.calendar_view_day,
             onTap: () {
@@ -591,7 +616,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
 
           // Nút Hôm nay
           _buildDateChip(
-            label: 'Hôm nay (${DateFormat("dd/MM").format(today)})',
+            label: 'HÔM NAY (${DateFormat("dd/MM").format(today)})',
             isSelected: isToday,
             icon: Icons.today,
             onTap: () {
@@ -604,7 +629,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
 
           // Nút Ngày mai
           _buildDateChip(
-            label: 'Ngày mai (${DateFormat("dd/MM").format(tomorrow)})',
+            label: 'NGÀY MAI (${DateFormat("dd/MM").format(tomorrow)})',
             isSelected: isTomorrow,
             icon: Icons.event,
             onTap: () {
@@ -618,8 +643,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           // Nút Chọn ngày khác (DatePicker)
           _buildDateChip(
             label: isCustom
-                ? 'Ngày: ${DateFormat("dd/MM/yyyy").format(_selectedDate!)}'
-                : 'Chọn ngày...',
+                ? 'NGÀY: ${DateFormat("dd/MM/yyyy").format(_selectedDate!)}'
+                : 'CHỌN NGÀY...',
             isSelected: isCustom,
             icon: Icons.date_range,
             onTap: _pickCustomDate,
@@ -645,28 +670,29 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withValues(alpha: 0.25) : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? AppColors.pitchBlack : AppColors.surface,
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.surfaceLight,
-            width: isSelected ? 1.5 : 1,
+            color: isSelected ? AppColors.pitchBlack : AppColors.border,
+            width: 1.0,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: isSelected ? AppColors.primaryLight : AppColors.textSecondary),
+            Icon(icon, size: 13, color: isSelected ? Colors.white : AppColors.textSecondary),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.white : AppColors.textSecondary,
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? Colors.white : AppColors.pitchBlack,
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                letterSpacing: 0.5,
               ),
             ),
             if (hasClear && onClear != null) ...[
@@ -686,24 +712,33 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     final isSelected = _selectedFilter == value;
     return Padding(
       padding: const EdgeInsets.only(right: 6.0),
-      child: FilterChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (val) {
+      child: InkWell(
+        onTap: () {
           setState(() {
             _selectedFilter = value;
           });
         },
-        selectedColor: AppColors.primary,
-        backgroundColor: AppColors.surface,
-        labelStyle: TextStyle(
-          color: isSelected ? Colors.white : AppColors.textSecondary,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 12,
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.pitchBlack : AppColors.surface,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: isSelected ? AppColors.pitchBlack : AppColors.border,
+              width: 1.0,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppColors.pitchBlack,
+              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+              fontSize: 11,
+              letterSpacing: 0.5,
+            ),
+          ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(color: isSelected ? AppColors.primary : AppColors.surfaceLight),
       ),
     );
   }
@@ -715,250 +750,198 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     final isConfirmed = status == 'confirmed';
     final isCheckedIn = status == 'checked_in';
 
+    Color hairlineColor = AppColors.border;
+    if (isPending) hairlineColor = Colors.orange.shade800;
+    if (isConfirmed) hairlineColor = AppColors.primary;
+    if (isCheckedIn) hairlineColor = Colors.cyan.shade800;
+    if (status == 'completed') hairlineColor = Colors.teal.shade800;
+    if (status == 'cancelled') hairlineColor = AppColors.danger;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isPending
-              ? Colors.orangeAccent.withValues(alpha: 0.6)
-              : isCheckedIn
-                  ? Colors.cyan.withValues(alpha: 0.6)
-                  : AppColors.surfaceLight,
-          width: (isPending || isCheckedIn) ? 1.5 : 1,
-        ),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header đơn: ID và Badge trạng thái
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Đơn #${b['id']} - ${b['pitch_name'] ?? "Sân bóng"}',
-                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              _buildStatusBadge(status),
-            ],
+          Container(
+            height: 3,
+            color: hairlineColor,
           ),
-          const SizedBox(height: 8),
-
-          // Thông tin người đặt
-          Row(
-            children: [
-              const Icon(Icons.person, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${b['customer_name'] ?? "Khách"} - SĐT: ${b['customer_phone'] ?? "N/A"}',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-
-          // Khung giờ và ngày đá
-          Row(
-            children: [
-              const Icon(Icons.calendar_today, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              Text(
-                '${b['booking_date']?.toString().split("T")[0]} | ${b['start_time']} - ${b['end_time']}',
-                style: const TextStyle(color: AppColors.primaryLight, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Giá tiền & Trạng thái thanh toán
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _currencyFormat.format(price),
-                style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: b['payment_status'] == 'paid'
-                      ? AppColors.success.withValues(alpha: 0.15)
-                      : b['payment_status'] == 'deposited'
-                          ? Colors.cyan.withValues(alpha: 0.15)
-                          : Colors.grey.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  b['payment_status'] == 'paid'
-                      ? 'Đã thanh toán 100%'
-                      : b['payment_status'] == 'deposited'
-                          ? 'Đã đặt cọc'
-                          : 'Chưa thanh toán',
-                  style: TextStyle(
-                    color: b['payment_status'] == 'paid'
-                        ? AppColors.success
-                        : b['payment_status'] == 'deposited'
-                            ? Colors.cyanAccent
-                            : Colors.grey,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // CÁC NÚT THAO TÁC TRẠNG THÁI THEO TỪNG VÒNG ĐỜI
-          // 1. Nếu Chờ duyệt (pending): Từ chối / Duyệt đơn
-          if (isPending) ...[
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _confirmCancelBooking(b['id'], b['pitch_name'] ?? 'Sân'),
-                  icon: const Icon(Icons.close, size: 16),
-                  label: const Text('Từ chối', style: TextStyle(fontSize: 12)),
+                // Header đơn: ID và Badge trạng thái
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'ĐƠN #${b['id']} · ${b['pitch_name'] ?? "SÂN BÓNG"}',
+                      style: const TextStyle(
+                        color: AppColors.pitchBlack,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    _buildStatusBadge(status),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _updateStatus(b['id'], 'confirmed'),
-                  icon: const Icon(Icons.check, size: 16),
-                  label: const Text('Duyệt đơn', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+
+                // Thông tin người đặt
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${b['customer_name'] ?? "Khách"} · SĐT: ${b['customer_phone'] ?? "N/A"}',
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 4),
+
+                // Khung giờ và ngày đá
+                Row(
+                  children: [
+                    const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${b['booking_date']?.toString().split("T")[0]} · ${b['start_time']} - ${b['end_time']}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Giá tiền & Trạng thái thanh toán
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _currencyFormat.format(price),
+                      style: const TextStyle(
+                        color: AppColors.pitchBlack,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                    SwissBadge(
+                      label: b['payment_status'] == 'paid'
+                          ? 'ĐÃ THANH TOÁN 100%'
+                          : b['payment_status'] == 'deposited'
+                              ? 'ĐÃ ĐẶT CỌC'
+                              : 'CHƯA THANH TOÁN',
+                      variant: b['payment_status'] == 'paid'
+                          ? SwissBadgeVariant.active
+                          : b['payment_status'] == 'deposited'
+                              ? SwissBadgeVariant.live
+                              : SwissBadgeVariant.neutral,
+                    ),
+                  ],
+                ),
+
+                // CÁC NÚT THAO TÁC TRẠNG THÁI THEO TỪNG VÒNG ĐỜI
+                // 1. Nếu Chờ duyệt (pending): Từ chối / Duyệt đơn
+                if (isPending) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      SwissButton(
+                        text: 'TỪ CHỐI',
+                        variant: SwissButtonVariant.danger,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _confirmCancelBooking(b['id'], b['pitch_name'] ?? 'Sân'),
+                      ),
+                      const SizedBox(width: 8),
+                      SwissButton(
+                        text: 'DUYỆT ĐƠN',
+                        variant: SwissButtonVariant.primary,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _updateStatus(b['id'], 'confirmed'),
+                      ),
+                    ],
+                  ),
+                ]
+                // 2. Nếu Đã duyệt (confirmed): Hủy đơn / Vào đá (Check-in)
+                else if (isConfirmed) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      SwissButton(
+                        text: 'HỦY ĐƠN',
+                        variant: SwissButtonVariant.danger,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _confirmCancelBooking(b['id'], b['pitch_name'] ?? 'Sân'),
+                      ),
+                      const SizedBox(width: 8),
+                      SwissButton(
+                        text: 'VÀO ĐÁ (CHECK-IN)',
+                        variant: SwissButtonVariant.primary,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _updateStatus(b['id'], 'checked_in'),
+                      ),
+                    ],
+                  ),
+                ]
+                // 3. Nếu Đang đá (checked_in): HOÀN THÀNH ĐƠN HOẶC GIA HẠN
+                else if (isCheckedIn) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      SwissButton(
+                        text: 'GIA HẠN',
+                        variant: SwissButtonVariant.outline,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _openAdminExtendDialog(b['id'], b['pitch_name'] ?? 'Sân bóng', b['end_time'] ?? ''),
+                      ),
+                      const SizedBox(width: 8),
+                      SwissButton(
+                        text: 'HOÀN THÀNH',
+                        variant: SwissButtonVariant.primary,
+                        size: SwissButtonSize.small,
+                        onPressed: () => _confirmCompleteBooking(b['id'], b['pitch_name'] ?? 'Sân bóng'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ]
-          // 2. Nếu Đã duyệt (confirmed): Hủy đơn / Vào đá (Check-in)
-          else if (isConfirmed) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _confirmCancelBooking(b['id'], b['pitch_name'] ?? 'Sân'),
-                  icon: const Icon(Icons.close, size: 14),
-                  label: const Text('Hủy đơn', style: TextStyle(fontSize: 11)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.cyan.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _updateStatus(b['id'], 'checked_in'),
-                  icon: const Icon(Icons.sports_soccer, size: 15),
-                  label: const Text('Vào đá (Check-in)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ]
-          // 3. Nếu Đang đá (checked_in): HOÀN THÀNH ĐƠN HOẶC GIA HẠN
-          else if (isCheckedIn) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange.shade800,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _openAdminExtendDialog(b['id'], b['pitch_name'] ?? 'Sân bóng', b['end_time'] ?? ''),
-                  icon: const Icon(Icons.more_time, size: 16),
-                  label: const Text(
-                    'Gia hạn',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _confirmCompleteBooking(b['id'], b['pitch_name'] ?? 'Sân bóng'),
-                  icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.greenAccent),
-                  label: const Text(
-                    'Hoàn thành đơn',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ],
       ),
     );
   }
 
   Widget _buildStatusBadge(String status) {
-    Color color = Colors.grey;
-    String text = 'Chờ duyệt';
-
     switch (status) {
       case 'confirmed':
-        color = AppColors.primary;
-        text = 'Đã duyệt';
-        break;
+        return const SwissBadge(label: 'ĐÃ DUYỆT', variant: SwissBadgeVariant.active);
       case 'checked_in':
-        color = Colors.cyan;
-        text = 'Đang đá';
-        break;
+        return const SwissBadge(label: 'ĐANG ĐÁ', variant: SwissBadgeVariant.live);
       case 'completed':
-        color = Colors.green;
-        text = 'Hoàn tất';
-        break;
+        return const SwissBadge(label: 'HOÀN TẤT', variant: SwissBadgeVariant.neutral);
       case 'cancelled':
-        color = AppColors.danger;
-        text = 'Đã hủy';
-        break;
+        return const SwissBadge(label: 'ĐÃ HỦY', variant: SwissBadgeVariant.cancelled);
       case 'pending':
       default:
-        color = Colors.orangeAccent;
-        text = 'Chờ duyệt';
-        break;
+        return const SwissBadge(label: 'CHỜ DUYỆT', variant: SwissBadgeVariant.live);
     }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color, width: 0.8),
-      ),
-      child: Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
-    );
   }
 }

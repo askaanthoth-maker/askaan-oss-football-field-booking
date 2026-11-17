@@ -12,6 +12,9 @@ import 'register_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_bookings_screen.dart';
 import 'staff_notice_screen.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
@@ -55,10 +58,9 @@ class _MainTabScreenState extends State<MainTabScreen> {
         children: screens,
       ),
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: const Border(top: BorderSide(color: AppColors.border)),
-          boxShadow: [AppColors.cardShadow],
+        decoration: const BoxDecoration(
+          color: AppColors.canvas,
+          border: Border(top: BorderSide(color: AppColors.border, width: 1.0)),
         ),
         child: BottomNavigationBar(
           currentIndex: activeIndex,
@@ -67,38 +69,40 @@ class _MainTabScreenState extends State<MainTabScreen> {
               _currentIndex = index;
             });
           },
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.canvas,
           selectedItemColor: AppColors.primary,
-          unselectedItemColor: AppColors.textMuted,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
+          unselectedItemColor: AppColors.textSecondary,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.2),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
           type: BottomNavigationBarType.fixed,
           elevation: 0,
           items: [
             const BottomNavigationBarItem(
-              icon: Icon(Icons.sports_soccer),
-              activeIcon: Icon(Icons.sports_soccer, size: 26),
+              icon: Icon(Icons.sports_soccer, size: 22),
+              activeIcon: Icon(Icons.sports_soccer, size: 22),
               label: 'Sân bóng',
             ),
             const BottomNavigationBarItem(
-              icon: Icon(Icons.handshake_outlined),
-              activeIcon: Icon(Icons.handshake, size: 26),
+              icon: Icon(Icons.handshake_outlined, size: 22),
+              activeIcon: Icon(Icons.handshake, size: 22),
               label: 'Ghép trận',
             ),
             if (isAdmin)
               const BottomNavigationBarItem(
-                icon: Icon(Icons.dashboard_outlined),
-                activeIcon: Icon(Icons.dashboard, size: 26),
+                icon: Icon(Icons.dashboard_outlined, size: 22),
+                activeIcon: Icon(Icons.dashboard, size: 22),
                 label: 'Quản trị',
               ),
             BottomNavigationBarItem(
-              icon: Icon(isAdmin ? Icons.receipt_long_outlined : Icons.confirmation_number_outlined),
-              activeIcon: Icon(isAdmin ? Icons.receipt_long : Icons.confirmation_number, size: 26),
+              icon: Icon(isAdmin ? Icons.receipt_long_outlined : Icons.confirmation_number_outlined, size: 22),
+              activeIcon: Icon(isAdmin ? Icons.receipt_long : Icons.confirmation_number, size: 22),
               label: isAdmin ? 'Quản lý đơn' : 'Vé của tôi',
             ),
             const BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person, size: 26),
+              icon: Icon(Icons.person_outline, size: 22),
+              activeIcon: Icon(Icons.person, size: 22),
               label: 'Tài khoản',
             ),
           ],
@@ -116,11 +120,10 @@ class GuestPromptTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Vé Của Tôi', style: TextStyle(color: AppColors.textPrimary, fontSize: 18)),
+      backgroundColor: AppColors.canvas,
+      appBar: const SwissAppBar(
+        title: 'VÉ CỦA TÔI',
+        subtitle: 'DIGITAL MATCH PASS SYSTEM',
       ),
       body: Center(
         child: Padding(
@@ -129,53 +132,56 @@ class GuestPromptTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 90,
-                height: 90,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 2),
+                  color: AppColors.emeraldBg,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.primaryLight, width: 1),
                 ),
-                child: const Icon(Icons.confirmation_number_outlined, size: 48, color: AppColors.primary),
+                alignment: Alignment.center,
+                child: const Text('⚽', style: TextStyle(fontSize: 32)),
               ),
               const SizedBox(height: 20),
               const Text(
-                'Bạn chưa đăng nhập',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                'BẠN CHƯA ĐĂNG NHẬP',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.pitchBlack,
+                  letterSpacing: -0.2,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Vui lòng đăng nhập để tra cứu danh sách vé điện tử, mã QR check-in và lịch sử các trận đấu đã đặt.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.5),
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.login),
-                  label: const Text('ĐĂNG NHẬP NGAY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                ),
+              SwissButton(
+                text: 'ĐĂNG NHẬP NGAY →',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  );
+                },
+                variant: SwissButtonVariant.primary,
+                isFullWidth: true,
+                height: 44,
               ),
               const SizedBox(height: 12),
-              TextButton(
+              SwissButton(
+                text: 'Chưa có tài khoản? Đăng ký ngay',
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const RegisterScreen()),
                   );
                 },
-                child: const Text('Chưa có tài khoản? Đăng ký ngay', style: TextStyle(color: AppColors.primaryLight)),
+                variant: SwissButtonVariant.outline,
+                isFullWidth: true,
+                height: 40,
+                fontSize: 12,
               ),
             ],
           ),
@@ -192,86 +198,93 @@ class GuestProfileTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Tài khoản', style: TextStyle(color: AppColors.textPrimary, fontSize: 18)),
+      backgroundColor: AppColors.canvas,
+      appBar: const SwissAppBar(
+        title: 'TÀI KHOẢN',
+        subtitle: 'TRUNG TÂM HỘI VIÊN & HỖ TRỢ',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Center(
               child: Container(
-                width: 86,
-                height: 86,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.textMuted, width: 2),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.border, width: 1),
                 ),
-                child: const Icon(Icons.person_outline, size: 50, color: AppColors.textMuted),
+                alignment: Alignment.center,
+                child: const Icon(Icons.person_outline, size: 36, color: AppColors.textSecondary),
               ),
             ),
             const SizedBox(height: 14),
             const Text(
-              'Khách Vãng Lai',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              'KHÁCH VÃNG LAI',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.pitchBlack,
+                letterSpacing: -0.2,
+              ),
             ),
             const SizedBox(height: 4),
             const Text(
-              'Chưa kích hoạt tài khoản',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+              'Chưa kích hoạt phiên đăng nhập',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+            const SizedBox(height: 24),
+
+            SwissButton(
+              text: 'ĐĂNG NHẬP / ĐĂNG KÝ HỘI VIÊN →',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+              },
+              variant: SwissButtonVariant.primary,
+              isFullWidth: true,
+              height: 44,
             ),
             const SizedBox(height: 28),
-
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  );
-                },
-                icon: const Icon(Icons.login),
-                label: const Text('ĐĂNG NHẬP / ĐĂNG KÝ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              ),
-            ),
-            const SizedBox(height: 32),
 
             // Thông tin hỗ trợ
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.border, width: 1),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hỗ trợ hệ thống', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14)),
+                  Text(
+                    'HỖ TRỢ TRỰC TUYẾN 24/7',
+                    style: TextStyle(
+                      color: AppColors.pitchBlack,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
                   SizedBox(height: 12),
                   Row(
                     children: [
-                      Icon(Icons.phone, color: AppColors.primary, size: 18),
+                      Icon(Icons.phone, color: AppColors.primary, size: 16),
                       SizedBox(width: 10),
-                      Text('Hotline: 0987 654 321', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text('Hotline: 0987 654 321', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
                     ],
                   ),
                   SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.location_on_outlined, color: AppColors.primary, size: 18),
+                      Icon(Icons.location_on_outlined, color: AppColors.primary, size: 16),
                       SizedBox(width: 10),
-                      Text('Hệ thống sân bóng đá cỏ nhân tạo', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text('Hệ thống sân bóng đá tiêu chuẩn FIFA', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                     ],
                   ),
                 ],
@@ -295,11 +308,10 @@ class ProfileTab extends StatelessWidget {
     final isAdmin = user?.role == 'admin';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Hồ sơ tài khoản', style: TextStyle(color: AppColors.textPrimary, fontSize: 18)),
+      backgroundColor: AppColors.canvas,
+      appBar: const SwissAppBar(
+        title: 'HỒ SƠ TÀI KHOẢN',
+        subtitle: 'THÔNG TIN HỘI VIÊN & PHÂN QUYỀN',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -308,36 +320,35 @@ class ProfileTab extends StatelessWidget {
             const SizedBox(height: 10),
             Center(
               child: Container(
-                width: 90,
-                height: 90,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.primary, width: 2),
+                  color: AppColors.emeraldBg,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.primary, width: 1.5),
                 ),
-                child: const Icon(Icons.person, size: 50, color: AppColors.primary),
+                alignment: Alignment.center,
+                child: const Text('👤', style: TextStyle(fontSize: 32)),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
-              user?.fullName ?? 'Người dùng',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              user?.fullName ?? 'Hội viên Sân Bóng Xanh',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.pitchBlack,
+                letterSpacing: -0.3,
+              ),
             ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                user?.role == 'admin'
-                    ? 'Quản trị viên / Chủ sân'
-                    : user?.role == 'staff'
-                        ? 'Nhân viên trực ban'
-                        : 'Thành viên thân thiết',
-                style: const TextStyle(color: AppColors.primaryLight, fontSize: 12, fontWeight: FontWeight.bold),
-              ),
+            const SizedBox(height: 6),
+            SwissBadge(
+              label: user?.role == 'admin'
+                  ? 'QUẢN TRỊ VIÊN / CHỦ SÂN'
+                  : user?.role == 'staff'
+                      ? 'NHÂN VIÊN TRỰC BAN'
+                      : 'HỘI VIÊN THÂN THIẾT',
+              variant: user?.role == 'admin' ? SwissBadgeVariant.danger : SwissBadgeVariant.success,
             ),
             const SizedBox(height: 20),
 
@@ -347,53 +358,54 @@ class ProfileTab extends StatelessWidget {
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF059669), Color(0xFF047857)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [AppColors.cardShadow],
+                  color: const Color(0xFF0A3D24),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.primaryDark, width: 1),
                 ),
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(4),
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
                       );
                     },
                     child: Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.all(14.0),
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                            child: const Icon(Icons.admin_panel_settings, color: Colors.white, size: 28),
+                            child: const Icon(Icons.admin_panel_settings, color: Colors.white, size: 22),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'BẢNG ĐIỀU HÀNH CHỦ SÂN',
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    letterSpacing: 0.3,
+                                  ),
                                 ),
                                 SizedBox(height: 2),
                                 Text(
                                   'Xem doanh thu, duyệt đơn & bảo trì sân',
-                                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                                  style: TextStyle(color: Color(0xFFA7F3D0), fontSize: 11),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
+                          const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 14),
                         ],
                       ),
                     ),
@@ -408,65 +420,60 @@ class ProfileTab extends StatelessWidget {
             const SizedBox(height: 20),
 
             // Nút Đổi mật khẩu
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => _showChangePasswordDialog(context),
-                icon: const Icon(Icons.lock_outline),
-                label: const Text('ĐỔI MẬT KHẨU TÀI KHOẢN', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
+            SwissButton(
+              text: '🔒 ĐỔI MẬT KHẨU TÀI KHOẢN',
+              onPressed: () => _showChangePasswordDialog(context),
+              variant: SwissButtonVariant.outline,
+              isFullWidth: true,
+              height: 44,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
             // Nút Đăng xuất
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.danger.withValues(alpha: 0.2),
-                  foregroundColor: AppColors.danger,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.danger),
-                  ),
-                  elevation: 0,
-                ),
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: AppColors.surface,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      title: const Text('Đăng xuất', style: TextStyle(color: AppColors.textPrimary)),
-                      content: const Text('Bạn có chắc chắn muốn đăng xuất tài khoản?', style: TextStyle(color: AppColors.textSecondary)),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Đăng xuất', style: TextStyle(color: Colors.white)),
-                        ),
-                      ],
+            SwissButton(
+              text: 'ĐĂNG XUẤT TÀI KHOẢN',
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: AppColors.canvas,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      side: const BorderSide(color: AppColors.border, width: 1),
                     ),
-                  );
+                    title: const Text(
+                      'Đăng xuất',
+                      style: TextStyle(color: AppColors.pitchBlack, fontWeight: FontWeight.w800),
+                    ),
+                    content: const Text(
+                      'Bạn có chắc chắn muốn đăng xuất tài khoản?',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    actions: [
+                      SwissButton(
+                        text: 'Hủy',
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        variant: SwissButtonVariant.outline,
+                        height: 36,
+                      ),
+                      const SizedBox(width: 8),
+                      SwissButton(
+                        text: 'Đăng xuất',
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        variant: SwissButtonVariant.danger,
+                        height: 36,
+                      ),
+                    ],
+                  ),
+                );
 
-                  if (confirm == true && context.mounted) {
-                    await authProvider.logout();
-                  }
-                },
-                icon: const Icon(Icons.logout),
-                label: const Text('ĐĂNG XUẤT TÀI KHOẢN', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
+                if (confirm == true && context.mounted) {
+                  await authProvider.logout();
+                }
+              },
+              variant: SwissButtonVariant.danger,
+              isFullWidth: true,
+              height: 44,
             ),
           ],
         ),
@@ -476,22 +483,38 @@ class ProfileTab extends StatelessWidget {
 
   Widget _buildProfileItem(IconData icon, String title, String value) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary, size: 20),
-          const SizedBox(width: 14),
+          Icon(icon, color: AppColors.primary, size: 18),
+          const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              Text(
+                title.toUpperCase(),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.3,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(value, style: const TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: AppColors.pitchBlack,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ],

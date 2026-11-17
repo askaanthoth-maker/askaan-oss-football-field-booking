@@ -12,6 +12,9 @@ import '../core/socket_service.dart';
 import '../models/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final int bookingId;
@@ -589,18 +592,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
     final canExtend = status == 'checked_in' || status == 'confirmed';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: Text(
-          'Chi Tiết Vé #${widget.bookingId}',
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
-        ),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'CHI TIẾT VÉ #${widget.bookingId}',
+        subtitle: 'DIGITAL MATCH PASS • PITCHFLOW',
+        showBack: true,
         actions: [
           IconButton(
             tooltip: 'Làm mới',
-            icon: const Icon(Icons.refresh, color: AppColors.primaryLight),
+            icon: const Icon(Icons.refresh, color: AppColors.primary, size: 20),
             onPressed: _fetchBookingDetail,
           ),
         ],
@@ -614,14 +614,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
+                        const Icon(Icons.error_outline, size: 40, color: AppColors.danger),
                         const SizedBox(height: 12),
                         Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
                         const SizedBox(height: 16),
-                        ElevatedButton(
+                        SwissButton(
                           onPressed: _fetchBookingDetail,
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                          child: const Text('Thử lại', style: TextStyle(color: Colors.white)),
+                          variant: SwissButtonVariant.primary,
+                          text: 'Thử lại',
+                          height: 38,
                         ),
                       ],
                     ),
@@ -631,54 +632,43 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
                     children: [
-                      // THẺ VÉ ĐIỆN TỬ PHONG CÁCH BOARDING PASS
+                      // THẺ VÉ ĐIỆN TỬ PHONG CÁCH SWISS ATHLETIC
                       Container(
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
+                          color: AppColors.canvas,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppColors.border, width: 1.0),
+                          boxShadow: const [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              blurRadius: 14,
-                              offset: const Offset(0, 5),
+                              color: Color(0x080F172A),
+                              offset: Offset(0, 1),
+                              blurRadius: 3,
                             ),
                           ],
                         ),
                         child: Column(
                           children: [
-                            // 1. Header vé: Mã vé + Trạng thái
+                            // 1. Header vé: Dải xanh lục đậm #0A3D24
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceLight.withValues(alpha: 0.7),
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF0A3D24),
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primary.withValues(alpha: 0.2),
-                                          shape: BoxShape.circle,
+                                      const Text('⚽ ', style: TextStyle(fontSize: 14)),
+                                      Text(
+                                        'MATCH DAY PASS #${widget.bookingId}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.5,
                                         ),
-                                        child: const Icon(Icons.confirmation_number, color: AppColors.primary, size: 22),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          const Text(
-                                            'VÉ ĐIỆN TỬ SÂN BÓNG',
-                                            style: TextStyle(color: AppColors.textMuted, fontSize: 10, letterSpacing: 1),
-                                          ),
-                                          Text(
-                                            'MÃ VÉ #${widget.bookingId}',
-                                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
-                                          ),
-                                        ],
                                       ),
                                     ],
                                   ),
@@ -693,16 +683,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                               child: Column(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.all(12),
+                                    padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
-                                      borderRadius: BorderRadius.circular(16),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.15),
-                                          blurRadius: 10,
-                                        ),
-                                      ],
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(color: AppColors.border, width: 1.0),
                                     ),
                                     child: QrImageView(
                                       data: 'BOOKING_${widget.bookingId}',
@@ -710,6 +695,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                       size: 160.0,
                                       gapless: false,
                                     ),
+                                  ),
                                   ),
                                   const SizedBox(height: 12),
                                   const Text(
@@ -1240,17 +1226,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
               ),
               const SizedBox(height: 16),
 
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('ĐÃ HIỂU & ĐÓNG', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
+              SwissButton(
+                text: 'ĐÃ HIỂU & ĐÓNG',
+                onPressed: () => Navigator.of(ctx).pop(),
+                variant: SwissButtonVariant.primary,
+                isFullWidth: true,
+                height: 44,
               ),
               const SizedBox(height: 10),
             ],

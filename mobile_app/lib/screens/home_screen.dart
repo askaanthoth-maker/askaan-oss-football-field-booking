@@ -9,6 +9,9 @@ import 'login_screen.dart';
 import 'pitch_detail_screen.dart';
 import 'booking_screen.dart';
 import '../widgets/app_image.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,19 +41,32 @@ class _HomeScreenState extends State<HomeScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Đăng xuất', style: TextStyle(color: AppColors.textPrimary)),
-        content: const Text('Bạn có chắc chắn muốn đăng xuất tài khoản?', style: TextStyle(color: AppColors.textSecondary)),
+        backgroundColor: AppColors.canvas,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: const BorderSide(color: AppColors.border, width: 1),
+        ),
+        title: const Text(
+          'Đăng xuất',
+          style: TextStyle(color: AppColors.pitchBlack, fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Bạn có chắc chắn muốn đăng xuất tài khoản?',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
         actions: [
-          TextButton(
+          SwissButton(
+            text: 'Hủy',
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
+            variant: SwissButtonVariant.outline,
+            height: 36,
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+          const SizedBox(width: 8),
+          SwissButton(
+            text: 'Đăng xuất',
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Đăng xuất', style: TextStyle(color: Colors.white)),
+            variant: SwissButtonVariant.danger,
+            height: 36,
           ),
         ],
       ),
@@ -61,7 +77,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Bấm nút Đặt Sân Ngay trên thẻ sân: Kiểm tra JWT Token
   Future<void> _handleQuickBook(PitchModel pitch) async {
     if (pitch.isMaintenance) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,7 +119,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Đã có Token: Chuyển thẳng sang trang Chọn giờ & Đặt sân
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingScreen(pitch: pitch),
@@ -118,7 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final pitchProvider = Provider.of<PitchProvider>(context);
     final currencyFormatter = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
 
-    // Lọc danh sách sân chính xác 100% theo loại sân (không lẫn sân 5 và sân 7)
     final filteredPitches = pitchProvider.pitches.where((p) {
       if (_selectedFilter == 'all') return true;
       if (_selectedFilter == '5') return p.type.toLowerCase().contains('5');
@@ -127,56 +140,33 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: Row(
-          children: [
-            const Icon(Icons.sports_soccer, color: AppColors.primary, size: 28),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sân Bóng Cỏ Nhân Tạo',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  authProvider.isAuthenticated
-                      ? 'Xin chào, ${authProvider.user?.fullName ?? "Thành viên"}'
-                      : 'Khách vãng lai (Chưa đăng nhập)',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'SÂN BÓNG XANH',
+        subtitle: authProvider.isAuthenticated
+            ? 'Hội viên: ${authProvider.user?.fullName ?? "Thành viên"}'
+            : 'PITCHFLOW • HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN',
+        showLiveIndicator: true,
         actions: [
           if (authProvider.isAuthenticated)
             IconButton(
-              icon: const Icon(Icons.logout, color: AppColors.danger, size: 22),
+              icon: const Icon(Icons.logout, color: AppColors.danger, size: 20),
               tooltip: 'Đăng xuất',
               onPressed: _handleLogout,
             )
           else
-            TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-              icon: const Icon(Icons.login, size: 18, color: AppColors.primary),
-              label: const Text(
-                'Đăng nhập',
-                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: SwissButton(
+                text: 'Đăng nhập',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  );
+                },
+                variant: SwissButtonVariant.outline,
+                height: 32,
+                fontSize: 11,
               ),
             ),
         ],
@@ -186,22 +176,42 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppColors.primary,
         child: Column(
           children: [
-            // Thanh lọc loại sân / chi nhánh
+            // ── 1. ATHLETIC STATS COUNTER MATRIX ───────────────────────────
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: AppColors.surface.withValues(alpha: 0.5),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
+              ),
               child: Row(
                 children: [
-                  _buildFilterChip('Toàn hệ thống', 'all'),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Sân 5 người', '5'),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Sân 7 người', '7'),
+                  _buildStatItem('100%', 'CỎ FIFA PRO', AppColors.primary),
+                  Container(width: 1, height: 42, color: AppColors.border),
+                  _buildStatItem('500 LUX', 'ĐÈN LED ĐÊM', AppColors.pitchBlack),
+                  Container(width: 1, height: 42, color: AppColors.border),
+                  _buildStatItem('10S', 'GIỮ CHỖ REALTIME', AppColors.primary),
                 ],
               ),
             ),
 
-            // Danh sách sân bóng
+            // ── 2. THANH LỌC LOẠI SÂN THỤY SĨ (TABS 1PX) ───────────────────
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: const BoxDecoration(
+                color: AppColors.canvas,
+                border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
+              ),
+              child: Row(
+                children: [
+                  _buildFilterTab('TẤT CẢ SÂN', 'all'),
+                  const SizedBox(width: 8),
+                  _buildFilterTab('SÂN 5 NGƯỜI', '5'),
+                  const SizedBox(width: 8),
+                  _buildFilterTab('SÂN 7 NGƯỜI', '7'),
+                ],
+              ),
+            ),
+
+            // ── 3. DANH SÁCH SÂN BÓNG ───────────────────────────────────────
             Expanded(
               child: pitchProvider.isLoading
                   ? const Center(
@@ -214,19 +224,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.cloud_off, size: 48, color: AppColors.danger),
-                                const SizedBox(height: 12),
+                                const Icon(Icons.cloud_off, size: 40, color: AppColors.danger),
+                                const SizedBox(height: 10),
                                 Text(
                                   pitchProvider.errorMessage!,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: AppColors.textSecondary),
+                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                                 ),
-                                const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                                const SizedBox(height: 14),
+                                SwissButton(
+                                  text: 'Thử lại',
                                   onPressed: _loadPitches,
-                                  icon: const Icon(Icons.refresh, color: Colors.white),
-                                  label: const Text('Thử lại', style: TextStyle(color: Colors.white)),
+                                  variant: SwissButtonVariant.primary,
+                                  height: 38,
                                 ),
                               ],
                             ),
@@ -237,15 +247,15 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.sports_soccer, size: 48, color: AppColors.textMuted),
-                                  const SizedBox(height: 12),
+                                  const Text('⚽', style: TextStyle(fontSize: 36)),
+                                  const SizedBox(height: 10),
                                   Text(
                                     _selectedFilter == '7'
                                         ? 'Hiện chưa có sân 7 người nào.'
                                         : _selectedFilter == '5'
                                             ? 'Hiện chưa có sân 5 người nào.'
-                                            : 'Hiện không tìm thấy sân bóng nào phù hợp.',
-                                    style: const TextStyle(color: AppColors.textSecondary),
+                                            : 'Không tìm thấy sân bóng nào phù hợp.',
+                                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                                   ),
                                 ],
                               ),
@@ -255,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               itemCount: filteredPitches.length,
                               itemBuilder: (ctx, index) {
                                 final pitch = filteredPitches[index];
-                                return _buildPitchCard(pitch, currencyFormatter);
+                                return _buildSwissPitchCard(pitch, currencyFormatter);
                               },
                             ),
             ),
@@ -265,48 +275,99 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label, String value) {
-    final isSelected = _selectedFilter == value;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (selected) {
-        if (selected) {
-          setState(() {
-            _selectedFilter = value;
-          });
-          _loadPitches();
-        }
-      },
-      selectedColor: AppColors.primary,
-      backgroundColor: AppColors.surface,
-      labelStyle: TextStyle(
-        color: isSelected ? Colors.white : AppColors.textSecondary,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        fontSize: 13,
+  Widget _buildStatItem(String number, String label, Color accentColor) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Column(
+          children: [
+            Text(
+              number,
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 13.0,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        ),
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.surfaceLight),
     );
   }
 
-  Widget _buildPitchCard(PitchModel pitch, NumberFormat formatter) {
-    final typeBadge = pitch.type.toLowerCase().contains('7') ? 'SÂN 7 NGƯỜI' : 'SÂN 5 NGƯỜI';
+  Widget _buildFilterTab(String label, String value) {
+    final isSelected = _selectedFilter == value;
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: () {
+            setState(() {
+              _selectedFilter = value;
+            });
+            _loadPitches();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.primary : AppColors.surface,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: isSelected ? AppColors.primaryDark : AppColors.border,
+                width: 1.0,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : AppColors.pitchBlack,
+                fontWeight: FontWeight.w800,
+                fontSize: 11,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSwissPitchCard(PitchModel pitch, NumberFormat formatter) {
+    final isSeven = pitch.type.toLowerCase().contains('7');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [AppColors.cardShadow],
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border, width: 1.0),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x080F172A),
+            offset: Offset(0, 1),
+            blurRadius: 3,
+          )
+        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           onTap: () {
-            // Khách vãng lai bấm vào card để xem chi tiết sân tự do
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => PitchDetailScreen(pitchId: pitch.id),
@@ -316,73 +377,51 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Ảnh bìa sân
+              // ── 1. ĐƯỜNG HAIRLINE XANH EMERALD 3PX TRÊN ĐỈNH THẺ SÂN ────
+              Container(
+                height: 3.0,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
+                ),
+              ),
+
+              // ── 2. ẢNH SÂN ──────────────────────────────────────────────
               Stack(
                 children: [
                   AppImage(
                     imageUrl: pitch.image,
-                    height: 170,
+                    height: 160,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                   ),
 
-                  // Tag loại sân chuẩn xác (SÂN 5 NGƯỜI hoặc SÂN 7 NGƯỜI)
+                  // Tag loại sân Thụy Sĩ
                   Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: pitch.type.toLowerCase().contains('7')
-                              ? const Color(0xFF0EA5E9)  // Sky 500
-                              : AppColors.primary,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Text(
-                        typeBadge,
-                        style: TextStyle(
-                          color: pitch.type.toLowerCase().contains('7')
-                              ? const Color(0xFF0369A1) // Sky 700
-                              : AppColors.primaryDark,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    top: 10,
+                    left: 10,
+                    child: SwissBadge(
+                      label: isSeven ? 'SÂN 7 NGƯỜI' : 'SÂN 5 NGƯỜI',
+                      variant: isSeven ? SwissBadgeVariant.info : SwissBadgeVariant.success,
                     ),
                   ),
 
-                  // Tag trạng thái (Bảo trì nếu có)
+                  // Tag trạng thái
                   if (pitch.isMaintenance)
-                    Positioned(
-                      top: 12,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Đang bảo trì',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                    const Positioned(
+                      top: 10,
+                      right: 10,
+                      child: SwissBadge(
+                        label: 'BẢO TRÌ',
+                        variant: SwissBadgeVariant.warning,
                       ),
                     ),
                 ],
               ),
 
-              // Thông tin sân & nút thao tác
+              // ── 3. THÔNG TIN CHI TIẾT SÂN ─────────────────────────────────
               Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(14.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -393,36 +432,37 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Text(
                             pitch.name,
                             style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.pitchBlack,
+                              letterSpacing: -0.3,
                             ),
                           ),
                         ),
-                        // Đánh giá sao
+                        // Đánh giá sao gọn gàng
                         Row(
                           children: [
-                            const Icon(Icons.star, color: Colors.amber, size: 18),
-                            const SizedBox(width: 4),
+                            const Icon(Icons.star, color: Color(0xFFD97706), size: 15),
+                            const SizedBox(width: 3),
                             Text(
                               pitch.averageRating.toStringAsFixed(1),
                               style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                                color: AppColors.pitchBlack,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
                               ),
                             ),
                             Text(
                               ' (${pitch.reviewCount})',
-                              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                             ),
                           ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
 
-                    // Giá tiền và nút Đặt Sân Ngay
+                    // Giá tiền cơ bản & Nút đặt sân dứt khoát
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -430,31 +470,33 @@ class _HomeScreenState extends State<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Giá cơ bản:',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              'GIÁ TIÊU CHUẨN:',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                                letterSpacing: 0.5,
+                              ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              '${formatter.format(pitch.priceDefault)} / giờ',
+                              '${formatter.format(pitch.priceDefault)} / h',
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primaryLight,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
                         ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: pitch.isMaintenance ? Colors.grey.shade700 : AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          ),
-                          onPressed: () => _handleQuickBook(pitch),
-                          icon: const Icon(Icons.flash_on, size: 16),
-                          label: const Text('Đặt Sân Ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+                        SwissButton(
+                          text: pitch.isMaintenance ? 'Tạm Ngưng' : 'Đặt Sân Ngay →',
+                          onPressed: pitch.isMaintenance ? null : () => _handleQuickBook(pitch),
+                          variant: pitch.isMaintenance
+                              ? SwissButtonVariant.outline
+                              : SwissButtonVariant.primary,
+                          height: 36,
+                          fontSize: 12,
                         ),
                       ],
                     ),

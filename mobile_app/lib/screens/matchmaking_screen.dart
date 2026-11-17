@@ -10,6 +10,9 @@ import '../core/app_colors.dart';
 import '../models/match_post_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/pitch_provider.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class MatchmakingScreen extends StatefulWidget {
   final int? initialBookingId;
@@ -310,22 +313,14 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
         authProvider.user?.role == 'staff';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Text('🤝 ', style: TextStyle(fontSize: 20)),
-            Text(
-              'Sàn Ghép Trận Phủi',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.surface,
-        elevation: 0.5,
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'SÀN GHÉP KÈO SÂN CỎ',
+        subtitle: 'KẾT NỐI ĐỐI THỦ & GIAO HỮU THỂ THAO',
+        showLiveIndicator: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.primary),
+            icon: const Icon(Icons.refresh, color: AppColors.primary, size: 20),
             onPressed: _fetchMatchPosts,
             tooltip: 'Làm mới',
           ),
@@ -334,29 +329,33 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreatePostBottomSheet(),
         backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.add, color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        icon: const Icon(Icons.add, color: Colors.white, size: 18),
         label: const Text(
-          'Đăng Kèo Mới',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          '+ Đăng Kèo Mới',
+          style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white, fontSize: 13),
         ),
       ),
       body: Column(
         children: [
-          // Thanh lọc nhanh
+          // Thanh lọc nhanh Thụy Sĩ phẳng
           Container(
-            color: AppColors.surface,
+            color: AppColors.canvas,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
+            ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildFilterChip('all', 'Tất Cả Kèo'),
+                  _buildFilterChip('all', 'TẤT CẢ KÈO'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('team_vs_team', '⚽ Tìm Đối Thủ'),
+                  _buildFilterChip('team_vs_team', '⚽ TÌM ĐỐI THỦ'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('need_players', '🏃 Tuyển Quân'),
+                  _buildFilterChip('need_players', '🏃 TUYỂN QUÂN'),
                   const SizedBox(width: 8),
-                  _buildFilterChip('today', '⚡ Hôm Nay'),
+                  _buildFilterChip('today', '⚡ HÔM NAY'),
                 ],
               ),
             ),
@@ -432,26 +431,39 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                             isStaffOrAdmin;
                         final skillColor = _getSkillColor(post.skillLevel);
 
-                        return Card(
+                        return Container(
                           margin: const EdgeInsets.only(bottom: 14),
-                          elevation: post.isOpen ? 2 : 0.5,
-                          color: post.isOpen
-                              ? AppColors.surface
-                              : const Color(0xFFF8FAFC),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: post.isOpen
-                                  ? AppColors.border
-                                  : const Color(0xFFE2E8F0),
-                              width: post.isOpen ? 1.2 : 0.8,
+                          decoration: BoxDecoration(
+                            color: post.isOpen ? AppColors.canvas : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: post.isOpen ? AppColors.border : const Color(0xFFE2E8F0),
+                              width: 1.0,
                             ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x060F172A),
+                                offset: Offset(0, 1),
+                                blurRadius: 3,
+                              ),
+                            ],
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // ── TOP HAIRLINE BAND ────
+                              Container(
+                                height: 3.0,
+                                decoration: BoxDecoration(
+                                  color: post.isOpen ? AppColors.primary : AppColors.border,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(14.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                 // Header: Loại kèo & Trạng thái
                                 Row(
                                   mainAxisAlignment:
@@ -773,72 +785,29 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                   children: [
                                     // Nút Gọi
                                     Expanded(
-                                      child: ElevatedButton.icon(
-                                        onPressed: () =>
-                                            _makePhoneCall(post.contactPhone),
-                                        icon: const Icon(
-                                          Icons.call,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
-                                        label: const Text(
-                                          'Gọi Điện',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(
-                                            0xFF2563EB,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 8,
-                                          ),
-                                        ),
+                                      child: SwissButton(
+                                        text: 'Gọi Điện',
+                                        icon: const Icon(Icons.call, size: 14, color: Colors.white),
+                                        onPressed: () => _makePhoneCall(post.contactPhone),
+                                        variant: SwissButtonVariant.primary,
+                                        height: 38,
+                                        fontSize: 12,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
 
                                     // Nút Copy Số Zalo
                                     Expanded(
-                                      child: ElevatedButton.icon(
+                                      child: SwissButton(
+                                        text: 'Nhắn Zalo',
+                                        icon: const Icon(Icons.chat_bubble_outline, size: 14, color: AppColors.pitchBlack),
                                         onPressed: () => _copyZaloPhone(
                                           post.zaloLink,
                                           post.contactPhone,
                                         ),
-                                        icon: const Icon(
-                                          Icons.copy_rounded,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
-                                        label: const Text(
-                                          'Copy Zalo',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(
-                                            0xFF0068FF,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 8,
-                                          ),
-                                        ),
+                                        variant: SwissButtonVariant.outline,
+                                        height: 38,
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -900,8 +869,10 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                               ],
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
+                    );
+                  },
                     ),
                   ),
           ),
@@ -912,26 +883,34 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
 
   Widget _buildFilterChip(String value, String label) {
     final isSelected = _selectedFilter == value;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (val) {
-        if (val) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: () {
           setState(() => _selectedFilter = value);
           _fetchMatchPosts();
-        }
-      },
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
-      labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        fontSize: 12,
-      ),
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: isSelected ? AppColors.primary : AppColors.border,
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: isSelected ? AppColors.primaryDark : AppColors.border,
+              width: 1.0,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppColors.pitchBlack,
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+              letterSpacing: 0.2,
+            ),
+          ),
         ),
       ),
     );

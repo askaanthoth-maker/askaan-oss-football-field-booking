@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
 import '../core/api_endpoints.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class AdminQrScannerScreen extends StatefulWidget {
   const AdminQrScannerScreen({super.key});
@@ -185,23 +188,17 @@ class _AdminQrScannerScreenState extends State<AdminQrScannerScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context, true),
-        ),
-        title: const Text(
-          'Quét Mã QR Check-in',
-          style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-        ),
+      appBar: SwissAppBar(
+        title: 'TRẠM QUÉT QR CHECK-IN',
+        subtitle: 'LỄ TÂN & ĐIỀU PHỐI SÂN BÓNG',
+        showBack: true,
+        onBackPressed: () => Navigator.pop(context, true),
         actions: [
           IconButton(
             tooltip: _isTorchOn ? 'Tắt đèn Flash' : 'Bật đèn Flash',
             icon: Icon(
               _isTorchOn ? Icons.flash_on : Icons.flash_off,
-              color: _isTorchOn ? Colors.amber : Colors.white70,
+              color: _isTorchOn ? Colors.amber : AppColors.pitchBlack,
             ),
             onPressed: () {
               setState(() => _isTorchOn = !_isTorchOn);
@@ -300,23 +297,28 @@ class _AdminQrScannerScreenState extends State<AdminQrScannerScreen>
 
             // KHỐI NHẬP MÃ HOẶC TEST NHANH DÀNH CHO ADMIN
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               margin: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.surfaceLight),
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.border, width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.keyboard, color: AppColors.primaryLight, size: 18),
+                      Icon(Icons.keyboard, color: AppColors.primary, size: 18),
                       SizedBox(width: 8),
                       Text(
-                        'Nhập mã vé hoặc mã QR thủ công',
-                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+                        'NHẬP MÃ VÉ HOẶC MÃ QR THỦ CÔNG',
+                        style: TextStyle(
+                          color: AppColors.pitchBlack,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ],
                   ),
@@ -326,28 +328,36 @@ class _AdminQrScannerScreenState extends State<AdminQrScannerScreen>
                       Expanded(
                         child: TextField(
                           controller: _codeController,
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                          style: const TextStyle(color: AppColors.pitchBlack, fontSize: 13, fontWeight: FontWeight.w600),
                           decoration: InputDecoration(
                             hintText: 'VD: BOOKING_15 hoặc 15',
-                            hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                            hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                             filled: true,
-                            fillColor: AppColors.background,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            fillColor: AppColors.surface,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(4),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(4),
+                              borderSide: const BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(4),
+                              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                            ),
                           ),
                           onSubmitted: (val) => _processCheckIn(val),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
+                      SwissButton(
+                        text: 'CHECK-IN',
                         onPressed: _isLoading ? null : () => _processCheckIn(_codeController.text),
-                        child: const Text('CHECK-IN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        variant: SwissButtonVariant.primary,
+                        height: 42,
+                        fontSize: 12,
                       ),
                     ],
                   ),

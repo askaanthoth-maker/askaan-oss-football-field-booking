@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../core/app_colors.dart';
 import '../providers/auth_provider.dart';
 import '../providers/pitch_provider.dart';
-import '../core/constants.dart';
 import '../models/pitch_model.dart';
 import 'booking_screen.dart';
 import '../widgets/app_image.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 import 'login_screen.dart';
 
 class PitchDetailScreen extends StatefulWidget {
@@ -30,7 +31,6 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
     });
   }
 
-  // Xử lý nút Bấm Đặt Sân Ngay (Kiểm tra JWT Token)
   Future<void> _handleBookNow(PitchModel pitch) async {
     if (pitch.isMaintenance) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -44,7 +44,6 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-    // 1. Nếu khách vãng lai chưa có JWT token đăng nhập
     if (!authProvider.isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -55,7 +54,6 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
         ),
       );
 
-      // Chuyển sang màn hình Đăng nhập
       final loggedIn = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => LoginScreen(
@@ -66,7 +64,6 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
         ),
       );
 
-      // Nếu đăng nhập thành công, tự động mở tiếp màn hình Đặt sân
       if (loggedIn == true && mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -77,7 +74,6 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
       return;
     }
 
-    // 2. Nếu đã có JWT token đăng nhập -> Mở ngay màn hình Chọn giờ & Đặt sân
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingScreen(pitch: pitch),
@@ -93,38 +89,35 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
 
     if (pitchProvider.isLoading || pitch == null) {
       return const Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.canvas,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
 
-    // Danh sách tất cả ảnh bao gồm ảnh chính + các ảnh gallery
     final List<String> allImages = [
       if (pitch.image != null && pitch.image!.isNotEmpty) pitch.image!,
       ...pitch.images.map((img) => img.imageUrl),
     ];
 
+    final isSeven = pitch.type.toLowerCase().contains('7');
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(pitch.name, style: const TextStyle(color: AppColors.textPrimary, fontSize: 18)),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'THÔNG SỐ: ${pitch.name.toUpperCase()}',
+        subtitle: 'TIÊU CHUẨN THI ĐẤU QUỐC TẾ',
+        showBack: true,
       ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Gallery ảnh mô tả sân (Ảnh đại diện chính + Album ảnh chi tiết)
+            // Gallery ảnh mô tả sân
             if (allImages.isNotEmpty) ...[
               SizedBox(
-                height: 240,
+                height: 220,
                 child: PageView.builder(
                   itemCount: allImages.length,
                   onPageChanged: (idx) {
@@ -138,13 +131,12 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                       imageUrl: imgUrl,
                       fit: BoxFit.cover,
                       width: double.infinity,
-                      height: 240,
+                      height: 220,
                     );
                   },
                 ),
               ),
 
-              // Chỉ số indicator dots
               if (allImages.length > 1)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -153,12 +145,12 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                     children: List.generate(
                       allImages.length,
                       (index) => Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: _activeImageIndex == index ? 18 : 7,
-                        height: 7,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: _activeImageIndex == index ? 16 : 6,
+                        height: 5,
                         decoration: BoxDecoration(
-                          color: _activeImageIndex == index ? AppColors.primary : AppColors.surfaceLight,
-                          borderRadius: BorderRadius.circular(4),
+                          color: _activeImageIndex == index ? AppColors.primary : AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
@@ -168,7 +160,7 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
               const AppImage(
                 imageUrl: null,
                 width: double.infinity,
-                height: 220,
+                height: 200,
                 fit: BoxFit.cover,
               ),
             ],
@@ -178,7 +170,7 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tên sân & Loại sân
+                  // Tên sân & Huy hiệu loại sân
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -186,87 +178,114 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                         child: Text(
                           pitch.name,
                           style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.pitchBlack,
+                            letterSpacing: -0.3,
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.primary),
-                        ),
-                        child: Text(
-                          'Sân ${pitch.type} người',
-                          style: const TextStyle(
-                            color: AppColors.primaryLight,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
+                      SwissBadge(
+                        label: isSeven ? 'SÂN 7 NGƯỜI' : 'SÂN 5 NGƯỜI',
+                        variant: isSeven ? SwissBadgeVariant.info : SwissBadgeVariant.success,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
 
-                  // Đánh giá sao trung bình
+                  // Đánh giá sao
                   Row(
                     children: [
-                      const Icon(Icons.star, color: Colors.amber, size: 20),
+                      const Icon(Icons.star, color: Color(0xFFD97706), size: 16),
                       const SizedBox(width: 4),
                       Text(
                         '${pitch.averageRating.toStringAsFixed(1)} / 5.0',
                         style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          color: AppColors.pitchBlack,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
                         ),
                       ),
                       Text(
-                        ' (${pitch.reviewCount} lượt đánh giá từ khách hàng)',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                        ' (${pitch.reviewCount} lượt đánh giá)',
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
 
-                  // Thẻ giá tiền
+                  // Thẻ giá tiền Thụy Sĩ phẳng
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: AppColors.border, width: 1),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Đơn giá cơ bản:',
-                          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                          'ĐƠN GIÁ CƠ BẢN:',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                         Text(
-                          '${currencyFormatter.format(pitch.priceDefault)} / giờ',
+                          '${currencyFormatter.format(pitch.priceDefault)} / h',
                           style: const TextStyle(
-                            color: AppColors.primaryLight,
+                            color: AppColors.primary,
                             fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
 
-                  // Mô tả sân
+                  // ── MA TRẬN THÔNG SỐ KỸ THUẬT ATHLETIC MATRIX ───────────────
                   const Text(
-                    'Mô tả sân bóng',
+                    'THÔNG SỐ KỸ THUẬT SÂN',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.pitchBlack,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.canvas,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: AppColors.border, width: 1),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildSpecRow('Kích thước thi đấu', isSeven ? '50m x 30m' : '40m x 20m'),
+                        const Divider(height: 1, color: AppColors.border),
+                        _buildSpecRow('Chất lượng mặt cỏ', '100% Cỏ FIFA Pro sợi đệm 50mm'),
+                        const Divider(height: 1, color: AppColors.border),
+                        _buildSpecRow('Hệ thống chiếu sáng', 'Dàn LED 500 Lux chống chói ban đêm'),
+                        const Divider(height: 1, color: AppColors.border),
+                        _buildSpecRow('Lưới chắn bóng', 'Lưới PE 4mm bao quanh toàn sân cao 8m'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Mô tả chi tiết
+                  const Text(
+                    'MÔ TẢ CHI TIẾT',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.pitchBlack,
+                      letterSpacing: 0.5,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -274,7 +293,7 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                     pitch.description != null && pitch.description!.isNotEmpty
                         ? pitch.description!
                         : 'Mặt cỏ nhân tạo tiêu chuẩn FIFA, hệ thống chiếu sáng LED ban đêm hiện đại, trang bị thoát nước tốt và lưới chắn bóng cao cấp.',
-                    style: const TextStyle(color: AppColors.textSecondary, height: 1.4, fontSize: 13),
+                    style: const TextStyle(color: AppColors.textSecondary, height: 1.5, fontSize: 13),
                   ),
                   const SizedBox(height: 24),
 
@@ -283,16 +302,17 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Đánh giá & Nhận xét',
+                        'ĐÁNH GIÁ TỪ HỘI VIÊN',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.pitchBlack,
+                          letterSpacing: 0.5,
                         ),
                       ),
                       Text(
                         '${pitch.reviews.length} nhận xét',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -303,12 +323,13 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
                       child: const Center(
                         child: Text(
                           'Chưa có nhận xét nào. Hãy là người đầu tiên trải nghiệm sân bóng này!',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -316,7 +337,7 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                   else
                     ...pitch.reviews.map((r) => _buildReviewItem(r)),
 
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 30),
                 ],
               ),
             ),
@@ -325,32 +346,44 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 10,
-              offset: const Offset(0, -3),
-            ),
-          ],
+        decoration: const BoxDecoration(
+          color: AppColors.canvas,
+          border: Border(top: BorderSide(color: AppColors.border, width: 1.0)),
         ),
-        child: SizedBox(
-          height: 50,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: pitch.isMaintenance ? Colors.grey.shade700 : AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => _handleBookNow(pitch),
-            icon: Icon(pitch.isMaintenance ? Icons.handyman : Icons.flash_on),
-            label: Text(
-              pitch.isMaintenance ? 'SÂN ĐANG BẢO TRÌ' : 'ĐẶT SÂN NGAY',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+        child: SwissButton(
+          text: pitch.isMaintenance ? 'SÂN ĐANG BẢO TRÌ' : 'CHỌN KHUNG GIỜ VÀ ĐẶT SÂN →',
+          onPressed: pitch.isMaintenance ? null : () => _handleBookNow(pitch),
+          variant: pitch.isMaintenance ? SwissButtonVariant.outline : SwissButtonVariant.primary,
+          isFullWidth: true,
+          height: 46,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpecRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
           ),
-        ),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.pitchBlack,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -360,8 +393,9 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,8 +406,8 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
               Text(
                 review.reviewerName,
                 style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.bold,
+                  color: AppColors.pitchBlack,
+                  fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),
               ),
@@ -382,8 +416,8 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                   5,
                   (i) => Icon(
                     Icons.star,
-                    size: 14,
-                    color: i < review.rating ? Colors.amber : AppColors.surfaceLight,
+                    size: 13,
+                    color: i < review.rating ? const Color(0xFFD97706) : AppColors.border,
                   ),
                 ),
               ),
@@ -393,7 +427,7 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
           Text(
             review.comment != null && review.comment!.isNotEmpty
                 ? review.comment!
-                : 'Khách hàng không để lại nhận xét chi tiết.',
+                : 'Hội viên không để lại nhận xét chi tiết.',
             style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ],

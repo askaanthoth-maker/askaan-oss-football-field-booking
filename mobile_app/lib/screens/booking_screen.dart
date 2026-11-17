@@ -12,6 +12,9 @@ import '../providers/auth_provider.dart';
 import '../providers/booking_provider.dart';
 import 'my_bookings_screen.dart';
 import 'matchmaking_screen.dart';
+import '../widgets/swiss_app_bar.dart';
+import '../widgets/swiss_button.dart';
+import '../widgets/swiss_badge.dart';
 
 class BookingScreen extends StatefulWidget {
   final PitchModel pitch;
@@ -491,25 +494,16 @@ class _BookingScreenState extends State<BookingScreen>
                 }
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 68,
+                duration: const Duration(milliseconds: 150),
+                width: 64,
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primary : AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
-                    width: isSelected ? 1.6 : 1.0,
+                    color: isSelected ? AppColors.primaryDark : AppColors.border,
+                    width: 1.0,
                   ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [AppColors.cardShadow],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -749,18 +743,11 @@ class _BookingScreenState extends State<BookingScreen>
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Đặt ${widget.pitch.name}',
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 18),
-        ),
+      backgroundColor: AppColors.canvas,
+      appBar: SwissAppBar(
+        title: 'ĐẶT SÂN: ${widget.pitch.name.toUpperCase()}',
+        subtitle: 'CHỌN KHUNG GIỜ & DỊCH VỤ ĐÍNH KÈM',
+        showBack: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -786,18 +773,17 @@ class _BookingScreenState extends State<BookingScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border, width: 1.2),
-                boxShadow: [AppColors.cardShadow],
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.border, width: 1.0),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.emeraldBg,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Icon(
                       Icons.event_available,
@@ -920,16 +906,17 @@ class _BookingScreenState extends State<BookingScreen>
                         }
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? AppColors.primary
                               : AppColors.surface,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: isSelected
-                                ? AppColors.primary
-                                : AppColors.surfaceLight,
+                                ? AppColors.primaryDark
+                                : AppColors.border,
+                            width: 1.0,
                           ),
                         ),
                         child: Column(
@@ -1077,9 +1064,9 @@ class _BookingScreenState extends State<BookingScreen>
                 return Container(
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.surfaceLight),
+                    color: AppColors.canvas,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.border, width: 1.0),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1090,50 +1077,36 @@ class _BookingScreenState extends State<BookingScreen>
                           horizontal: 14,
                           vertical: 10,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceLight,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(14),
+                        decoration: const BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(3),
                           ),
+                          border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
                               child: Text(
-                                shiftTitle,
+                                shiftTitle.toUpperCase(),
                                 style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                                  color: AppColors.pitchBlack,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  letterSpacing: 0.3,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: availableCount > 0
-                                    ? AppColors.primary.withValues(alpha: 0.2)
-                                    : AppColors.surfaceLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                availableCount > 0
-                                    ? '$availableCount slot trống'
-                                    : 'Hết slot',
-                                style: TextStyle(
-                                  color: availableCount > 0
-                                      ? AppColors.primaryLight
-                                      : AppColors.textMuted,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                            SwissBadge(
+                              label: availableCount > 0
+                                  ? '$availableCount TRỐNG'
+                                  : 'HẾT SLOT',
+                              variant: availableCount > 0
+                                  ? SwissBadgeVariant.success
+                                  : SwissBadgeVariant.neutral,
                             ),
                           ],
                         ),
@@ -1694,27 +1667,15 @@ class _BookingScreenState extends State<BookingScreen>
                 ),
               ),
 
-              // Nút xác nhận đặt sân
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+              // Nút xác nhận đặt sân Thụy Sĩ phẳng
+              SwissButton(
+                text: 'XÁC NHẬN ĐẶT SÂN →',
                 onPressed: _selectedStartTime != null
                     ? _handleSubmitBooking
                     : null,
-                icon: const Icon(Icons.check_circle_outline, size: 18),
-                label: const Text(
-                  'XÁC NHẬN',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
+                variant: SwissButtonVariant.primary,
+                height: 44,
+                fontSize: 13,
               ),
             ],
           ),
@@ -1727,14 +1688,21 @@ class _BookingScreenState extends State<BookingScreen>
     return Row(
       children: [
         Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
