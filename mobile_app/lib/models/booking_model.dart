@@ -40,7 +40,7 @@ class BookingModel {
       bookingDate: json['booking_date'] ?? '',
       startTime: json['start_time'] ?? '',
       endTime: json['end_time'] ?? '',
-      totalAmount: double.tryParse(json['total_amount']?.toString() ?? '0') ?? 0.0,
+      totalAmount: double.tryParse((json['total_amount'] ?? json['total_price'] ?? json['final_amount'] ?? 0).toString()) ?? 0.0,
       status: json['status'] ?? 'pending',
       paymentStatus: json['payment_status'] ?? 'unpaid',
       customerName: json['customer_name'] ?? '',
@@ -49,6 +49,9 @@ class BookingModel {
       createdAt: json['created_at'],
     );
   }
+
+  /// Alias getter tương thích cả `totalPrice` và `totalAmount`
+  double get totalPrice => totalAmount;
 
   String get formattedStatus {
     switch (status) {

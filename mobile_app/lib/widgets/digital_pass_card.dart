@@ -124,7 +124,7 @@ class DigitalPassCard extends StatelessWidget {
                           const Icon(Icons.access_time, size: 14, color: AppColors.textSecondary),
                           const SizedBox(width: 4),
                           Text(
-                            '${booking.startTime.substring(0, 5)} - ${booking.endTime.substring(0, 5)}',
+                            '${booking.startTime.length >= 5 ? booking.startTime.substring(0, 5) : booking.startTime} - ${booking.endTime.length >= 5 ? booking.endTime.substring(0, 5) : booking.endTime}',
                             style: const TextStyle(
                               color: AppColors.pitchBlack,
                               fontSize: 13.0,

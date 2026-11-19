@@ -46,8 +46,8 @@ app.get('/', (req, res) => {
 // Khởi chạy server kèm WebSocket
 const PORT = process.env.PORT || 5000;
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`Server Backend (Express + WebSocket Socket.io) đang lắng nghe tại cổng http://localhost:${PORT}`);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server Backend (Express + WebSocket Socket.io) đang lắng nghe tại http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -340,9 +340,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
         children: [
           // Thanh lọc nhanh Thụy Sĩ phẳng
           Container(
-            color: AppColors.canvas,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             decoration: const BoxDecoration(
+              color: AppColors.canvas,
               border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
             ),
             child: SingleChildScrollView(

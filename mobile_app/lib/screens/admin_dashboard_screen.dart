@@ -30,8 +30,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // Tổng quan toàn hệ thống (All-time & Urgent)
   double _totalRevenue = 0;
-  double _todayRevenue = 0;
-  int _totalBookings = 0;
   int _pendingCount = 0;
   int _confirmedCount = 0;
   int _checkedInCount = 0;
@@ -101,9 +99,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _calculateStats(List bookings) {
-    _totalBookings = bookings.length;
     _totalRevenue = 0;
-    _todayRevenue = 0;
     _pendingCount = 0;
     _confirmedCount = 0;
     _checkedInCount = 0;
@@ -142,9 +138,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
       if (status != 'cancelled') {
         _totalRevenue += price;
-        if (bDate == todayStr) {
-          _todayRevenue += price;
-        }
 
         if (last7DaysMap.containsKey(bDate)) {
           last7DaysMap[bDate] = (last7DaysMap[bDate] ?? 0) + price;
@@ -285,7 +278,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               surface: Colors.white,
               onSurface: AppColors.textPrimary,
             ),
-            dialogBackgroundColor: Colors.white,
+            dialogTheme: const DialogThemeData(
+              backgroundColor: Colors.white,
+            ),
           ),
           child: child!,
         );
@@ -1413,7 +1408,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               : ListView.separated(
                   shrinkWrap: true,
                   itemCount: _staffList.length,
-                  separatorBuilder: (_, __) => const Divider(color: AppColors.border),
+                  separatorBuilder: (_, index) => const Divider(color: AppColors.border),
                   itemBuilder: (c, idx) {
                     final s = _staffList[idx];
                     return ListTile(

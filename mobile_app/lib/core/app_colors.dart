@@ -19,6 +19,7 @@ class AppColors {
   static const Color primary      = Color(0xFF059669); // Xanh Sân Cỏ Chuẩn Quốc Tế
   static const Color primaryLight = Color(0xFF10B981); // Xanh sáng
   static const Color primaryDark  = Color(0xFF047857); // Xanh đậm
+  static const Color forestGreen  = primaryDark;       // Xanh đậm sân cỏ
   static const Color emeraldBg    = Color(0xFFECFDF5); // Nền badge khả dụng
 
   // ── 4. Đường Lưới Chuẩn Thụy Sĩ 1px (Hairline Grid Borders) ─────────────
