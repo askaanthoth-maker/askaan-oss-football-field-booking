@@ -2,6 +2,68 @@ import React, { createContext, useContext, useState, useCallback, useRef } from 
 
 const ConfirmContext = createContext(null);
 
+// Hệ màu chuẩn Swiss Athletic Minimalist dùng chung cho toàn bộ Modal & Toast
+const getSwissTheme = (type) => {
+  switch (type) {
+    case 'danger':
+    case 'error':
+      return {
+        icon: '!',
+        accent: '#DC2626',
+        iconBg: '#FEF2F2',
+        iconBorder: '#FECACA',
+        iconColor: '#DC2626',
+        btnBg: '#DC2626',
+        btnHover: '#B91C1C',
+        label: 'CẢNH BÁO / LỖI',
+      };
+    case 'warning':
+      return {
+        icon: '!',
+        accent: '#D97706',
+        iconBg: '#FFFBEB',
+        iconBorder: '#FDE68A',
+        iconColor: '#B45309',
+        btnBg: '#D97706',
+        btnHover: '#B45309',
+        label: 'LƯU Ý',
+      };
+    case 'success':
+      return {
+        icon: '✓',
+        accent: '#059669',
+        iconBg: '#ECFDF5',
+        iconBorder: '#A7F3D0',
+        iconColor: '#047857',
+        btnBg: '#059669',
+        btnHover: '#047857',
+        label: 'THÀNH CÔNG',
+      };
+    case 'info':
+      return {
+        icon: 'i',
+        accent: '#0284C7',
+        iconBg: '#F0F9FF',
+        iconBorder: '#BAE6FD',
+        iconColor: '#0369A1',
+        btnBg: '#0284C7',
+        btnHover: '#0369A1',
+        label: 'THÔNG BÁO',
+      };
+    default:
+      return {
+        icon: '?',
+        accent: '#059669',
+        iconBg: '#ECFDF5',
+        iconBorder: '#A7F3D0',
+        iconColor: '#047857',
+        btnBg: '#059669',
+        btnHover: '#047857',
+        label: 'XÁC NHẬN',
+      };
+  }
+};
+
 export function ConfirmProvider({ children }) {
   const [modalState, setModalState] = useState({
     isOpen: false,
@@ -9,84 +71,111 @@ export function ConfirmProvider({ children }) {
     message: '',
     confirmText: 'Xác nhận',
     cancelText: 'Hủy bỏ',
-    type: 'primary', // 'primary' | 'danger' | 'warning' | 'success' | 'info'
+    type: 'primary',
     isAlertOnly: false,
   });
 
+  const [toasts, setToasts] = useState([]);
   const resolverRef = useRef(null);
 
-  const confirm = useCallback(
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback(
     (arg1, arg2, arg3) => {
       let options = {};
       if (typeof arg1 === 'string') {
-        options = {
-          message: arg1,
-          title: arg2 || 'Xác nhận thao tác',
-          type: arg3 || 'primary'
-        };
+        options = { message: arg1, title: arg2 || '', type: arg3 || 'info' };
       } else if (arg1 && typeof arg1 === 'object') {
         options = arg1;
       }
-
       const {
-        title = 'Xác nhận thao tác',
-        message = 'Bạn có chắc chắn muốn thực hiện hành động này?',
-        confirmText = 'Đồng ý',
-        cancelText = 'Hủy bỏ',
-        type = 'primary',
-      } = options;
-
-      return new Promise((resolve) => {
-        resolverRef.current = resolve;
-        setModalState({
-          isOpen: true,
-          title,
-          message,
-          confirmText,
-          cancelText,
-          type,
-          isAlertOnly: false,
-        });
-      });
-    },
-    []
-  );
-
-  const showAlert = useCallback(
-    (arg1, arg2, arg3) => {
-      let options = {};
-      if (typeof arg1 === 'string') {
-        options = {
-          message: arg1,
-          title: arg2 || 'Thông báo',
-          type: arg3 || 'info'
-        };
-      } else if (arg1 && typeof arg1 === 'object') {
-        options = arg1;
-      }
-
-      const {
-        title = 'Thông báo',
+        title = '',
         message = '',
-        confirmText = 'Đã hiểu',
         type = 'info',
+        duration = 3500,
       } = options;
 
-      return new Promise((resolve) => {
-        resolverRef.current = resolve;
-        setModalState({
-          isOpen: true,
-          title,
-          message,
-          confirmText,
-          cancelText: '',
-          type,
-          isAlertOnly: true,
-        });
-      });
+      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, title, message, type }]);
+
+      if (duration > 0) {
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, duration);
+      }
+      return id;
     },
     []
   );
+
+  const confirm = useCallback((arg1, arg2, arg3) => {
+    let options = {};
+    if (typeof arg1 === 'string') {
+      options = {
+        message: arg1,
+        title: arg2 || 'Xác nhận thao tác',
+        type: arg3 || 'primary',
+      };
+    } else if (arg1 && typeof arg1 === 'object') {
+      options = arg1;
+    }
+
+    const {
+      title = 'Xác nhận thao tác',
+      message = 'Bạn có chắc chắn muốn thực hiện hành động này?',
+      confirmText = 'Đồng ý',
+      cancelText = 'Hủy bỏ',
+      type = 'primary',
+    } = options;
+
+    return new Promise((resolve) => {
+      resolverRef.current = resolve;
+      setModalState({
+        isOpen: true,
+        title,
+        message,
+        confirmText,
+        cancelText,
+        type,
+        isAlertOnly: false,
+      });
+    });
+  }, []);
+
+  const showAlert = useCallback((arg1, arg2, arg3) => {
+    let options = {};
+    if (typeof arg1 === 'string') {
+      options = {
+        message: arg1,
+        title: arg2 || 'Thông báo',
+        type: arg3 || 'info',
+      };
+    } else if (arg1 && typeof arg1 === 'object') {
+      options = arg1;
+    }
+
+    const {
+      title = 'Thông báo',
+      message = '',
+      confirmText = 'Đã hiểu',
+      type = 'info',
+    } = options;
+
+    return new Promise((resolve) => {
+      resolverRef.current = resolve;
+      setModalState({
+        isOpen: true,
+        title,
+        message,
+        confirmText,
+        cancelText: '',
+        type,
+        isAlertOnly: true,
+      });
+    });
+  }, []);
 
   const handleConfirm = () => {
     setModalState((prev) => ({ ...prev, isOpen: false }));
@@ -104,128 +193,79 @@ export function ConfirmProvider({ children }) {
     }
   };
 
-  // Color schemes based on type
-  const getTypeStyles = (type) => {
-    switch (type) {
-      case 'danger':
-        return {
-          icon: '⚠️',
-          iconBg: 'rgba(239, 68, 68, 0.15)',
-          iconColor: '#ef4444',
-          borderColor: 'rgba(239, 68, 68, 0.3)',
-          confirmBtnBg: 'linear-gradient(135deg, #ef4444, #dc2626)',
-          glow: 'rgba(239, 68, 68, 0.25)',
-        };
-      case 'warning':
-        return {
-          icon: '⚡',
-          iconBg: 'rgba(245, 158, 11, 0.15)',
-          iconColor: '#f59e0b',
-          borderColor: 'rgba(245, 158, 11, 0.3)',
-          confirmBtnBg: 'linear-gradient(135deg, #f59e0b, #d97706)',
-          glow: 'rgba(245, 158, 11, 0.25)',
-        };
-      case 'success':
-        return {
-          icon: '✓',
-          iconBg: 'rgba(34, 197, 94, 0.15)',
-          iconColor: '#22c55e',
-          borderColor: 'rgba(34, 197, 94, 0.3)',
-          confirmBtnBg: 'linear-gradient(135deg, #22c55e, #16a34a)',
-          glow: 'rgba(34, 197, 94, 0.25)',
-        };
-      case 'info':
-        return {
-          icon: 'ℹ️',
-          iconBg: 'rgba(59, 130, 246, 0.15)',
-          iconColor: '#3b82f6',
-          borderColor: 'rgba(59, 130, 246, 0.3)',
-          confirmBtnBg: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-          glow: 'rgba(59, 130, 246, 0.25)',
-        };
-      default:
-        return {
-          icon: '❓',
-          iconBg: 'rgba(16, 185, 129, 0.15)',
-          iconColor: '#10b981',
-          borderColor: 'rgba(16, 185, 129, 0.3)',
-          confirmBtnBg: 'linear-gradient(135deg, #10b981, #059669)',
-          glow: 'rgba(16, 185, 129, 0.25)',
-        };
-    }
-  };
-
-  const currentTheme = getTypeStyles(modalState.type);
+  const currentTheme = getSwissTheme(modalState.type);
 
   return (
-    <ConfirmContext.Provider value={{ confirm, showConfirm: confirm, showAlert }}>
+    <ConfirmContext.Provider value={{ confirm, showConfirm: confirm, showAlert, showToast }}>
       {children}
+
+      {/* SWISS ATHLETIC CONFIRM / ALERT MODAL */}
       {modalState.isOpen && (
         <div
           role="dialog"
           aria-modal="true"
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100vw',
-            height: '100vh',
-            backgroundColor: 'rgba(7, 13, 24, 0.75)',
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 99999,
             padding: '16px',
-            animation: 'fadeIn 0.2s ease-out',
+            animation: 'fadeIn 0.16s ease-out',
           }}
           onClick={handleCancel}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              backgroundColor: '#111827',
-              border: `1px solid ${currentTheme.borderColor}`,
-              borderRadius: '16px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderTop: `4px solid ${currentTheme.accent}`,
+              borderRadius: '4px',
               maxWidth: '440px',
               width: '100%',
-              boxShadow: `0 20px 40px rgba(0,0,0,0.6), 0 0 24px ${currentTheme.glow}`,
-              padding: '24px',
-              color: '#f9fafb',
+              boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06)',
+              padding: '22px 24px',
+              color: '#0F172A',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
-              animation: 'scaleUp 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+              gap: '14px',
+              fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
             }}
           >
-            {/* Header with Icon & Title */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', paddingBottom: '12px', borderBottom: '1px solid #E2E8F0' }}>
               <div
                 style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '12px',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '4px',
                   backgroundColor: currentTheme.iconBg,
+                  border: `1px solid ${currentTheme.iconBorder}`,
                   color: currentTheme.iconColor,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '22px',
-                  fontWeight: 'bold',
+                  fontSize: '16px',
+                  fontWeight: '800',
                   flexShrink: 0,
                 }}
               >
                 {currentTheme.icon}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '0.08em', color: currentTheme.accent, textTransform: 'uppercase', marginBottom: '2px' }}>
+                  {currentTheme.label}
+                </div>
                 <h3
                   style={{
                     margin: 0,
-                    fontSize: '1.15rem',
+                    fontSize: '16px',
                     fontWeight: '700',
-                    color: '#f3f4f6',
-                    lineHeight: '1.4',
+                    color: '#0F172A',
+                    lineHeight: '1.35',
                   }}
                 >
                   {modalState.title}
@@ -233,27 +273,28 @@ export function ConfirmProvider({ children }) {
               </div>
             </div>
 
-            {/* Message Body */}
+            {/* Body */}
             <div
               style={{
-                fontSize: '0.95rem',
-                color: '#9ca3af',
+                fontSize: '14px',
+                color: '#475569',
                 lineHeight: '1.6',
                 whiteSpace: 'pre-line',
-                paddingLeft: '2px',
               }}
             >
               {modalState.message}
             </div>
 
-            {/* Actions */}
+            {/* Footer Actions */}
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
                 alignItems: 'center',
-                gap: '12px',
-                marginTop: '8px',
+                gap: '10px',
+                marginTop: '6px',
+                paddingTop: '12px',
+                borderTop: '1px solid #F1F5F9',
               }}
             >
               {!modalState.isAlertOnly && (
@@ -261,23 +302,21 @@ export function ConfirmProvider({ children }) {
                   type="button"
                   onClick={handleCancel}
                   style={{
-                    padding: '9px 18px',
-                    borderRadius: '8px',
-                    border: '1px solid #374151',
-                    backgroundColor: 'rgba(31, 41, 55, 0.7)',
-                    color: '#d1d5db',
-                    fontSize: '0.9rem',
-                    fontWeight: '500',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: '#FFFFFF',
+                    color: '#334155',
+                    fontSize: '13px',
+                    fontWeight: '600',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'background-color 0.15s ease',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#374151';
-                    e.currentTarget.style.color = '#fff';
+                    e.currentTarget.style.backgroundColor = '#F8FAFC';
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(31, 41, 55, 0.7)';
-                    e.currentTarget.style.color = '#d1d5db';
+                    e.currentTarget.style.backgroundColor = '#FFFFFF';
                   }}
                 >
                   {modalState.cancelText}
@@ -288,30 +327,115 @@ export function ConfirmProvider({ children }) {
                 autoFocus
                 onClick={handleConfirm}
                 style={{
-                  padding: '9px 20px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: currentTheme.confirmBtnBg,
-                  color: '#ffffff',
-                  fontSize: '0.9rem',
-                  fontWeight: '600',
+                  padding: '8px 18px',
+                  borderRadius: '4px',
+                  border: `1px solid ${currentTheme.btnBg}`,
+                  backgroundColor: currentTheme.btnBg,
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: '700',
                   cursor: 'pointer',
-                  boxShadow: `0 4px 12px ${currentTheme.glow}`,
-                  transition: 'transform 0.15s ease, filter 0.15s ease',
+                  transition: 'background-color 0.15s ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.filter = 'brightness(1.1)';
+                  e.currentTarget.style.backgroundColor = currentTheme.btnHover;
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.filter = 'brightness(1)';
+                  e.currentTarget.style.backgroundColor = currentTheme.btnBg;
                 }}
               >
                 {modalState.confirmText}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* SWISS ATHLETIC TOAST STACK (BOTTOM-RIGHT) */}
+      {toasts.length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 100000,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            maxWidth: '380px',
+            width: 'calc(100vw - 32px)',
+            pointerEvents: 'none',
+          }}
+        >
+          {toasts.map((toast) => {
+            const theme = getSwissTheme(toast.type);
+            return (
+              <div
+                key={toast.id}
+                role="status"
+                style={{
+                  pointerEvents: 'auto',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderLeft: `4px solid ${theme.accent}`,
+                  borderRadius: '4px',
+                  padding: '12px 14px',
+                  boxShadow: '0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.06)',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  color: '#0F172A',
+                  fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+                }}
+              >
+                <div
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '4px',
+                    backgroundColor: theme.iconBg,
+                    border: `1px solid ${theme.iconBorder}`,
+                    color: theme.iconColor,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    flexShrink: 0,
+                    marginTop: '1px',
+                  }}
+                >
+                  {theme.icon}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {toast.title && (
+                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A', marginBottom: '2px' }}>
+                      {toast.title}
+                    </div>
+                  )}
+                  <div style={{ fontSize: '13px', color: '#475569', lineHeight: '1.45', whiteSpace: 'pre-line' }}>
+                    {toast.message}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  aria-label="Đóng thông báo"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#94A3B8',
+                    fontSize: '16px',
+                    lineHeight: 1,
+                    cursor: 'pointer',
+                    padding: '2px 4px',
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </ConfirmContext.Provider>
@@ -325,4 +449,3 @@ export function useConfirm() {
   }
   return context;
 }
-

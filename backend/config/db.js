@@ -113,6 +113,11 @@ async function checkConnection() {
       await connection.query('ALTER TABLE payment_settings ADD COLUMN content_template VARCHAR(100) DEFAULT "BOOKING {id}" AFTER instructions');
     } catch (e) {}
 
+    // Đồng bộ cột loại hội viên (membership_tier) cho bảng customers
+    try {
+      await connection.query('ALTER TABLE customers ADD COLUMN membership_tier VARCHAR(30) NOT NULL DEFAULT "standard" AFTER is_active');
+    } catch (e) {}
+
     // Chèn bản ghi cấu hình mặc định nếu bảng đang trống
     const [settingRows] = await connection.query('SELECT id FROM payment_settings LIMIT 1');
     if (settingRows.length === 0) {

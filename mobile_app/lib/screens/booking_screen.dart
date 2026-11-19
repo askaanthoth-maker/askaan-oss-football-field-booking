@@ -434,6 +434,68 @@ class _BookingScreenState extends State<BookingScreen>
     return shiftsUsed.join(' + ');
   }
 
+  // Dùng chung cho cả dải 14 ngày và DatePicker khi bấm icon lịch
+  void _changeSelectedDate(DateTime date) {
+    final isSameDay =
+        _selectedDate.year == date.year &&
+        _selectedDate.month == date.month &&
+        _selectedDate.day == date.day;
+    if (isSameDay) return;
+
+    final oldDateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    final newDateStr = DateFormat('yyyy-MM-dd').format(date);
+
+    if (_selectedStartTime != null) {
+      SocketService().releaseSlot({
+        'pitch_id': widget.pitch.id,
+        'date': oldDateStr,
+        'start_time': _selectedStartTime,
+      });
+    }
+
+    SocketService().leaveDate(oldDateStr);
+    SocketService().subscribeDate(newDateStr);
+
+    setState(() {
+      _selectedDate = date;
+      _selectedStartTime = null;
+    });
+    _fetchSlotsForDate();
+  }
+
+  Future<void> _openDatePicker() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = _selectedDate.isBefore(today) ? today : _selectedDate;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 90)),
+      helpText: 'CHỌN NGÀY ĐÁ BÓNG',
+      cancelText: 'Hủy',
+      confirmText: 'Chọn ngày',
+      builder: (ctx, child) {
+        return Theme(
+          data: Theme.of(ctx).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: AppColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      _changeSelectedDate(picked);
+    }
+  }
+
   // Thanh cuộn chọn ngày nhanh 14 ngày tới (Độ cao tối ưu 84px, khắc phục triệt để RenderFlex Overflow Bottom)
   Widget _buildHorizontalDateStrip() {
     final now = DateTime.now();
@@ -469,30 +531,7 @@ class _BookingScreenState extends State<BookingScreen>
             margin: const EdgeInsets.only(right: 8),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (!isSelected) {
-                  final oldDateStr = DateFormat('yyyy-MM-dd')
-                      .format(_selectedDate);
-                  final newDateStr = DateFormat('yyyy-MM-dd').format(date);
-
-                  if (_selectedStartTime != null) {
-                    SocketService().releaseSlot({
-                      'pitch_id': widget.pitch.id,
-                      'date': oldDateStr,
-                      'start_time': _selectedStartTime,
-                    });
-                  }
-
-                  SocketService().leaveDate(oldDateStr);
-                  SocketService().subscribeDate(newDateStr);
-
-                  setState(() {
-                    _selectedDate = date;
-                    _selectedStartTime = null;
-                  });
-                  _fetchSlotsForDate();
-                }
-              },
+              onTap: () => _changeSelectedDate(date),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 width: 64,
@@ -630,31 +669,6 @@ class _BookingScreenState extends State<BookingScreen>
             ),
           ),
           actions: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.handshake, size: 18, color: AppColors.primary),
-              label: const Text(
-                'Tạo Kèo Tìm Đối',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => MatchmakingScreen(
-                      initialBookingId: bookingId is int ? bookingId : int.tryParse(bookingId.toString()),
-                      initialPitchId: widget.pitch.id,
-                      initialPitchName: widget.pitch.name,
-                      initialDate: dateStr,
-                      initialStartTime: _selectedStartTime,
-                      initialEndTime: endTime,
-                    ),
-                  ),
-                );
-              },
-            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -769,76 +783,84 @@ class _BookingScreenState extends State<BookingScreen>
             _buildHorizontalDateStrip(),
             const SizedBox(height: 10),
 
-            // Card chi tiết ngày đang chọn (Bảo vệ chống RenderFlex Overflow bằng Expanded)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.canvas,
+            // Card chi tiết ngày đang chọn (Bấm vào icon lịch hoặc thẻ ngày để mở DatePicker)
+            Material(
+              color: AppColors.canvas,
+              borderRadius: BorderRadius.circular(4),
+              child: InkWell(
+                onTap: _openDatePicker,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: AppColors.border, width: 1.0),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldBg,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Icon(
-                      Icons.event_available,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.border, width: 1.0),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Ngày đang chọn:',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 11,
-                          ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: AppColors.emeraldBg,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
                         ),
-                        Text(
-                          _formatVietnameseDate(_selectedDate),
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
+                        child: const Icon(
+                          Icons.calendar_month,
+                          color: AppColors.primary,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Ngày đang chọn (bấm để mở lịch):',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11,
+                              ),
+                            ),
+                            Text(
+                              _formatVietnameseDate(_selectedDate),
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isWeekend) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          decoration: BoxDecoration(
+                            color: AppColors.warning.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.warning),
+                          ),
+                          child: const Text(
+                            'Cuối tuần',
+                            style: TextStyle(
+                              color: AppColors.warning,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                  if (isWeekend) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.warning),
-                      ),
-                      child: const Text(
-                        'Cuối tuần',
-                        style: TextStyle(
-                          color: AppColors.warning,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 20),

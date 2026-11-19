@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
 import '../core/app_colors.dart';
 import '../core/api_client.dart';
+import '../core/socket_service.dart';
 import '../providers/auth_provider.dart';
 import 'home_screen.dart';
 import 'matchmaking_screen.dart';
@@ -25,6 +26,32 @@ class MainTabScreen extends StatefulWidget {
 
 class _MainTabScreenState extends State<MainTabScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    SocketService().initSocket();
+    SocketService().on('customer:membership_updated', _handleMembershipUpdated);
+  }
+
+  void _handleMembershipUpdated(dynamic data) {
+    if (!mounted || data is! Map) return;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final currentUser = authProvider.user;
+    if (currentUser == null || !currentUser.isCustomer) return;
+
+    final updatedId = int.tryParse(data['customer_id']?.toString() ?? '');
+    final newTier = data['membership_tier']?.toString();
+    if (updatedId == currentUser.id && newTier != null && newTier.isNotEmpty) {
+      authProvider.updateMembershipTierLocally(newTier);
+    }
+  }
+
+  @override
+  void dispose() {
+    SocketService().off('customer:membership_updated');
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +95,10 @@ class _MainTabScreenState extends State<MainTabScreen> {
             setState(() {
               _currentIndex = index;
             });
+            // Tự đồng bộ hạng hội viên & hồ sơ mới nhất mỗi khi mở tab Tài khoản
+            if (isLoggedIn && index == screens.length - 1) {
+              authProvider.refreshProfile();
+            }
           },
           backgroundColor: AppColors.canvas,
           selectedItemColor: AppColors.primary,
@@ -313,44 +344,56 @@ class ProfileTab extends StatelessWidget {
         title: 'HỒ SƠ TÀI KHOẢN',
         subtitle: 'THÔNG TIN HỘI VIÊN & PHÂN QUYỀN',
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.emeraldBg,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.primary, width: 1.5),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => authProvider.refreshProfile(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: AppColors.emeraldBg,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.primary, width: 1.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('👤', style: TextStyle(fontSize: 32)),
                 ),
-                alignment: Alignment.center,
-                child: const Text('👤', style: TextStyle(fontSize: 32)),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              user?.fullName ?? 'Hội viên Sân Bóng Xanh',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.pitchBlack,
-                letterSpacing: -0.3,
+              const SizedBox(height: 14),
+              Text(
+                user?.fullName ?? 'Hội viên Sân Bóng Xanh',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.pitchBlack,
+                  letterSpacing: -0.3,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            SwissBadge(
-              label: user?.role == 'admin'
-                  ? 'QUẢN TRỊ VIÊN / CHỦ SÂN'
-                  : user?.role == 'staff'
-                      ? 'NHÂN VIÊN TRỰC BAN'
-                      : 'HỘI VIÊN THÂN THIẾT',
-              variant: user?.role == 'admin' ? SwissBadgeVariant.danger : SwissBadgeVariant.success,
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 6),
+              SwissBadge(
+                label: user?.role == 'admin'
+                    ? 'QUẢN TRỊ VIÊN / CHỦ SÂN'
+                    : user?.role == 'staff'
+                        ? 'NHÂN VIÊN TRỰC BAN'
+                        : (user?.membershipTierLabel ?? 'THÀNH VIÊN THƯỜNG'),
+                variant: user?.role == 'admin'
+                    ? SwissBadgeVariant.danger
+                    : user?.role == 'staff'
+                        ? SwissBadgeVariant.info
+                        : (user?.normalizedMembershipTier == 'vip' || user?.normalizedMembershipTier == 'gold')
+                            ? SwissBadgeVariant.warning
+                            : user?.normalizedMembershipTier == 'silver'
+                                ? SwissBadgeVariant.neutral
+                                : SwissBadgeVariant.success,
+              ),
+              const SizedBox(height: 20),
 
             // Banner mở Dashboard Quản Trị dành riêng cho Chủ sân
             if (isAdmin) ...[
@@ -476,6 +519,7 @@ class ProfileTab extends StatelessWidget {
               height: 44,
             ),
           ],
+        ),
         ),
       ),
     );

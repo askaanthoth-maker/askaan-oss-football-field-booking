@@ -637,7 +637,7 @@ function CustomerHistoryPage() {
                               boxShadow: '0 1px 3px rgba(5, 150, 105, 0.2)'
                             }}
                           >
-                            💳 Trả VietQR
+                            💳 Chuyển Khoản
                           </button>
                         )}
 
@@ -893,7 +893,7 @@ function CustomerHistoryPage() {
                         cursor: 'pointer'
                       }}
                     >
-                      💳 Chuyển Khoản VietQR
+                      💳 Chuyển Khoản
                     </button>
                   )}
                   {['pending', 'confirmed'].includes(detailModal.data.status) && (

@@ -93,8 +93,100 @@ function AdminDashboard() {
     username: '',
     password: '',
     full_name: '',
+    role: 'staff',
     selectedShifts: ['Ca Sáng (05:00 - 11:00)']
   });
+
+  // Quản lý tài khoản khách hàng (ST-18: Khóa/Mở, Xóa, Loại hội viên)
+  const [customersList, setCustomersList] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerFilterStatus, setCustomerFilterStatus] = useState('all');
+  const [customerFilterTier, setCustomerFilterTier] = useState('all');
+
+  const fetchCustomers = async () => {
+    try {
+      setCustomersLoading(true);
+      const res = await axiosClient.get('/auth/customers');
+      if (res.data && res.data.success) {
+        setCustomersList(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('Lỗi tải danh sách khách hàng:', err);
+    } finally {
+      setCustomersLoading(false);
+    }
+  };
+
+  const handleToggleCustomerStatus = async (customer) => {
+    const isCurrentlyActive = Number(customer.is_active) === 1;
+    const ok = await confirm({
+      title: isCurrentlyActive ? 'Khóa tài khoản khách hàng' : 'Mở khóa tài khoản khách hàng',
+      message: isCurrentlyActive
+        ? `Bạn có chắc muốn KHÓA tài khoản "${customer.full_name}" (${customer.phone})? Khách sẽ không thể đăng nhập cho đến khi được mở khóa.`
+        : `Mở khóa lại tài khoản "${customer.full_name}" (${customer.phone}) để khách đăng nhập bình thường?`,
+      type: isCurrentlyActive ? 'warning' : 'success',
+      confirmText: isCurrentlyActive ? 'Khóa tài khoản' : 'Mở khóa'
+    });
+    if (!ok) return;
+
+    try {
+      const res = await axiosClient.patch(`/auth/customers/${customer.id}/toggle-status`);
+      if (res.data.success) {
+        await showAlert({ title: 'Thành công', message: res.data.message, type: 'success' });
+        fetchCustomers();
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Có lỗi xảy ra',
+        message: err.response?.data?.message || 'Không thể cập nhật trạng thái khách hàng.',
+        type: 'danger'
+      });
+    }
+  };
+
+  const handleUpdateCustomerMembership = async (customerId, newTier) => {
+    try {
+      const res = await axiosClient.patch(`/auth/customers/${customerId}/membership`, {
+        membership_tier: newTier
+      });
+      if (res.data.success) {
+        setCustomersList(prev =>
+          prev.map(c => (c.id === customerId ? { ...c, membership_tier: newTier } : c))
+        );
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Lỗi cập nhật hội viên',
+        message: err.response?.data?.message || 'Không thể đổi loại hội viên.',
+        type: 'danger'
+      });
+    }
+  };
+
+  const handleDeleteCustomer = async (customer) => {
+    const ok = await confirm({
+      title: 'Xóa tài khoản khách hàng',
+      message: `Bạn có chắc chắn muốn XÓA vĩnh viễn tài khoản "${customer.full_name}" (${customer.phone})?\n(Lịch sử doanh thu các đơn đặt sân cũ vẫn được giữ nguyên an toàn.)`,
+      type: 'danger',
+      confirmText: 'Xóa vĩnh viễn'
+    });
+    if (!ok) return;
+
+    try {
+      const res = await axiosClient.delete(`/auth/customers/${customer.id}`);
+      if (res.data.success) {
+        await showAlert({ title: 'Đã xóa', message: res.data.message, type: 'success' });
+        fetchCustomers();
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Lỗi xóa tài khoản',
+        message: err.response?.data?.message || 'Không thể xóa tài khoản khách hàng.',
+        type: 'danger'
+      });
+    }
+  };
 
   const [serviceForm, setServiceForm] = useState({
     name: '',
@@ -803,27 +895,31 @@ function AdminDashboard() {
   const handleCreateStaff = async (e) => {
     e.preventDefault();
     try {
-      const shiftStr = staffForm.selectedShifts.length > 0
-        ? staffForm.selectedShifts.join(', ')
-        : 'Vắng mặt / Nghỉ';
+      const shiftStr = staffForm.role === 'admin'
+        ? (staffForm.selectedShifts.length > 0 ? staffForm.selectedShifts.join(', ') : 'Toàn quyền quản trị')
+        : (staffForm.selectedShifts.length > 0 ? staffForm.selectedShifts.join(', ') : 'Vắng mặt / Nghỉ');
 
       const res = await axiosClient.post('/auth/create-staff', {
         username: staffForm.username,
         password: staffForm.password,
         full_name: staffForm.full_name,
+        role: staffForm.role,
         shift_assigned: shiftStr
       });
 
       if (res.data.success) {
         await showAlert({
           title: 'Thành công',
-          message: 'Tạo tài khoản nhân viên thành công!',
+          message: staffForm.role === 'admin'
+            ? 'Cấp tài khoản Quản trị viên (Admin) thành công!'
+            : 'Tạo tài khoản nhân viên thành công!',
           type: 'success'
         });
         setStaffForm({
           username: '',
           password: '',
           full_name: '',
+          role: 'staff',
           selectedShifts: ['Ca Sáng (05:00 - 11:00)']
         });
         fetchDashboardData();
@@ -1206,6 +1302,9 @@ function AdminDashboard() {
           </button>
           <button className={`tab-btn ${activeTab === 'staff' ? 'active' : ''}`} onClick={() => setActiveTab('staff')}>
             👤 Quản Lý Nhân Viên ({staffList.length})
+          </button>
+          <button className={`tab-btn ${activeTab === 'customers' ? 'active' : ''}`} onClick={() => { setActiveTab('customers'); fetchCustomers(); }}>
+            👥 Khách Hàng ({customersList.length})
           </button>
           <button className={`tab-btn ${activeTab === 'services' ? 'active' : ''}`} onClick={() => setActiveTab('services')}>
             🥤 Quầy Nước & Tiện Ích ({services.length})
@@ -2266,7 +2365,24 @@ function AdminDashboard() {
                     return (
                       <tr key={st.id}>
                         <td><b>#{st.id}</b></td>
-                        <td><b>{st.full_name}</b></td>
+                        <td>
+                          <b>{st.full_name}</b>
+                          <div style={{ marginTop: '3px' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              padding: '2px 6px',
+                              borderRadius: '3px',
+                              fontSize: '10px',
+                              fontWeight: '800',
+                              fontFamily: 'var(--font-mono, monospace)',
+                              backgroundColor: st.role === 'admin' ? '#FEF3C7' : '#ECFDF5',
+                              color: st.role === 'admin' ? '#92400E' : '#047857',
+                              border: st.role === 'admin' ? '1px solid #FDE68A' : '1px solid #A7F3D0'
+                            }}>
+                              {st.role === 'admin' ? '👑 ADMIN' : '👤 NHÂN VIÊN'}
+                            </span>
+                          </div>
+                        </td>
                         <td><code>{st.username}</code></td>
                         <td>
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2313,21 +2429,25 @@ function AdminDashboard() {
                           </div>
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStaff(st.id, st.full_name)}
-                            style={{
-                              backgroundColor: '#ef4444',
-                              color: 'white',
-                              padding: '6px 12px',
-                              fontSize: '12px',
-                              borderRadius: '6px',
-                              border: 'none',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            🗑️ Xóa NV
-                          </button>
+                          {st.username === 'admin' ? (
+                            <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: '600' }}>Gốc</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStaff(st.id, st.full_name)}
+                              style={{
+                                backgroundColor: '#ef4444',
+                                color: 'white',
+                                padding: '6px 12px',
+                                fontSize: '12px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              🗑️ Xóa
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -2344,14 +2464,52 @@ function AdminDashboard() {
             </div>
 
             <div className="panel-card" style={{ maxWidth: '560px' }}>
-              <h3 className="panel-title">➕ Cấp Tài Khoản Nhân Viên Mới</h3>
+              <h3 className="panel-title">➕ Cấp Tài Khoản Nhân Viên / Quản Trị Mới</h3>
               <form onSubmit={handleCreateStaff} style={{ marginTop: '16px' }}>
                 <div className="form-group">
-                  <label>Họ và tên nhân viên:</label>
+                  <label>Phân quyền tài khoản:</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setStaffForm({ ...staffForm, role: 'staff' })}
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: '4px',
+                        border: staffForm.role === 'staff' ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                        backgroundColor: staffForm.role === 'staff' ? '#ecfdf5' : '#ffffff',
+                        color: staffForm.role === 'staff' ? '#047857' : '#475569',
+                        fontWeight: '700',
+                        fontSize: '12px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      👤 Nhân viên Lễ tân (Staff)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStaffForm({ ...staffForm, role: 'admin' })}
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: '4px',
+                        border: staffForm.role === 'admin' ? '1.5px solid #d97706' : '1px solid #cbd5e1',
+                        backgroundColor: staffForm.role === 'admin' ? '#fffbeb' : '#ffffff',
+                        color: staffForm.role === 'admin' ? '#92400e' : '#475569',
+                        fontWeight: '700',
+                        fontSize: '12px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      👑 Quản trị viên (Admin)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Họ và tên:</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ví dụ: Nguyễn Văn Trực Ban"
+                    placeholder="Ví dụ: Nguyễn Văn Quản Lý"
                     value={staffForm.full_name}
                     onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })}
                   />
@@ -2429,7 +2587,7 @@ function AdminDashboard() {
                 </div>
 
                 <button type="submit" className="btn-action-primary" style={{ marginTop: '10px' }}>
-                  Tạo Tài Khoản Nhân Viên
+                  {staffForm.role === 'admin' ? '👑 Cấp Tài Khoản Quản Trị (Admin)' : '👤 Cấp Tài Khoản Nhân Viên'}
                 </button>
               </form>
             </div>
@@ -2497,42 +2655,36 @@ function AdminDashboard() {
                   <tbody>
                     {services
                       .filter(s => {
+                        const cat = String(s.category || '').trim().toLowerCase();
                         if (serviceFilterCategory === 'all') return true;
-                        if (serviceFilterCategory === 'fnb') return s.category === 'fnb' || s.category === 'drink' || s.category === 'snack';
-                        return s.category === serviceFilterCategory;
+                        if (serviceFilterCategory === 'fnb') return ['fnb', 'drink', 'beverage', 'food', 'snack'].includes(cat);
+                        if (serviceFilterCategory === 'rental') return ['rental', 'equipment', 'gear', 'accessory'].includes(cat);
+                        if (serviceFilterCategory === 'medical') return ['medical', 'health'].includes(cat);
+                        if (serviceFilterCategory === 'event') return ['event', 'referee', 'media', 'tournament'].includes(cat);
+                        return cat === serviceFilterCategory;
                       })
-                      .map(s => (
+                      .map(s => {
+                        const cat = String(s.category || '').trim().toLowerCase();
+                        let catBadge = { bg: '#f1f5f9', color: '#475569', label: '📦 Dịch Vụ Khác' };
+                        if (['rental', 'equipment', 'gear', 'accessory'].includes(cat)) {
+                          catBadge = { bg: '#e0e7ff', color: '#3730a3', label: '🎽 Dụng Cụ Cho Thuê' };
+                        } else if (['fnb', 'drink', 'beverage', 'food', 'snack'].includes(cat)) {
+                          catBadge = { bg: '#ecfdf5', color: '#065f46', label: '🥤 Ăn Uống & Giải Khát' };
+                        } else if (['medical', 'health'].includes(cat)) {
+                          catBadge = { bg: '#fef2f2', color: '#991b1b', label: '🩹 Y Tế & Chăm Sóc' };
+                        } else if (['event', 'referee', 'media', 'tournament'].includes(cat)) {
+                          catBadge = { bg: '#fef3c7', color: '#92400e', label: '🏆 Trọng Tài & Sự Kiện' };
+                        }
+                        return (
                         <tr key={s.id} style={{ opacity: s.is_active === 0 ? 0.6 : 1 }}>
                           <td>
                             <b>{s.name}</b>
                             {s.is_active === 0 && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#94a3b8' }}>(Tạm ngưng)</span>}
                           </td>
                           <td>
-                            {s.category === 'rental' && (
-                              <span style={{ background: '#e0e7ff', color: '#3730a3', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-                                🎽 Dụng Cụ Thuê
-                              </span>
-                            )}
-                            {(s.category === 'fnb' || s.category === 'drink' || s.category === 'snack') && (
-                              <span style={{ background: '#ecfdf5', color: '#065f46', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-                                🥤 Ăn Uống & Giải Khát
-                              </span>
-                            )}
-                            {s.category === 'medical' && (
-                              <span style={{ background: '#fef2f2', color: '#991b1b', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-                                🩹 Y Tế Phục Hồi
-                              </span>
-                            )}
-                            {s.category === 'event' && (
-                              <span style={{ background: '#fef3c7', color: '#92400e', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-                                🏆 Trọng Tài & Sự Kiện
-                              </span>
-                            )}
-                            {!['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category) && (
-                              <span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-                                {s.category}
-                              </span>
-                            )}
+                            <span style={{ background: catBadge.bg, color: catBadge.color, padding: '3px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {catBadge.label}
+                            </span>
                           </td>
                           <td><code>{s.unit}</code></td>
                           <td><b style={{ color: '#059669' }}>{Number(s.price).toLocaleString('vi-VN')} đ</b></td>
@@ -2592,7 +2744,8 @@ function AdminDashboard() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -3051,60 +3204,86 @@ function AdminDashboard() {
                 }
 
                 return (
-                  <div className="table-responsive">
-                    <table className="data-table">
+                  <div className="table-responsive" style={{ width: '100%', overflowX: 'auto' }}>
+                    <table
+                      className="custom-table"
+                      style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', minWidth: '960px' }}
+                    >
+                      <colgroup>
+                        <col style={{ width: '22%' }} />
+                        <col style={{ width: '21%' }} />
+                        <col style={{ width: '16%' }} />
+                        <col style={{ width: '18%' }} />
+                        <col style={{ width: '11%' }} />
+                        <col style={{ width: '12%' }} />
+                      </colgroup>
                       <thead>
                         <tr>
-                          <th>Mã / Kèo</th>
-                          <th>Địa Điểm & Bản Đồ</th>
-                          <th>Kèo Cưa Tiền & Trình Độ</th>
-                          <th>Thông Tin Liên Hệ</th>
-                          <th style={{ textAlign: 'center' }}>Trạng Thái</th>
-                          <th style={{ textAlign: 'center' }}>Thao Tác</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px' }}>Mã / Kèo</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px' }}>Địa Điểm & Bản Đồ</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px' }}>Kèo Cưa Tiền & Trình Độ</th>
+                          <th style={{ textAlign: 'left', padding: '12px 10px' }}>Thông Tin Liên Hệ</th>
+                          <th style={{ textAlign: 'center', padding: '12px 10px' }}>Trạng Thái</th>
+                          <th style={{ textAlign: 'center', padding: '12px 10px' }}>Thao Tác</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filtered.map((p) => {
                           const ggMaps = p.google_maps_url || (p.latitude && p.longitude ? `https://www.google.com/maps?q=${p.latitude},${p.longitude}` : null);
+                          const shareMap = {
+                            '50_50': 'Chia đôi (50/50)',
+                            'loser_pays_all': 'Thua trả 100%',
+                            'loser_pays_more': 'Thua chịu hơn (60/40)',
+                            'host_free': 'Chủ sân bao 100%',
+                            'per_person': 'Chia đầu người',
+                            'free': 'Miễn phí'
+                          };
+                          const skillMap = {
+                            'fun': 'Vui vẻ / Dưỡng sinh',
+                            'medium': 'Trung bình',
+                            'good': 'Khá',
+                            'pro': 'Bán chuyên / Phủi'
+                          };
                           return (
                             <tr key={p.id}>
-                              <td>
-                                <div style={{ fontWeight: 'bold', color: '#0f172a' }}>#{p.id} - {p.title}</div>
-                                <div style={{ marginTop: '2px' }}>
+                              <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '12px 10px', wordBreak: 'break-word' }}>
+                                <div style={{ fontWeight: '700', color: '#0f172a', lineHeight: '1.35' }}>#{p.id} - {p.title || 'Tìm kèo giao hữu'}</div>
+                                <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                                   <span style={{
                                     background: p.post_type === 'team_vs_team' ? '#dbeafe' : '#fef3c7',
                                     color: p.post_type === 'team_vs_team' ? '#1e40af' : '#92400e',
                                     fontSize: '11px',
                                     padding: '2px 6px',
                                     borderRadius: '4px',
-                                    fontWeight: 'bold'
+                                    fontWeight: '700',
+                                    whiteSpace: 'nowrap'
                                   }}>
                                     {p.post_type === 'team_vs_team' ? '⚽ Đội vs Đội' : '🏃 Tuyển quân'}
                                   </span>
-                                  <span style={{ marginLeft: '6px', fontSize: '11px', color: '#64748b' }}>
+                                  <span style={{ fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap' }}>
                                     🏟️ {p.pitch_type || 'Sân 5'}
                                   </span>
                                 </div>
                               </td>
-                              <td>
-                                <div style={{ fontWeight: '600', color: '#334155' }}>{p.pitch_address || p.pitch_name}</div>
+                              <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '12px 10px', wordBreak: 'break-word' }}>
+                                <div style={{ fontWeight: '600', color: '#334155', lineHeight: '1.35' }}>{p.pitch_address || p.pitch_name}</div>
                                 {ggMaps && (
-                                  <a href={ggMaps} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: '#2563eb', fontWeight: 'bold' }}>
+                                  <a href={ggMaps} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '11px', color: '#2563eb', fontWeight: '700' }}>
                                     🗺️ Mở Google Maps
                                   </a>
                                 )}
                               </td>
-                              <td>
-                                <div style={{ color: '#047857', fontWeight: 'bold' }}>💰 {p.price_share_type || '50/50'}</div>
-                                <div style={{ color: '#1d4ed8', fontSize: '12px' }}>🏅 {p.skill_level || 'Vui vẻ'}</div>
+                              <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '12px 10px', wordBreak: 'break-word' }}>
+                                <div style={{ color: '#047857', fontWeight: '700', fontSize: '12px' }}>💰 {shareMap[p.price_share_type] || p.price_share_type || 'Chia đôi (50/50)'}</div>
+                                <div style={{ color: '#1d4ed8', fontSize: '12px', marginTop: '2px' }}>🏅 {skillMap[p.skill_level] || p.skill_level || 'Vui vẻ'}</div>
                                 {p.positions_needed && (
-                                  <div style={{ color: '#b45309', fontSize: '11px' }}>🎯 Cần: {p.positions_needed}</div>
+                                  <div style={{ color: '#b45309', fontSize: '11px', marginTop: '2px' }}>🎯 Cần: {p.positions_needed}</div>
                                 )}
                               </td>
-                              <td>
-                                <div style={{ fontWeight: 'bold', color: '#0f172a' }}>👤 {p.contact_name}</div>
-                                <div style={{ display: 'flex', gap: '8px', marginTop: '4px', alignItems: 'center' }}>
-                                  <a href={`tel:${p.contact_phone}`} style={{ color: '#10b981', fontWeight: 'bold', textDecoration: 'none', fontSize: '12px' }}>
+                              <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '12px 10px', wordBreak: 'break-word' }}>
+                                <div style={{ fontWeight: '700', color: '#0f172a' }}>👤 {p.contact_name}</div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px', alignItems: 'center' }}>
+                                  <a href={`tel:${p.contact_phone}`} style={{ color: '#059669', fontWeight: '700', textDecoration: 'none', fontSize: '12px', whiteSpace: 'nowrap' }}>
                                     📞 {p.contact_phone}
                                   </a>
                                   {(p.zalo_link || p.contact_phone) && (
@@ -3120,10 +3299,11 @@ function AdminDashboard() {
                                         color: '#0068ff',
                                         border: '1px solid #bfdbfe',
                                         borderRadius: '4px',
-                                        padding: '1px 6px',
+                                        padding: '2px 6px',
                                         fontSize: '11px',
-                                        fontWeight: 'bold',
-                                        cursor: 'pointer'
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        whiteSpace: 'nowrap'
                                       }}
                                       title="Bấm để sao chép số Zalo"
                                     >
@@ -3132,36 +3312,39 @@ function AdminDashboard() {
                                   )}
                                 </div>
                               </td>
-                              <td style={{ textAlign: 'center' }}>
+                              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '12px 8px' }}>
                                 {p.status === 'matched' ? (
-                                  <span style={{ background: '#f1f5f9', color: '#475569', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
-                                    🔒 Đã Tìm Thấy Đối
+                                  <span style={{ display: 'inline-block', background: '#f1f5f9', color: '#475569', fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                    🔒 Đã Chốt
                                   </span>
                                 ) : p.status === 'expired' ? (
-                                  <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                                  <span style={{ display: 'inline-block', background: '#fee2e2', color: '#991b1b', fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: '700', whiteSpace: 'nowrap' }}>
                                     ⏳ Hết Hạn
                                   </span>
                                 ) : (
-                                  <span style={{ background: '#dcfce7', color: '#166534', fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
-                                    🟢 Đang Tìm Đối
+                                  <span style={{ display: 'inline-block', background: '#dcfce7', color: '#166534', fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                    🟢 Đang Mở
                                   </span>
                                 )}
                               </td>
-                              <td style={{ textAlign: 'center' }}>
-                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '12px 8px' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center', justifyContent: 'center' }}>
                                   {p.status === 'open' && (
                                     <button
                                       type="button"
                                       onClick={() => handleAdminCloseMatchPost(p.id)}
                                       style={{
+                                        width: '100%',
+                                        maxWidth: '96px',
                                         background: '#fef3c7',
                                         color: '#92400e',
                                         border: '1px solid #fde68a',
-                                        padding: '5px 8px',
-                                        borderRadius: '6px',
+                                        padding: '4px 8px',
+                                        borderRadius: '4px',
                                         fontSize: '11px',
-                                        fontWeight: 'bold',
-                                        cursor: 'pointer'
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        whiteSpace: 'nowrap'
                                       }}
                                       title="Khóa bài đăng khi đã tìm thấy đối"
                                     >
@@ -3172,14 +3355,17 @@ function AdminDashboard() {
                                     type="button"
                                     onClick={() => handleAdminDeleteMatchPost(p.id)}
                                     style={{
+                                      width: '100%',
+                                      maxWidth: '96px',
                                       background: '#fee2e2',
                                       color: '#dc2626',
                                       border: '1px solid #fecaca',
-                                      padding: '5px 8px',
-                                      borderRadius: '6px',
+                                      padding: '4px 8px',
+                                      borderRadius: '4px',
                                       fontSize: '11px',
-                                      fontWeight: 'bold',
-                                      cursor: 'pointer'
+                                      fontWeight: '700',
+                                      cursor: 'pointer',
+                                      whiteSpace: 'nowrap'
                                     }}
                                     title="Xóa vĩnh viễn bài đăng vi phạm"
                                   >
@@ -3486,6 +3672,215 @@ function AdminDashboard() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 9: QUẢN LÝ TÀI KHOẢN KHÁCH HÀNG (KHÓA, XÓA, LOẠI HỘI VIÊN) */}
+        {activeTab === 'customers' && (
+          <div>
+            {/* 4 THẺ KPI KHÁCH HÀNG */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginBottom: '20px' }}>
+              <div className="panel-card" style={{ padding: '16px', borderTop: '3px solid #059669' }}>
+                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Tổng Khách Hàng</div>
+                <div style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', marginTop: '4px' }}>{customersList.length}</div>
+              </div>
+              <div className="panel-card" style={{ padding: '16px', borderTop: '3px solid #10b981' }}>
+                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đang Hoạt Động</div>
+                <div style={{ fontSize: '24px', fontWeight: '900', color: '#059669', marginTop: '4px' }}>
+                  {customersList.filter(c => Number(c.is_active) === 1).length}
+                </div>
+              </div>
+              <div className="panel-card" style={{ padding: '16px', borderTop: '3px solid #dc2626' }}>
+                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Đang Bị Khóa</div>
+                <div style={{ fontSize: '24px', fontWeight: '900', color: '#dc2626', marginTop: '4px' }}>
+                  {customersList.filter(c => Number(c.is_active) !== 1).length}
+                </div>
+              </div>
+              <div className="panel-card" style={{ padding: '16px', borderTop: '3px solid #d97706' }}>
+                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Hội Viên Vàng / VIP</div>
+                <div style={{ fontSize: '24px', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>
+                  {customersList.filter(c => c.membership_tier === 'gold' || c.membership_tier === 'vip').length}
+                </div>
+              </div>
+            </div>
+
+            <div className="panel-card" style={{ padding: '20px 24px', background: '#ffffff', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <h3 className="panel-title" style={{ margin: 0 }}>👥 Quản Lý Tài Khoản Khách Hàng & Hội Viên</h3>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="🔍 Tìm tên hoặc SĐT khách..."
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    style={{ padding: '6px 12px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px', width: '220px' }}
+                  />
+                  <select
+                    value={customerFilterStatus}
+                    onChange={(e) => setCustomerFilterStatus(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                  >
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="active">🟢 Đang hoạt động</option>
+                    <option value="locked">🔒 Đang bị khóa</option>
+                  </select>
+                  <select
+                    value={customerFilterTier}
+                    onChange={(e) => setCustomerFilterTier(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                  >
+                    <option value="all">Tất cả hội viên</option>
+                    <option value="standard">Thường</option>
+                    <option value="silver">🥈 Hội viên Bạc</option>
+                    <option value="gold">🥇 Hội viên Vàng</option>
+                    <option value="vip">👑 Hội viên VIP</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={fetchCustomers}
+                    className="btn-secondary"
+                    style={{ padding: '6px 12px', borderRadius: '4px', fontSize: '12px', fontWeight: '700' }}
+                  >
+                    🔄 Làm mới
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const filteredCustomers = customersList.filter(c => {
+                  const isAct = Number(c.is_active) === 1;
+                  if (customerFilterStatus === 'active' && !isAct) return false;
+                  if (customerFilterStatus === 'locked' && isAct) return false;
+                  if (customerFilterTier !== 'all' && (c.membership_tier || 'standard') !== customerFilterTier) return false;
+                  if (customerSearch.trim()) {
+                    const q = customerSearch.toLowerCase();
+                    if (!(c.full_name || '').toLowerCase().includes(q) && !(c.phone || '').toLowerCase().includes(q)) return false;
+                  }
+                  return true;
+                });
+
+                if (customersLoading) {
+                  return <div style={{ textAlign: 'center', padding: '30px', color: '#059669' }}>Đang tải danh sách khách hàng...</div>;
+                }
+
+                if (filteredCustomers.length === 0) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '36px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                      Không tìm thấy tài khoản khách hàng nào phù hợp.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div style={{ width: '100%', overflowX: 'auto' }}>
+                    <table className="custom-table" style={{ width: '100%', minWidth: '860px' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ width: '60px' }}>ID</th>
+                          <th>Khách Hàng & SĐT</th>
+                          <th style={{ textAlign: 'center', width: '110px' }}>Lượt Đặt</th>
+                          <th style={{ textAlign: 'right', width: '140px' }}>Tổng Chi Tiêu</th>
+                          <th style={{ width: '170px' }}>Loại Hội Viên</th>
+                          <th style={{ textAlign: 'center', width: '130px' }}>Trạng Thái</th>
+                          <th style={{ textAlign: 'center', width: '175px' }}>Thao Tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredCustomers.map(c => {
+                          const isAct = Number(c.is_active) === 1;
+                          const tier = c.membership_tier || 'standard';
+                          return (
+                            <tr key={c.id} style={{ opacity: isAct ? 1 : 0.72 }}>
+                              <td><b>#{c.id}</b></td>
+                              <td>
+                                <div style={{ fontWeight: '700', color: '#0f172a' }}>{c.full_name}</div>
+                                <div style={{ fontSize: '12px', color: '#059669', fontFamily: 'var(--font-mono, monospace)' }}>📞 {c.phone}</div>
+                              </td>
+                              <td style={{ textAlign: 'center', fontWeight: '700' }}>{Number(c.booking_count || 0)} đơn</td>
+                              <td style={{ textAlign: 'right', fontWeight: '700', color: '#047857', fontFamily: 'var(--font-mono, monospace)' }}>
+                                {Number(c.total_spent || 0).toLocaleString('vi-VN')} đ
+                              </td>
+                              <td>
+                                <select
+                                  value={tier}
+                                  onChange={(e) => handleUpdateCustomerMembership(c.id, e.target.value)}
+                                  style={{
+                                    width: '100%',
+                                    padding: '5px 8px',
+                                    borderRadius: '4px',
+                                    fontSize: '12px',
+                                    fontWeight: '700',
+                                    border: tier === 'vip' ? '1px solid #d97706' : (tier === 'gold' ? '1px solid #eab308' : '1px solid #cbd5e1'),
+                                    backgroundColor: tier === 'vip' ? '#fffbeb' : (tier === 'gold' ? '#fefce8' : '#ffffff'),
+                                    color: tier === 'vip' ? '#92400e' : (tier === 'gold' ? '#854d0e' : '#0f172a'),
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <option value="standard">Thành viên Thường</option>
+                                  <option value="silver">🥈 Hội viên Bạc</option>
+                                  <option value="gold">🥇 Hội viên Vàng</option>
+                                  <option value="vip">👑 Hội viên VIP</option>
+                                </select>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span style={{
+                                  display: 'inline-block',
+                                  padding: '3px 8px',
+                                  borderRadius: '4px',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  backgroundColor: isAct ? '#ecfdf5' : '#fef2f2',
+                                  color: isAct ? '#047857' : '#dc2626',
+                                  border: isAct ? '1px solid #a7f3d0' : '1px solid #fecaca'
+                                }}>
+                                  {isAct ? '🟢 Hoạt động' : '🔒 Đã khóa'}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCustomerStatus(c)}
+                                    style={{
+                                      backgroundColor: isAct ? '#fef3c7' : '#ecfdf5',
+                                      color: isAct ? '#92400e' : '#047857',
+                                      border: isAct ? '1px solid #fde68a' : '1px solid #a7f3d0',
+                                      padding: '5px 9px',
+                                      borderRadius: '4px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {isAct ? '🔒 Khóa' : '🔓 Mở'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteCustomer(c)}
+                                    style={{
+                                      backgroundColor: '#fee2e2',
+                                      color: '#dc2626',
+                                      border: '1px solid #fecaca',
+                                      padding: '5px 9px',
+                                      borderRadius: '4px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    🗑️ Xóa
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         )}
       {galleryModal.isOpen && galleryModal.pitch && (

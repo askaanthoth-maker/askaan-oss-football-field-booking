@@ -315,7 +315,8 @@ module.exports = {
   broadcastCheckInSuccess,
   broadcastPitchStatusChanged,
   broadcastMatchmakingCreated,
-  broadcastMatchmakingUpdated
+  broadcastMatchmakingUpdated,
+  broadcastCustomerMembershipUpdated
 };
 
 function broadcastMatchmakingCreated(post) {
@@ -328,4 +329,10 @@ function broadcastMatchmakingUpdated(post) {
   if (!io) return;
   io.emit('matchmaking:updated', post);
   console.log(`📡 [BROADCAST] matchmaking:updated: Kèo #${post.id} - status: ${post.status}`);
+}
+
+function broadcastCustomerMembershipUpdated(payload) {
+  if (!io) return;
+  io.emit('customer:membership_updated', payload);
+  console.log(`📡 [BROADCAST] customer:membership_updated: Customer #${payload.customer_id} -> ${payload.membership_tier}`);
 }

@@ -186,41 +186,42 @@ class DigitalPassCard extends StatelessWidget {
           // ── ĐƯỜNG PHÂN CÁCH NÉT ĐỨT THỤY SĨ ──────────────────────────────
           const Divider(height: 1, thickness: 1, color: AppColors.border),
 
-          // ── THANH THAO TÁC (ACTIONS) ─────────────────────────────────────
+          // ── THANH THAO TÁC (ACTIONS — DÙNG WRAP CHỐNG TRÀN MÀN HÌNH) ─────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (!isPaid && booking.status != 'cancelled' && onPayVietQr != null) ...[
-                  SwissButton(
-                    text: '💳 Trả VietQR',
-                    onPressed: onPayVietQr,
-                    variant: SwissButtonVariant.primary,
-                    height: 34.0,
-                    fontSize: 11.5,
-                  ),
-                  const SizedBox(width: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (!isPaid && booking.status != 'cancelled' && onPayVietQr != null)
+                    SwissButton(
+                      text: '💳 Chuyển Khoản',
+                      onPressed: onPayVietQr,
+                      variant: SwissButtonVariant.primary,
+                      height: 34.0,
+                      fontSize: 11.5,
+                    ),
+                  if (onViewDetail != null)
+                    SwissButton(
+                      text: 'Chi Tiết Đơn',
+                      onPressed: onViewDetail,
+                      variant: SwissButtonVariant.outline,
+                      height: 34.0,
+                      fontSize: 11.5,
+                    ),
+                  if (canCancel && onCancel != null)
+                    SwissButton(
+                      text: 'Hủy Sân',
+                      onPressed: onCancel,
+                      variant: SwissButtonVariant.danger,
+                      height: 34.0,
+                      fontSize: 11.5,
+                    ),
                 ],
-                if (onViewDetail != null)
-                  SwissButton(
-                    text: 'Chi Tiết Đơn',
-                    onPressed: onViewDetail,
-                    variant: SwissButtonVariant.outline,
-                    height: 34.0,
-                    fontSize: 11.5,
-                  ),
-                if (canCancel && onCancel != null) ...[
-                  const SizedBox(width: 8),
-                  SwissButton(
-                    text: 'Hủy Sân',
-                    onPressed: onCancel,
-                    variant: SwissButtonVariant.danger,
-                    height: 34.0,
-                    fontSize: 11.5,
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ],

@@ -332,23 +332,6 @@ function LoginPage() {
               >
                 {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
               </button>
-
-              {/* GỢI Ý ĐĂNG NHẬP DEMO CHO ĐỒNG NGHIỆP / QUẢN TRỊ */}
-              <div style={{
-                marginTop: '18px',
-                padding: '10px 12px',
-                background: '#f8fafc',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '12px',
-                color: '#64748b',
-                lineHeight: '1.5'
-              }}>
-                <div>💡 <b>Gợi ý tài khoản demo:</b></div>
-                <div>• Khách: SĐT <code>0987654321</code> (Pass: <code>123456</code>)</div>
-                <div>• Quản lý: Tài khoản <code>admin</code> (Pass: <code>123456</code>)</div>
-                <div>• Lễ tân: Tài khoản <code>staff1</code> (Pass: <code>123456</code>)</div>
-              </div>
             </form>
           )}
 

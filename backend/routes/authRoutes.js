@@ -14,6 +14,12 @@ router.post('/create-staff', verifyToken, requireRole(['admin']), authController
 router.patch('/staff/:id/shift', verifyToken, requireRole(['admin']), authController.updateStaffShift);
 router.delete('/staff/:id', verifyToken, requireRole(['admin']), authController.deleteStaff);
 
+// Quản lý tài khoản khách hàng (Admin: Danh sách, Khóa/Mở, Loại hội viên, Xóa)
+router.get('/customers', verifyToken, requireRole(['admin']), authController.getAllCustomers);
+router.patch('/customers/:id/toggle-status', verifyToken, requireRole(['admin']), authController.toggleCustomerStatus);
+router.patch('/customers/:id/membership', verifyToken, requireRole(['admin']), authController.updateCustomerMembership);
+router.delete('/customers/:id', verifyToken, requireRole(['admin']), authController.deleteCustomer);
+
 // Tuyến đường khách hàng (Web & Mobile App)
 router.post('/register', authController.customerRegister);
 router.post('/customer/register', authController.customerRegister);

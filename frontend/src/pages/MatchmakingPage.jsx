@@ -39,6 +39,9 @@ function MatchmakingPage() {
     pitch_name: '',
     pitch_address: '',
     google_maps_url: '',
+    match_date: '',
+    start_time: '',
+    end_time: '',
     latitude: null,
     longitude: null,
     price_share_type: '50_50',
@@ -154,6 +157,9 @@ function MatchmakingPage() {
         pitch_name: formData.pitch_address || 'Sân bóng tự do',
         pitch_address: formData.pitch_address,
         google_maps_url: formData.google_maps_url,
+        match_date: formData.match_date || null,
+        start_time: formData.start_time || null,
+        end_time: formData.end_time || null,
         latitude: formData.latitude,
         longitude: formData.longitude,
         price_share_type: formData.price_share_type,
@@ -746,6 +752,42 @@ function MatchmakingPage() {
                 />
               </div>
 
+              {/* 3B. THỜI GIAN THI ĐẤU (CHỌN LỊCH & KHUNG GIỜ) */}
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>
+                  🗓️ Lịch & Khung giờ thi đấu (tùy chọn)
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '3px' }}>Ngày đá</div>
+                    <input
+                      type="date"
+                      value={formData.match_date}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, match_date: e.target.value }))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '3px' }}>Giờ bắt đầu</div>
+                    <input
+                      type="time"
+                      value={formData.start_time}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, start_time: e.target.value }))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '3px' }}>Giờ kết thúc</div>
+                    <input
+                      type="time"
+                      value={formData.end_time}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, end_time: e.target.value }))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* 4. KÈO CƯA TIỀN & TRÌNH ĐỘ */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
                 <div>
@@ -1063,6 +1105,28 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
           <div style={{ fontWeight: '600', color: '#0F172A' }}>
             📍 {post.pitch_address || post.pitch_name || 'Vị trí theo bản đồ'}
           </div>
+          {(() => {
+            const rawDate = post.match_date ? String(post.match_date).split('T')[0] : '';
+            let formattedDate = '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+              const [y, m, d] = rawDate.split('-');
+              formattedDate = `${d}/${m}/${y}`;
+            }
+            const startT = post.start_time ? String(post.start_time).substring(0, 5) : '';
+            const endT = post.end_time ? String(post.end_time).substring(0, 5) : '';
+            const timeText = startT ? (endT ? `${startT} - ${endT}` : startT) : '';
+            if (!formattedDate && !timeText) return null;
+            return (
+              <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', fontSize: '11px' }}>
+                {formattedDate && (
+                  <span style={{ color: '#475569', fontWeight: '600' }}>📅 {formattedDate}</span>
+                )}
+                {timeText && (
+                  <span style={{ color: '#059669', fontWeight: '700', fontFamily: 'var(--font-mono, monospace)' }}>⏰ {timeText}</span>
+                )}
+              </div>
+            );
+          })()}
           {ggMapsLink && (
             <div style={{ marginTop: '2px' }}>
               <a

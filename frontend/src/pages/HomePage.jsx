@@ -842,20 +842,41 @@ function HomePage() {
                 <tbody>
                   {services
                     .filter(s => {
+                      const cat = String(s.category || '').trim().toLowerCase();
                       if (serviceTab === 'all') return true;
-                      if (serviceTab === 'fnb') return s.category === 'fnb' || s.category === 'drink' || s.category === 'snack';
-                      return s.category === serviceTab;
+                      if (serviceTab === 'fnb') return ['fnb', 'drink', 'beverage', 'food', 'snack'].includes(cat);
+                      if (serviceTab === 'rental') return ['rental', 'equipment', 'gear', 'accessory'].includes(cat);
+                      if (serviceTab === 'medical') return ['medical', 'health'].includes(cat);
+                      if (serviceTab === 'event') return ['event', 'referee', 'media', 'tournament'].includes(cat);
+                      return cat === serviceTab;
                     })
-                    .map(s => (
-                      <tr key={s.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: '600' }}>{s.name}</td>
-                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{s.category}</td>
-                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)' }}>{s.unit}</td>
-                        <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)', fontWeight: '700', color: '#059669' }}>
-                          {Number(s.price).toLocaleString('vi-VN')} đ
-                        </td>
-                      </tr>
-                    ))}
+                    .map(s => {
+                      const cat = String(s.category || '').trim().toLowerCase();
+                      let catBadge = { bg: '#f1f5f9', color: '#475569', label: '📦 Dịch Vụ Khác' };
+                      if (['rental', 'equipment', 'gear', 'accessory'].includes(cat)) {
+                        catBadge = { bg: '#e0e7ff', color: '#3730a3', label: '🎽 Dụng Cụ Cho Thuê' };
+                      } else if (['fnb', 'drink', 'beverage', 'food', 'snack'].includes(cat)) {
+                        catBadge = { bg: '#ecfdf5', color: '#065f46', label: '🥤 Ăn Uống & Giải Khát' };
+                      } else if (['medical', 'health'].includes(cat)) {
+                        catBadge = { bg: '#fef2f2', color: '#991b1b', label: '🩹 Y Tế & Chăm Sóc' };
+                      } else if (['event', 'referee', 'media', 'tournament'].includes(cat)) {
+                        catBadge = { bg: '#fef3c7', color: '#92400e', label: '🏆 Trọng Tài & Sự Kiện' };
+                      }
+                      return (
+                        <tr key={s.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '12px 14px', fontWeight: '600' }}>{s.name}</td>
+                          <td style={{ padding: '12px 14px' }}>
+                            <span style={{ background: catBadge.bg, color: catBadge.color, padding: '3px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {catBadge.label}
+                            </span>
+                          </td>
+                          <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)' }}>{s.unit}</td>
+                          <td style={{ padding: '12px 14px', fontFamily: 'var(--font-mono, monospace)', fontWeight: '700', color: '#059669' }}>
+                            {Number(s.price).toLocaleString('vi-VN')} đ
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>

@@ -79,17 +79,10 @@ class AppImage extends StatelessWidget {
       }
     }
 
-    // 2. Nếu là URL mạng: Tự động điều chỉnh host cho Android
-    String targetUrl = raw;
-    if (!kIsWeb && Platform.isAndroid) {
-      if (targetUrl.contains('localhost:5000')) {
-        final host = ApiConstants.isPhysicalDevice ? '${ApiConstants.localLanIp}:5000' : '10.0.2.2:5000';
-        targetUrl = targetUrl.replaceAll('localhost:5000', host);
-      } else if (targetUrl.contains('127.0.0.1:5000')) {
-        final host = ApiConstants.isPhysicalDevice ? '${ApiConstants.localLanIp}:5000' : '10.0.2.2:5000';
-        targetUrl = targetUrl.replaceAll('127.0.0.1:5000', host);
-      }
-    }
+    // 2. Nếu là URL mạng: Tự động thay localhost/127.0.0.1 bằng hostUrl từ assets/env/.env
+    String targetUrl = raw
+        .replaceFirst('http://localhost:5000', ApiConstants.hostUrl)
+        .replaceFirst('http://127.0.0.1:5000', ApiConstants.hostUrl);
 
     return Image.network(
       targetUrl,

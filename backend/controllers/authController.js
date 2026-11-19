@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { broadcastCustomerMembershipUpdated } = require('../socket');
 
 // 1. Đăng nhập dành cho Quản trị & Nhân viên trực sân (bảng users)
 async function login(req, res) {
@@ -83,7 +84,7 @@ async function getProfile(req, res) {
     let rows;
     if (userRole === 'customer') {
       [rows] = await pool.query(
-        "SELECT id, phone as username, phone, full_name, 'customer' as role, is_active, created_at FROM customers WHERE id = ?",
+        "SELECT id, phone as username, phone, full_name, 'customer' as role, COALESCE(membership_tier, 'standard') as membership_tier, is_active, created_at FROM customers WHERE id = ?",
         [userId]
       );
     } else {
@@ -115,7 +116,7 @@ async function getProfile(req, res) {
 // 3. Admin tạo tài khoản nhân viên mới
 async function createStaff(req, res) {
   try {
-    const { username, password, full_name, shift_assigned } = req.body;
+    const { username, password, full_name, shift_assigned, role } = req.body;
 
     if (!username || !password || !full_name) {
       return res.status(400).json({
@@ -123,6 +124,8 @@ async function createStaff(req, res) {
         message: 'Vui lòng cung cấp đầy đủ: username, password, full_name.'
       });
     }
+
+    const assignedRole = role === 'admin' ? 'admin' : 'staff';
 
     const [existing] = await pool.query('SELECT id FROM users WHERE username = ?', [username.trim()]);
     if (existing.length > 0) {
@@ -135,27 +138,29 @@ async function createStaff(req, res) {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
     
-    let shift = 'Vắng mặt / Nghỉ';
+    let shift = assignedRole === 'admin' ? 'Toàn quyền quản trị' : 'Vắng mặt / Nghỉ';
     if (Array.isArray(shift_assigned)) {
-      shift = shift_assigned.length > 0 ? shift_assigned.join(', ') : 'Vắng mặt / Nghỉ';
+      shift = shift_assigned.length > 0 ? shift_assigned.join(', ') : shift;
     } else if (typeof shift_assigned === 'string' && shift_assigned.trim()) {
       shift = shift_assigned.trim();
     }
 
     const [result] = await pool.query(
       'INSERT INTO users (username, password, full_name, role, shift_assigned, is_active) VALUES (?, ?, ?, ?, ?, ?)',
-      [username.trim(), hashedPassword, full_name.trim(), 'staff', shift, 1]
+      [username.trim(), hashedPassword, full_name.trim(), assignedRole, shift, 1]
     );
 
     return res.status(201).json({
       success: true,
-      message: 'Tạo tài khoản nhân viên thành công.',
+      message: assignedRole === 'admin'
+        ? `Cấp tài khoản Quản trị viên (Admin) "${full_name.trim()}" thành công!`
+        : `Cấp tài khoản Nhân viên "${full_name.trim()}" thành công!`,
       data: {
         id: result.insertId,
         username: username.trim(),
         full_name: full_name.trim(),
-        shift_assigned: shift,
-        role: 'staff'
+        role: assignedRole,
+        shift_assigned: shift
       }
     });
   } catch (error) {
@@ -213,7 +218,8 @@ async function customerRegister(req, res) {
           id: result.insertId,
           phone: phone.trim(),
           full_name: full_name.trim(),
-          role: 'customer'
+          role: 'customer',
+          membership_tier: 'standard'
         }
       }
     });
@@ -240,7 +246,7 @@ async function customerLogin(req, res) {
 
     // 1. Tìm trong bảng customers trước
     const [custRows] = await pool.query(
-      'SELECT id, phone, password, full_name, is_active FROM customers WHERE phone = ?',
+      "SELECT id, phone, password, full_name, COALESCE(membership_tier, 'standard') as membership_tier, is_active FROM customers WHERE phone = ?",
       [accountInput]
     );
 
@@ -283,14 +289,16 @@ async function customerLogin(req, res) {
             phone: customer.phone,
             username: customer.phone,
             full_name: customer.full_name,
-            role: 'customer'
+            role: 'customer',
+            membership_tier: customer.membership_tier || 'standard'
           },
           user: {
             id: customer.id,
             username: customer.phone,
             phone: customer.phone,
             full_name: customer.full_name,
-            role: 'customer'
+            role: 'customer',
+            membership_tier: customer.membership_tier || 'standard'
           }
         }
       });
@@ -369,7 +377,7 @@ async function customerLogin(req, res) {
 async function getAllStaff(req, res) {
   try {
     const [rows] = await pool.query(
-      'SELECT id, username, full_name, role, shift_assigned, is_active, created_at FROM users WHERE role = "staff" ORDER BY id DESC'
+      'SELECT id, username, full_name, role, shift_assigned, is_active, created_at FROM users WHERE role IN ("admin", "staff") ORDER BY FIELD(role, "admin", "staff"), id DESC'
     );
     return res.status(200).json({
       success: true,
@@ -384,16 +392,33 @@ async function getAllStaff(req, res) {
   }
 }
 
-// 7. Xóa tài khoản nhân viên
+// 7. Xóa tài khoản nhân viên / quản trị phụ (Chặn tự xóa mình & chặn xóa admin gốc)
 async function deleteStaff(req, res) {
   try {
-    const staffId = req.params.id;
+    const staffId = Number(req.params.id);
 
-    const [existing] = await pool.query('SELECT id, full_name FROM users WHERE id = ? AND role = "staff"', [staffId]);
+    if (req.user && Number(req.user.id) === staffId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bạn không thể tự xóa tài khoản đang đăng nhập!'
+      });
+    }
+
+    const [existing] = await pool.query(
+      'SELECT id, username, full_name, role FROM users WHERE id = ? AND role IN ("admin", "staff")',
+      [staffId]
+    );
     if (existing.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Nhân viên không tồn tại hoặc không thể xóa tài khoản này.'
+        message: 'Tài khoản không tồn tại hoặc không thể xóa.'
+      });
+    }
+
+    if (existing[0].username === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể xóa tài khoản Quản trị viên gốc (admin)!'
       });
     }
 
@@ -401,7 +426,7 @@ async function deleteStaff(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: `Đã xóa nhân viên "${existing[0].full_name}" thành công!`
+      message: `Đã xóa tài khoản "${existing[0].full_name}" thành công!`
     });
   } catch (error) {
     return res.status(500).json({
@@ -764,6 +789,134 @@ async function changePassword(req, res) {
   }
 }
 
+// 14. Quản lý tài khoản Khách hàng (Dành riêng cho Admin: Danh sách, Khóa/Mở, Loại hội viên, Xóa)
+async function getAllCustomers(req, res) {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        c.id,
+        c.phone,
+        c.full_name,
+        c.is_active,
+        COALESCE(c.membership_tier, 'standard') AS membership_tier,
+        c.created_at,
+        COUNT(DISTINCT b.id) AS booking_count,
+        COALESCE(SUM(CASE WHEN b.status != 'cancelled' THEN b.total_price ELSE 0 END), 0) AS total_spent
+      FROM customers c
+      LEFT JOIN bookings b ON b.customer_id = c.id
+      GROUP BY c.id, c.phone, c.full_name, c.is_active, c.membership_tier, c.created_at
+      ORDER BY c.id DESC
+    `);
+
+    return res.status(200).json({
+      success: true,
+      total: rows.length,
+      data: rows
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi lấy danh sách khách hàng: ' + error.message
+    });
+  }
+}
+
+async function toggleCustomerStatus(req, res) {
+  try {
+    const customerId = Number(req.params.id);
+    const [rows] = await pool.query('SELECT id, full_name, is_active FROM customers WHERE id = ?', [customerId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Khách hàng không tồn tại.' });
+    }
+
+    const currentActive = Number(rows[0].is_active) === 1 ? 1 : 0;
+    const nextActive = currentActive === 1 ? 0 : 1;
+
+    await pool.query('UPDATE customers SET is_active = ? WHERE id = ?', [nextActive, customerId]);
+
+    return res.status(200).json({
+      success: true,
+      message: nextActive === 1
+        ? `Đã mở khóa tài khoản "${rows[0].full_name}" thành công!`
+        : `Đã khóa tài khoản "${rows[0].full_name}" thành công!`,
+      data: { id: customerId, is_active: nextActive }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi cập nhật trạng thái khách hàng: ' + error.message
+    });
+  }
+}
+
+async function updateCustomerMembership(req, res) {
+  try {
+    const customerId = Number(req.params.id);
+    const { membership_tier } = req.body;
+    const allowedTiers = ['standard', 'silver', 'gold', 'vip'];
+    const tier = allowedTiers.includes(membership_tier) ? membership_tier : null;
+
+    if (!tier) {
+      return res.status(400).json({
+        success: false,
+        message: 'Loại hội viên không hợp lệ. Chỉ chấp nhận: standard, silver, gold, vip.'
+      });
+    }
+
+    const [rows] = await pool.query('SELECT id, full_name FROM customers WHERE id = ?', [customerId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Khách hàng không tồn tại.' });
+    }
+
+    await pool.query('UPDATE customers SET membership_tier = ? WHERE id = ?', [tier, customerId]);
+    broadcastCustomerMembershipUpdated({ customer_id: customerId, membership_tier: tier });
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã cập nhật loại hội viên cho "${rows[0].full_name}" thành công!`,
+      data: { id: customerId, membership_tier: tier }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi cập nhật loại hội viên: ' + error.message
+    });
+  }
+}
+
+async function deleteCustomer(req, res) {
+  const conn = await pool.getConnection();
+  try {
+    const customerId = Number(req.params.id);
+    const [rows] = await conn.query('SELECT id, full_name FROM customers WHERE id = ?', [customerId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Khách hàng không tồn tại.' });
+    }
+
+    await conn.beginTransaction();
+    // Gỡ liên kết khóa ngoại an toàn (giữ lại lịch sử doanh thu đơn đặt sân)
+    await conn.query('UPDATE bookings SET customer_id = NULL WHERE customer_id = ?', [customerId]);
+    try {
+      await conn.query('UPDATE match_posts SET customer_id = NULL WHERE customer_id = ?', [customerId]);
+    } catch (_) {}
+    await conn.query('DELETE FROM customers WHERE id = ?', [customerId]);
+    await conn.commit();
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã xóa tài khoản khách hàng "${rows[0].full_name}" thành công!`
+    });
+  } catch (error) {
+    await conn.rollback();
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi xóa khách hàng: ' + error.message
+    });
+  } finally {
+    conn.release();
+  }
+}
+
 module.exports = {
   login,
   getProfile,
@@ -777,5 +930,9 @@ module.exports = {
   verifyForgotPasswordOtp,
   resetForgotPassword,
   staffResetCustomerPassword,
-  changePassword
+  changePassword,
+  getAllCustomers,
+  toggleCustomerStatus,
+  updateCustomerMembership,
+  deleteCustomer
 };

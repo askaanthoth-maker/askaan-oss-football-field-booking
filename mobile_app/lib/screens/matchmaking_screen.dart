@@ -269,23 +269,106 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
   }
 
   // Format ngày hiển thị tiếng Việt
-  String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      final weekdays = [
-        'Thứ 2',
-        'Thứ 3',
-        'Thứ 4',
-        'Thứ 5',
-        'Thứ 6',
-        'Thứ 7',
-        'Chủ Nhật',
-      ];
-      final weekday = weekdays[date.weekday - 1];
-      return '$weekday, ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-    } catch (e) {
-      return dateStr;
+  Future<void> _openGoogleMaps(String rawUrl) async {
+    var cleaned = rawUrl.trim();
+    if (cleaned.isEmpty) return;
+    if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
+      cleaned = 'https://$cleaned';
     }
+    final uri = Uri.tryParse(cleaned);
+    if (uri == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đường link Google Maps không hợp lệ.')),
+        );
+      }
+      return;
+    }
+
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        final fallback = await launchUrl(uri, mode: LaunchMode.platformDefault);
+        if (!fallback && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Không thể mở ứng dụng bản đồ hoặc trình duyệt.')),
+          );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể mở đường link Google Maps này.')),
+        );
+      }
+    }
+  }
+
+  String _formatDate(String dateStr) {
+    final trimmed = dateStr.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return '';
+    try {
+      final date = DateTime.parse(trimmed);
+      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    } catch (_) {
+      final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(trimmed);
+      if (match != null) {
+        return '${match.group(3)}/${match.group(2)}/${match.group(1)}';
+      }
+      return '';
+    }
+  }
+
+  String _formatTimeRange(String startTime, String? endTime) {
+    final start = startTime.trim();
+    if (start.isEmpty || start.toLowerCase() == 'null') return '';
+    final cleanStart = start.length >= 5 ? start.substring(0, 5) : start;
+    final end = (endTime ?? '').trim();
+    if (end.isNotEmpty && end.toLowerCase() != 'null') {
+      final cleanEnd = end.length >= 5 ? end.substring(0, 5) : end;
+      return '$cleanStart - $cleanEnd';
+    }
+    return cleanStart;
+  }
+
+  String _normalizeText(String? raw) {
+    if (raw == null) return '';
+    final collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (collapsed.isEmpty) return '';
+    return collapsed[0].toUpperCase() + collapsed.substring(1);
+  }
+
+  String _buildCleanTitle(MatchPostModel post) {
+    final rawTitle = _normalizeText(post.title);
+    final cleanPitch = _normalizeText(post.pitchName);
+    if (rawTitle.isEmpty) {
+      return post.isTeamVsTeam ? 'Tìm đối thủ giao hữu' : 'Tuyển quân đá ghép';
+    }
+
+    // Tách theo dấu phân cách (-, |, •) và loại bỏ các phân đoạn trùng lặp
+    final parts = rawTitle
+        .split(RegExp(r'\s*[-|•—]\s*'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    final seen = <String>{};
+    final uniqueParts = <String>[];
+    for (final p in parts) {
+      final key = p.toLowerCase();
+      if (!seen.contains(key)) {
+        seen.add(key);
+        uniqueParts.add(p);
+      }
+    }
+
+    // Loại bỏ phần tên sân bị lặp thừa ở cuối tiêu đề (vì tên sân đã hiển thị ở dòng địa điểm ngay dưới)
+    if (uniqueParts.length > 1 && cleanPitch.isNotEmpty) {
+      uniqueParts.removeWhere((p) => p.toLowerCase() == cleanPitch.toLowerCase());
+    }
+
+    final joined = uniqueParts.isNotEmpty ? uniqueParts.join(' - ') : rawTitle;
+    return _normalizeText(joined);
   }
 
   // Màu sắc theo trình độ (Xanh: Vui vẻ, Xanh dương: Trung bình, Vàng: Khá, Đỏ: Phủi/Gắt)
@@ -593,11 +676,14 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
 
                                 const SizedBox(height: 10),
 
-                                // Tiêu đề
+                                // Tiêu đề (đã loại bỏ trùng lặp & chuẩn hóa định dạng)
                                 Text(
-                                  post.title,
+                                  _buildCleanTitle(post),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 16,
+                                    height: 1.3,
                                     fontWeight: FontWeight.bold,
                                     color: post.isOpen
                                         ? AppColors.textPrimary
@@ -608,70 +694,144 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                 const SizedBox(height: 8),
 
                                 // Khung thông tin sân & ngày giờ
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Row(
+                                Builder(
+                                  builder: (_) {
+                                    final formattedDate = _formatDate(post.matchDate);
+                                    final formattedTime = _formatTimeRange(post.startTime, post.endTime);
+                                    final hasDate = formattedDate.isNotEmpty;
+                                    final hasTime = formattedTime.isNotEmpty;
+                                    final displayPitch = _normalizeText(
+                                      (post.pitchAddress != null && post.pitchAddress!.trim().isNotEmpty)
+                                          ? post.pitchAddress!
+                                          : post.pitchName,
+                                    );
+                                    final mapsUrl = (post.googleMapsUrl != null && post.googleMapsUrl!.trim().isNotEmpty)
+                                        ? post.googleMapsUrl!.trim()
+                                        : (post.latitude != null && post.longitude != null
+                                            ? 'https://www.google.com/maps?q=${post.latitude},${post.longitude}'
+                                            : '');
+
+                                    return Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.background,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Icon(
-                                            Icons.location_on,
-                                            size: 16,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              post.pitchName,
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.textPrimary,
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.location_on,
+                                                size: 16,
+                                                color: AppColors.primary,
                                               ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  displayPitch.isNotEmpty ? displayPitch : 'Sân bóng',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.textPrimary,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              if (post.pitchType != null && post.pitchType!.trim().isNotEmpty) ...[
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFECFDF5),
+                                                    borderRadius: BorderRadius.circular(4),
+                                                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                                                  ),
+                                                  child: Text(
+                                                    post.pitchType!.trim(),
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: AppColors.primaryDark,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
+                                          if (mapsUrl.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            InkWell(
+                                              onTap: () => _openGoogleMaps(mapsUrl),
+                                              borderRadius: BorderRadius.circular(4),
+                                              child: const Padding(
+                                                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(Icons.map_outlined, size: 14, color: AppColors.primary),
+                                                    SizedBox(width: 4),
+                                                    Text(
+                                                      'Mở Google Maps →',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: AppColors.primary,
+                                                        decoration: TextDecoration.underline,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                          if (hasDate || hasTime) ...[
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                if (hasDate) ...[
+                                                  const Icon(
+                                                    Icons.calendar_today,
+                                                    size: 14,
+                                                    color: AppColors.textSecondary,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    formattedDate,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: AppColors.textSecondary,
+                                                    ),
+                                                  ),
+                                                ],
+                                                if (hasDate && hasTime)
+                                                  const SizedBox(width: 14),
+                                                if (hasTime) ...[
+                                                  const Icon(
+                                                    Icons.access_time,
+                                                    size: 14,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    formattedTime,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.calendar_today,
-                                            size: 14,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            _formatDate(post.matchDate),
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          const Icon(
-                                            Icons.access_time,
-                                            size: 14,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${post.startTime.substring(0, 5)}${post.endTime != null ? ' - ${post.endTime!.substring(0, 5)}' : ''}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                                    );
+                                  },
                                 ),
 
                                 const SizedBox(height: 10),
@@ -757,12 +917,15 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
 
                                 // Lời nhắn nếu có
                                 if (post.description != null &&
-                                    post.description!.isNotEmpty) ...[
+                                    post.description!.trim().isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Text(
-                                    '"${post.description}"',
+                                    '"${_normalizeText(post.description)}"',
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
+                                      height: 1.35,
                                       fontStyle: FontStyle.italic,
                                       color: AppColors.textSecondary,
                                     ),
@@ -799,7 +962,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                     // Nút Copy Số Zalo
                                     Expanded(
                                       child: SwissButton(
-                                        text: 'Nhắn Zalo',
+                                        text: 'copy Zalo',
                                         icon: const Icon(Icons.chat_bubble_outline, size: 14, color: AppColors.pitchBlack),
                                         onPressed: () => _copyZaloPhone(
                                           post.zaloLink,
@@ -946,10 +1109,12 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
   final ApiClient _apiClient = ApiClient();
 
   String _postType = 'team_vs_team';
+  String _pitchType = 'Sân 5';
   String _priceShareType = '50_50';
   String _skillLevel = 'vui_ve';
 
   late TextEditingController _pitchNameCtrl;
+  late TextEditingController _googleMapsCtrl;
   late TextEditingController _dateCtrl;
   late TextEditingController _startTimeCtrl;
   late TextEditingController _endTimeCtrl;
@@ -968,6 +1133,7 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
     final user = authProvider.user;
 
     _pitchNameCtrl = TextEditingController(text: widget.pitchName ?? '');
+    _googleMapsCtrl = TextEditingController();
     _dateCtrl = TextEditingController(
       text: widget.date ?? DateFormat('yyyy-MM-dd').format(DateTime.now()),
     );
@@ -987,6 +1153,7 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
   @override
   void dispose() {
     _pitchNameCtrl.dispose();
+    _googleMapsCtrl.dispose();
     _dateCtrl.dispose();
     _startTimeCtrl.dispose();
     _endTimeCtrl.dispose();
@@ -998,19 +1165,72 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
     super.dispose();
   }
 
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    DateTime initialDate = now;
+    try {
+      if (_dateCtrl.text.trim().isNotEmpty) {
+        initialDate = DateTime.parse(_dateCtrl.text.trim());
+      }
+    } catch (_) {}
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate.isBefore(now) ? now : initialDate,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _dateCtrl.text = DateFormat('yyyy-MM-dd').format(picked);
+      });
+    }
+  }
+
+  Future<void> _pickTime(TextEditingController ctrl) async {
+    TimeOfDay initial = const TimeOfDay(hour: 18, minute: 0);
+    final parts = ctrl.text.trim().split(':');
+    if (parts.length >= 2) {
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null) {
+        initial = TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+      }
+    }
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        ctrl.text =
+            '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
     try {
+      final pitchLocation = _pitchNameCtrl.text.trim();
+      final mapsLink = _googleMapsCtrl.text.trim();
       final payload = {
         'booking_id': widget.bookingId,
         'pitch_id': widget.pitchId,
-        'pitch_name': _pitchNameCtrl.text.trim(),
+        'pitch_type': _pitchType,
+        'pitch_name': pitchLocation.isNotEmpty ? pitchLocation : 'Sân bóng tự do',
+        'pitch_address': pitchLocation.isNotEmpty ? pitchLocation : null,
+        'google_maps_url': mapsLink.isNotEmpty ? mapsLink : null,
+        'title': _postType == 'team_vs_team'
+            ? '[Tìm Đối] Kèo $_pitchType - ${pitchLocation.isNotEmpty ? pitchLocation : "Sân bóng"}'
+            : '[Tuyển Quân] Cần người đá $_pitchType - ${pitchLocation.isNotEmpty ? pitchLocation : "Sân bóng"}',
         'post_type': _postType,
-        'match_date': _dateCtrl.text.trim(),
-        'start_time': _startTimeCtrl.text.trim(),
-        'end_time': _endTimeCtrl.text.trim(),
+        'match_date': _dateCtrl.text.trim().isNotEmpty ? _dateCtrl.text.trim() : null,
+        'start_time': _startTimeCtrl.text.trim().isNotEmpty ? _startTimeCtrl.text.trim() : null,
+        'end_time': _endTimeCtrl.text.trim().isNotEmpty ? _endTimeCtrl.text.trim() : null,
         'price_share_type': _priceShareType,
         'skill_level': _skillLevel,
         'positions_needed': _positionsCtrl.text.trim().isNotEmpty
@@ -1050,8 +1270,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pitches = Provider.of<PitchProvider>(context, listen: false).pitches;
-
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -1140,42 +1358,58 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Sân bóng
+              // Loại sân thi đấu (đồng bộ 4 loại sân giống Web)
               const Text(
-                'Sân bóng thi đấu *',
+                'Loại sân thi đấu *',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 6),
-              if (pitches.isNotEmpty && widget.pitchName == null) ...[
-                DropdownButtonFormField<String>(
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  hint: const Text('Chọn sân từ danh sách'),
-                  items: pitches
-                      .map(
-                        (p) => DropdownMenuItem(
-                          value: p.name,
-                          child: Text(p.name),
+              Row(
+                children: ['Sân 5', 'Sân 7', 'Sân 11', 'Futsal'].map((stype) {
+                  final selected = _pitchType == stype;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: InkWell(
+                        onTap: () => setState(() => _pitchType = stype),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected ? AppColors.primary : Colors.white,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: selected ? AppColors.primaryDark : AppColors.border,
+                            ),
+                          ),
+                          child: Text(
+                            stype,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: selected ? Colors.white : AppColors.textPrimary,
+                            ),
+                          ),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) _pitchNameCtrl.text = val;
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+
+              // Tên sân / Khu vực & Link Google Maps sân
+              const Text(
+                'Tên sân / Khu vực & Link sân *',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
               TextFormField(
                 controller: _pitchNameCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Tên sân bóng cụ thể',
+                  labelText: 'Tên sân & Khu vực (VD: Sân Chuyên Việt - Cẩm Lệ)',
+                  prefixIcon: const Icon(Icons.location_on_outlined, size: 18),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -1184,50 +1418,93 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                     vertical: 10,
                   ),
                 ),
-                validator: (val) => (val == null || val.isEmpty)
-                    ? 'Vui lòng nhập tên sân'
+                validator: (val) => (val == null || val.trim().isEmpty)
+                    ? 'Vui lòng nhập tên sân hoặc khu vực'
                     : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _googleMapsCtrl,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: 'Đường link sân / Google Maps (tùy chọn)',
+                  hintText: 'https://maps.app.goo.gl/...',
+                  prefixIcon: const Icon(Icons.map_outlined, size: 18),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
 
-              // Ngày & Giờ đá
+              // Chọn Lịch (DatePicker) & Khung giờ (TimePicker)
+              const Text(
+                'Lịch & Khung giờ thi đấu *',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _dateCtrl,
+                readOnly: true,
+                onTap: _pickDate,
+                decoration: InputDecoration(
+                  labelText: 'Chọn ngày đá (bấm để mở lịch)',
+                  prefixIcon: const Icon(Icons.calendar_today, size: 18),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                ),
+                validator: (val) =>
+                    (val == null || val.isEmpty) ? 'Chọn ngày đá' : null,
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    flex: 3,
                     child: TextFormField(
-                      controller: _dateCtrl,
+                      controller: _startTimeCtrl,
+                      readOnly: true,
+                      onTap: () => _pickTime(_startTimeCtrl),
                       decoration: InputDecoration(
-                        labelText: 'Ngày đá (YYYY-MM-DD)',
+                        labelText: 'Giờ bắt đầu',
+                        prefixIcon: const Icon(Icons.access_time, size: 18),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: 10,
                           vertical: 10,
                         ),
                       ),
                       validator: (val) =>
-                          (val == null || val.isEmpty) ? 'Nhập ngày' : null,
+                          (val == null || val.isEmpty) ? 'Chọn giờ' : null,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    flex: 2,
                     child: TextFormField(
-                      controller: _startTimeCtrl,
+                      controller: _endTimeCtrl,
+                      readOnly: true,
+                      onTap: () => _pickTime(_endTimeCtrl),
                       decoration: InputDecoration(
-                        labelText: 'Giờ bắt đầu',
+                        labelText: 'Giờ kết thúc',
+                        prefixIcon: const Icon(Icons.schedule, size: 18),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: 10,
                           vertical: 10,
                         ),
                       ),
-                      validator: (val) =>
-                          (val == null || val.isEmpty) ? 'Nhập giờ' : null,
                     ),
                   ),
                 ],

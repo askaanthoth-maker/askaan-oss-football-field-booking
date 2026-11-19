@@ -1,10 +1,42 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import axiosClient from '../api/axiosClient';
+import { useSocket } from '../context/SocketContext';
 import ChangePasswordModal from './ChangePasswordModal';
+
+const MEMBERSHIP_BADGE_MAP = {
+  vip: {
+    label: '👑 HỘI VIÊN VIP',
+    bg: '#FEF3C7',
+    color: '#B45309',
+    border: '1px solid rgba(217, 119, 6, 0.35)'
+  },
+  gold: {
+    label: '🥇 HỘI VIÊN VÀNG',
+    bg: '#FEF9C3',
+    color: '#A16207',
+    border: '1px solid rgba(202, 138, 4, 0.35)'
+  },
+  silver: {
+    label: '🥈 HỘI VIÊN BẠC',
+    bg: '#F1F5F9',
+    color: '#475569',
+    border: '1px solid rgba(100, 116, 139, 0.3)'
+  },
+  standard: {
+    label: 'THÀNH VIÊN THƯỜNG',
+    bg: '#ECFDF5',
+    color: '#059669',
+    border: '1px solid rgba(5, 150, 105, 0.2)'
+  }
+};
 
 function Navbar() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { on, off } = useSocket();
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const user = JSON.parse(localStorage.getItem('user') || 'null');
   const customer = JSON.parse(localStorage.getItem('customer_info') || 'null');
@@ -12,6 +44,63 @@ function Navbar() {
   const isStaffOrAdmin = user && (user.role === 'admin' || user.role === 'staff');
   const isCustomer = !isStaffOrAdmin && (customer || (user && user.role === 'customer'));
   const currentCustomer = isCustomer ? (customer || user) : null;
+
+  const [membershipTier, setMembershipTier] = useState(
+    (currentCustomer?.membership_tier || 'standard').toLowerCase()
+  );
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 12);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!isCustomer) return;
+    const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
+    if (!token) return;
+    axiosClient.get('/auth/me', {
+      headers: { Authorization: `Bearer ${token}` }
+    }).then((res) => {
+      const tier = (res.data?.data?.membership_tier || 'standard').toLowerCase();
+      setMembershipTier(tier);
+      if (customer) {
+        localStorage.setItem('customer_info', JSON.stringify({ ...customer, membership_tier: tier }));
+      }
+      if (user && user.role === 'customer') {
+        localStorage.setItem('user', JSON.stringify({ ...user, membership_tier: tier }));
+      }
+    }).catch(() => {});
+  }, [isCustomer, location.pathname]);
+
+  useEffect(() => {
+    if (!isCustomer || !currentCustomer?.id) return;
+    const handleMembershipUpdated = (payload) => {
+      if (Number(payload?.customer_id) !== Number(currentCustomer.id)) return;
+      const tier = (payload?.membership_tier || 'standard').toLowerCase();
+      setMembershipTier(tier);
+      const savedCustomer = JSON.parse(localStorage.getItem('customer_info') || 'null');
+      if (savedCustomer) {
+        localStorage.setItem('customer_info', JSON.stringify({ ...savedCustomer, membership_tier: tier }));
+      }
+      const savedUser = JSON.parse(localStorage.getItem('user') || 'null');
+      if (savedUser && savedUser.role === 'customer') {
+        localStorage.setItem('user', JSON.stringify({ ...savedUser, membership_tier: tier }));
+      }
+    };
+    on('customer:membership_updated', handleMembershipUpdated);
+    return () => off('customer:membership_updated', handleMembershipUpdated);
+  }, [isCustomer, currentCustomer?.id, on, off]);
+
+  const memberBadge = MEMBERSHIP_BADGE_MAP[membershipTier] || MEMBERSHIP_BADGE_MAP.standard;
+
+  const isActive = (path) => {
+    if (path === '/') return location.pathname === '/';
+    return location.pathname.startsWith(path);
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -22,47 +111,13 @@ function Navbar() {
   };
 
   return (
-    <nav style={{
-      backgroundColor: '#FFFFFF',
-      borderTop: '3px solid #059669',
-      borderBottom: '1px solid #E2E8F0',
-      color: '#0F172A',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: '13px 28px',
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      boxShadow: '0 1px 3px rgba(5, 150, 105, 0.05)',
-      fontFamily: 'var(--font-sans, sans-serif)'
-    }}>
+    <nav className={`swiss-navbar${isScrolled ? ' scrolled' : ''}`}>
       {/* LOGO THỤY SĨ: HÌNH VUÔNG XANH EMERALD + CHỮ ĐEN SẮC NÉT */}
       <div
-        className="navbar-brand brand"
+        className="navbar-brand brand swiss-nav-brand"
         onClick={() => navigate('/')}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          cursor: 'pointer'
-        }}
       >
-        <div style={{
-          width: '28px',
-          height: '28px',
-          backgroundColor: '#059669',
-          borderRadius: '4px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#FFFFFF',
-          fontWeight: '900',
-          fontSize: '14px',
-          fontFamily: 'var(--font-mono, monospace)',
-          boxShadow: '0 2px 6px rgba(5, 150, 105, 0.35)',
-          border: '1px solid #047857'
-        }}>
+        <div className="swiss-nav-logo">
           ⚽
         </div>
         <div>
@@ -76,13 +131,7 @@ function Navbar() {
             SÂN BÓNG XANH
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-            <span style={{
-              width: '6px',
-              height: '6px',
-              borderRadius: '50%',
-              backgroundColor: '#059669',
-              display: 'inline-block'
-            }} />
+            <span className="swiss-nav-dot" />
             <span style={{
               fontSize: '10px',
               fontFamily: 'var(--font-mono, monospace)',
@@ -101,32 +150,14 @@ function Navbar() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <button
           onClick={() => navigate('/')}
-          style={{
-            background: 'transparent',
-            color: '#0F172A',
-            border: 'none',
-            padding: '6px 12px',
-            fontSize: '13px',
-            fontWeight: '600',
-            borderRadius: '4px',
-            cursor: 'pointer'
-          }}
+          className={`swiss-nav-item${isActive('/') ? ' active' : ''}`}
         >
           Trang Chủ
         </button>
 
         <button
           onClick={() => navigate('/matchmaking')}
-          style={{
-            background: 'transparent',
-            color: '#0F172A',
-            border: 'none',
-            padding: '6px 12px',
-            fontSize: '13px',
-            fontWeight: '600',
-            borderRadius: '4px',
-            cursor: 'pointer'
-          }}
+          className={`swiss-nav-item${isActive('/matchmaking') ? ' active' : ''}`}
         >
           Ghép Trận
         </button>
@@ -137,30 +168,14 @@ function Navbar() {
             {user.role === 'admin' && (
               <button
                 onClick={() => navigate('/admin')}
-                style={{
-                  background: 'transparent',
-                  color: '#0F172A',
-                  border: 'none',
-                  padding: '6px 12px',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
+                className={`swiss-nav-item${isActive('/admin') ? ' active' : ''}`}
               >
                 Quản Trị Admin
               </button>
             )}
             <button
               onClick={() => navigate('/staff')}
-              style={{
-                background: 'transparent',
-                color: '#0F172A',
-                border: 'none',
-                padding: '6px 12px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
+              className={`swiss-nav-item${isActive('/staff') ? ' active' : ''}`}
             >
               Lịch Trực Ban
             </button>
@@ -186,31 +201,14 @@ function Navbar() {
             <button
               onClick={() => setIsChangePasswordOpen(true)}
               title="Đổi mật khẩu tài khoản"
-              style={{
-                background: 'transparent',
-                color: '#64748B',
-                border: '1px solid #E2E8F0',
-                padding: '4px 10px',
-                fontSize: '12px',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-subtle"
             >
               Đổi Pass
             </button>
 
             <button
               onClick={handleLogout}
-              style={{
-                background: '#FEF2F2',
-                color: '#DC2626',
-                border: '1px solid #FEE2E2',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: '600',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-danger"
             >
               Đăng Xuất
             </button>
@@ -222,47 +220,29 @@ function Navbar() {
           <>
             <button
               onClick={() => navigate('/booking')}
-              style={{
-                background: '#059669',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '6px 14px',
-                fontSize: '13px',
-                fontWeight: '600',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-primary"
             >
               Đặt Sân
             </button>
 
             <button
               onClick={() => navigate('/my-bookings')}
-              style={{
-                background: 'transparent',
-                color: '#0F172A',
-                border: '1px solid #E2E8F0',
-                padding: '6px 12px',
-                fontSize: '13px',
-                fontWeight: '600',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className={`swiss-nav-outline${isActive('/my-bookings') || isActive('/customer/history') ? ' active' : ''}`}
             >
               Đơn Của Tôi
             </button>
 
             <span style={{
-              background: '#ECFDF5',
-              color: '#059669',
-              border: '1px solid rgba(5, 150, 105, 0.2)',
+              background: memberBadge.bg,
+              color: memberBadge.color,
+              border: memberBadge.border,
               padding: '2px 8px',
               borderRadius: '2px',
               fontSize: '11px',
               fontFamily: 'var(--font-mono, monospace)',
               fontWeight: '700'
             }}>
-              HỘI VIÊN
+              {memberBadge.label}
             </span>
 
             <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
@@ -272,31 +252,14 @@ function Navbar() {
             <button
               onClick={() => setIsChangePasswordOpen(true)}
               title="Đổi mật khẩu tài khoản"
-              style={{
-                background: 'transparent',
-                color: '#64748B',
-                border: '1px solid #E2E8F0',
-                padding: '4px 10px',
-                fontSize: '12px',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-subtle"
             >
               Đổi Pass
             </button>
 
             <button
               onClick={handleLogout}
-              style={{
-                background: '#F8F9FA',
-                color: '#64748B',
-                border: '1px solid #E2E8F0',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: '600',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-subtle"
             >
               Thoát
             </button>
@@ -308,31 +271,13 @@ function Navbar() {
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button
               onClick={() => navigate('/login')}
-              style={{
-                background: 'transparent',
-                color: '#0F172A',
-                border: '1px solid #E2E8F0',
-                padding: '6px 14px',
-                borderRadius: '4px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
+              className={`swiss-nav-outline${isActive('/login') ? ' active' : ''}`}
             >
               Đăng Nhập
             </button>
             <button
               onClick={() => navigate('/login', { state: { tab: 'register' } })}
-              style={{
-                background: '#059669',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '6px 14px',
-                borderRadius: '4px',
-                fontSize: '13px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
+              className="swiss-nav-primary"
             >
               Đăng Ký
             </button>

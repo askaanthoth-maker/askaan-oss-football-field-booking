@@ -118,6 +118,41 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// Làm mới hồ sơ tài khoản từ máy chủ (cập nhật hạng hội viên / thông tin mới nhất)
+  Future<void> refreshProfile() async {
+    if (_token == null) return;
+    try {
+      final res = await _dio.get(ApiEndpoints.authProfile);
+      if (res.data['success'] == true && res.data['data'] != null) {
+        _user = UserModel.fromJson(res.data['data']);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
+        notifyListeners();
+      }
+    } catch (_) {
+      // Giữ nguyên thông tin hiện tại nếu tạm mất mạng
+    }
+  }
+
+  /// Cập nhật nhanh hạng hội viên khi nhận sự kiện real-time từ Socket.io
+  Future<void> updateMembershipTierLocally(String tier) async {
+    if (_user == null || !_user!.isCustomer) return;
+    final normalized = tier.trim().toLowerCase();
+    if (_user!.normalizedMembershipTier == normalized) return;
+    _user = UserModel(
+      id: _user!.id,
+      username: _user!.username,
+      fullName: _user!.fullName,
+      phone: _user!.phone,
+      email: _user!.email,
+      role: _user!.role,
+      membershipTier: normalized,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
+    notifyListeners();
+  }
+
   /// Đăng xuất tài khoản
   Future<void> logout() async {
     _token = null;

@@ -627,22 +627,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Tiêu đề & Mô tả mốc thời gian đang lọc
+        // Tiêu đề & Mô tả mốc thời gian đang lọc (Chống tràn ngang bằng Expanded + Flexible)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'TÓM TẮT DOANH SỐ & HIỆU SUẤT',
-              style: TextStyle(
-                color: AppColors.pitchBlack,
-                fontWeight: FontWeight.w900,
-                fontSize: 13,
-                letterSpacing: 0.5,
+            const Expanded(
+              child: Text(
+                'TÓM TẮT DOANH SỐ & HIỆU SUẤT',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.pitchBlack,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
-            SwissBadge(
-              label: _getFilterFullDescription().toUpperCase(),
-              variant: SwissBadgeVariant.live,
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 0,
+              child: SwissBadge(
+                label: _getFilterFullDescription().toUpperCase(),
+                variant: SwissBadgeVariant.live,
+              ),
             ),
           ],
         ),
@@ -1008,7 +1016,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 120,
+            height: 136,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1019,14 +1027,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
                 return Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 3.0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         if (amount > 0)
-                          Text(
-                            '${(amount / 1000).round()}k',
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 9, fontWeight: FontWeight.bold),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${(amount / 1000).round()}k',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(color: AppColors.textSecondary, fontSize: 9, fontWeight: FontWeight.bold),
+                            ),
                           ),
                         const SizedBox(height: 4),
                         Container(
@@ -1037,12 +1050,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          d['label'],
-                          style: TextStyle(
-                            color: isToday ? AppColors.primary : AppColors.textSecondary,
-                            fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
-                            fontSize: 10,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            d['label'],
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: isToday ? AppColors.primary : AppColors.textSecondary,
+                              fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
+                              fontSize: 10,
+                            ),
                           ),
                         ),
                       ],
@@ -1315,15 +1333,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'ĐƠN #${b['id']} · ${b['pitch_name'] ?? "SÂN BÓNG"}',
-                              style: const TextStyle(
-                                color: AppColors.pitchBlack,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 13,
-                                letterSpacing: 0.5,
+                            Expanded(
+                              child: Text(
+                                'ĐƠN #${b['id']} · ${b['pitch_name'] ?? "SÂN BÓNG"}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.pitchBlack,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13,
+                                  letterSpacing: 0.4,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               _currencyFormat.format(price),
                               style: const TextStyle(

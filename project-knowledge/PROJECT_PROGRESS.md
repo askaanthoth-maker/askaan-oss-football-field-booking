@@ -1,7 +1,7 @@
 # PROJECT PROGRESS — Báo Cáo Tiến Độ Thực Tế
 
-> **Ngày cập nhật:** 2026-11-19 | **Phiên bản KB:** 1.3  
-> **Cơ sở tính toán:** Đếm trực tiếp từ bảng 87 đầu việc hợp nhất trong `project-knowledge/PROJECT_BACKLOG.md`.
+> **Ngày cập nhật:** 2026-11-19 | **Phiên bản KB:** 1.18  
+> **Cơ sở tính toán:** Đếm trực tiếp từ bảng 108 đầu việc hợp nhất trong `project-knowledge/PROJECT_BACKLOG.md`.
 
 ---
 
@@ -9,20 +9,20 @@
 
 | Status | Count | Ghi chú |
 | :--- | :---: | :--- |
-| `COMPLETED` | **84** | 84/84 `CONFIRMED` (toàn bộ 100% tính năng Phase 1–21B & UI 3.0 đã hoàn tất) |
+| `COMPLETED` | **93** | 93/93 `CONFIRMED` (Phase 1–21B, UI 3.0 Web/Mobile & 9/21 Pre-Release Backend/Web Fixes đã kiểm chứng PASS) |
+| `NEEDS_VERIFICATION` | **12** | `TASK-092`, `TASK-094`, `TASK-095`, `TASK-096`, `TASK-098`, `TASK-099`, `TASK-101`, `TASK-103`, `TASK-104`, `TASK-106`, `TASK-107`, `TASK-108` (các hạng mục Mobile chờ test trên máy thật) |
 | `PLANNED` | **3** | `TASK-072`, `TASK-073`, `TASK-074` (Phase 22 / Sprint 5 — tạm hoãn chờ kiểm thử ổn định) |
 | `PARTIAL` | **0** | — |
 | `NOT_STARTED` | **0** | — |
 | `IN_PROGRESS` | **0** | — |
 | `BLOCKED` | **0** | — |
-| `NEEDS_VERIFICATION` | **0** | *(Các thành phần runtime đã sửa cục bộ sẵn sàng cho người dùng kiểm thử thực tế)* |
 | `UNKNOWN` | **0** | — |
 | `CANCELLED` | **0** | — |
-| **Tổng cộng** | **87** | **Khớp 100% bảng `PROJECT_BACKLOG.md`** |
+| **Tổng cộng** | **108** | **Khớp 100% bảng `PROJECT_BACKLOG.md`** |
 
 ### Công thức tỷ lệ hoàn thành
-- **Theo trạng thái `COMPLETED` trên tổng Backlog hợp nhất:** `84 / 87 = 96.6%` (`CONFIRMED`).
-- **Riêng khối tính năng nghiệp vụ & UI (Phase 1–21B + UI 3.0):** `84 / 84 = 100%` (`CONFIRMED`).
+- **Theo trạng thái `COMPLETED` trên tổng Backlog hợp nhất:** `93 / 108 = 86.1%` (`CONFIRMED`).
+- **Riêng đợt Pre-Release Fixes (`TASK-088`..`TASK-108`, 21 tasks):** `9 / 21` đã `COMPLETED` (Web build & Backend syntax 0 lỗi), `12 / 21` có thành phần Mobile App đã hoàn tất code và đang ở trạng thái `NEEDS_VERIFICATION` chờ test trên thiết bị thật.
 - **Riêng theo `docs/TASKS.md` (Phase 1 – Phase 22, 74 tasks):** `71 / 74 = 95.9%` hoàn tất; 3 task Phase 22 đang ở trạng thái `PLANNED` (tạm hoãn theo yêu cầu chủ dự án).
 
 ---
@@ -36,7 +36,12 @@
 
 ---
 
-## 3. Hạng Mục Tạm Hoãn Chờ Kiểm Thử (`PLANNED` — 3 tasks, Phase 22 / Sprint 5)
+## 3. Hạng Mục Cần Xác Minh & Tạm Hoãn Chờ Kiểm Thử
+
+### Cần xác minh runtime (`NEEDS_VERIFICATION` — 1 task)
+- **`TASK-092` (`ST-05`):** Đồng bộ Cấu hình Thanh toán & Mã QR Web $\leftrightarrow$ App (`ticket_detail_screen.dart`, `api_endpoints.dart`, `digital_pass_card.dart`) — Đã hoàn tất mã nguồn, cần chạy kiểm thử trên điện thoại thật sau khi Admin đổi STK/ảnh QR trên Web.
+
+### Tạm hoãn chờ kiểm thử (`PLANNED` — 3 tasks, Phase 22 / Sprint 5)
 
 *Tạm hoãn theo quyết định chủ dự án ngày 19/11/2026 — sẽ mở triển khai ngay khi kiểm thử thực tế trên Web & Mobile đạt ổn định:*
 1. **`TASK-072` (`TASK-P22-01` / `TASK-S5-01`):** Xây dựng cấu hình Docker Compose 1-Click Run (`docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`).

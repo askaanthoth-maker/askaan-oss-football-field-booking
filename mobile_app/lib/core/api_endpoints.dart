@@ -31,6 +31,9 @@ class ApiEndpoints {
   static String closeMatchmaking(int id) => '/matchmaking/$id/close';
   static String deleteMatchmaking(int id) => '/matchmaking/$id';
 
+  // Cấu hình thanh toán & Mã QR (Phase 21B)
+  static const String paymentSettings = '/payment-settings';
+
   // Tuyến đường Quản trị viên & Chủ sân (Admin Mobile Dashboard)
   static const String allBookings = '/bookings';
   static String updateBookingStatus(int id) => '/bookings/$id/status';

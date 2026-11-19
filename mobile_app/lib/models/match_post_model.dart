@@ -67,9 +67,9 @@ class MatchPostModel {
       pitchId: json['pitch_id'] is int ? json['pitch_id'] : int.tryParse(json['pitch_id']?.toString() ?? ''),
       postType: json['post_type']?.toString() ?? 'team_vs_team',
       title: json['title']?.toString() ?? 'Kèo đá giao hữu',
-      matchDate: json['match_date']?.toString().split('T').first ?? '',
-      startTime: json['start_time']?.toString() ?? '18:00',
-      endTime: json['end_time']?.toString(),
+      matchDate: json['match_date']?.toString().split('T').first.trim() ?? '',
+      startTime: json['start_time']?.toString().trim() ?? '',
+      endTime: json['end_time']?.toString().trim(),
       pitchName: json['pitch_name']?.toString() ?? json['linked_pitch_name']?.toString() ?? 'Sân bóng',
       pitchType: json['pitch_type']?.toString() ?? 'Sân 5',
       pitchAddress: json['pitch_address']?.toString(),
@@ -98,12 +98,14 @@ class MatchPostModel {
   bool get isTeamVsTeam => postType == 'team_vs_team';
 
   String get priceShareLabel {
-    switch (priceShareType) {
+    switch (priceShareType.trim().toLowerCase()) {
       case '50_50':
         return 'Chia đôi (50/50)';
       case 'loser_all':
+      case 'loser_pays_all':
         return 'Thua chịu hết (100%)';
       case 'loser_60_40':
+      case 'loser_pays_more':
         return 'Thua chịu 60/40';
       case 'host_free':
         return 'Chủ nhà bao sân';
@@ -112,19 +114,23 @@ class MatchPostModel {
       case 'free':
         return 'Miễn phí';
       default:
-        return priceShareType;
+        return priceShareType.trim().isNotEmpty ? priceShareType.trim() : 'Thỏa thuận';
     }
   }
 
   String get skillLevelLabel {
-    switch (skillLevel) {
+    switch (skillLevel.trim().toLowerCase()) {
       case 'vui_ve':
+      case 'fun':
         return 'Vui vẻ / Dưỡng sinh';
       case 'trung_binh':
+      case 'medium':
         return 'Trung bình';
       case 'kha':
+      case 'good':
         return 'Khá';
       case 'ban_chuyen':
+      case 'pro':
         return 'Bán chuyên / Phủi cứng';
       default:
         return 'Tự do';

@@ -3,7 +3,7 @@
 > **Tên dự án:** Hệ Thống Quản Lý & Đặt Sân Bóng Đá Đa Nền Tảng (`football-field-booking`)  
 > **Loại dự án:** Full-Stack Multi-Platform Software (Node.js/Express + MySQL + Socket.io, React/Vite Web SPA, Flutter Mobile App)  
 > **Ngày cập nhật gần nhất:** 2026-11-19  
-> **KB Version:** `1.3` (UPDATE SCAN)
+> **KB Version:** `1.18` (UPDATE SCAN)
 
 ---
 
@@ -48,7 +48,56 @@ Thư mục `project-knowledge/` là **Single-Source-of-Truth** (nguồn sự th�
 
 ---
 
-## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.3)
+## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.18)
+- **2026-11-19 (v1.18 — UPDATE SCAN):**
+  - Bổ sung `TASK-108` (`ST-21` Full-Stack Real-Time `NEEDS_VERIFICATION`): phát sự kiện Socket.io `customer:membership_updated` khi Admin đổi hạng hội viên trên Web Admin để Mobile App & Web Navbar tự động cập nhật tức thì + tự gọi `refreshProfile()` mỗi khi mở tab Tài khoản.
+  - Tổng Backlog: **108** (`93 COMPLETED`, `12 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.17 — UPDATE SCAN):**
+  - Bổ sung `TASK-107` (`ST-20` Mobile `NEEDS_VERIFICATION`): chuyển `UserModel.membershipTier` sang nullable (`String?`) + getter `normalizedMembershipTier` để sửa triệt để lỗi `type 'Null' is not a subtype of type 'String'` trên màn hình Tài khoản khi Hot Reload.
+  - Tổng Backlog: **107** (`93 COMPLETED`, `11 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.16 — UPDATE SCAN):**
+  - Bổ sung `TASK-106` (`ST-19` Backend + Web + Mobile `NEEDS_VERIFICATION`): trả về `membership_tier` từ `/api/auth/me`, `/api/auth/customer/login`, `/api/auth/customer/register`; thay nhãn cứng `"HỘI VIÊN THÂN THIẾT"` trên Mobile `ProfileTab` và đồng bộ Web `Navbar` theo đúng 4 hạng hội viên Web Admin (`Thường` / `🥈 Bạc` / `🥇 Vàng` / `👑 VIP`), hỗ trợ kéo xuống làm mới trên App.
+  - Tổng Backlog: **106** (`93 COMPLETED`, `10 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.15 — UPDATE SCAN):**
+  - Bổ sung `TASK-104` (`ST-17` Mobile `NEEDS_VERIFICATION`): khắc phục lỗi tràn giao diện ở tiêu đề Hiệu suất + badge ngày, biểu đồ 7 ngày và phần đuôi đơn chờ duyệt trên `admin_dashboard_screen.dart`.
+  - Bổ sung `TASK-105` (`ST-18` Backend + Web Admin `COMPLETED`): thêm cột `membership_tier`, 4 API `/api/auth/customers/*` và Tab `👥 Khách Hàng` (Khóa/Mở khóa, Xóa an toàn, Loại hội viên Thường/Bạc/Vàng/VIP).
+  - Tổng Backlog: **105** (`93 COMPLETED`, `9 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.14 — UPDATE SCAN):**
+  - Bổ sung `TASK-103` (`ST-16` Mobile `NEEDS_VERIFICATION`): thay `Row` bằng `Wrap` chống tràn nút `Hủy Sân` trên `digital_pass_card.dart`, và bỏ nút `Tạo Kèo Tìm Đối` khỏi dialog đặt sân thành công trên `booking_screen.dart`.
+  - Tổng Backlog: **103** (`92 COMPLETED`, `8 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.13 — UPDATE SCAN):**
+  - Bổ sung `TASK-102` (`ST-15` Backend + Web Admin `COMPLETED`): cho phép Admin cấp tài khoản quyền `admin` hoặc `staff` tại mục Cấp Tài Khoản Mới (`authController.js`, `AdminDashboard.jsx`), hiển thị badge vai trò và chặn xóa `admin` gốc / chính mình.
+  - Tổng Backlog: **102** (`92 COMPLETED`, `7 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.12 — UPDATE SCAN):**
+  - Bổ sung `TASK-101` (`ST-14` Mobile `NEEDS_VERIFICATION`): bấm vào icon lịch trên màn hình Đặt Sân (`booking_screen.dart`) mở `DatePicker` chọn ngày (tới 90 ngày), tự động nhả slot cũ, đổi phòng Socket.io và tải lại ma trận giờ trống.
+  - Tổng Backlog: **101** (`91 COMPLETED`, `7 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.11 — UPDATE SCAN):**
+  - Bổ sung `TASK-100` (`ST-13` Web `COMPLETED`, `vite build` 0 lỗi): hiệu ứng micro-interaction nhẹ chuẩn Swiss cho thanh Navigation Bar (`Navbar.jsx` & `App.css`).
+  - Ghi nhận script bơm dữ liệu mẫu 1-click `scripts/seed_demo_data.js` (`INV-020`, đã chạy thành công vào MySQL).
+  - Tổng Backlog: **100** (`91 COMPLETED`, `6 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.10 — UPDATE SCAN):**
+  - Bổ sung `TASK-099` (`ST-12` Mobile `NEEDS_VERIFICATION`): thêm `<queries>` (`https`/`http`/`geo`/`tel`) vào `AndroidManifest.xml`, nâng cấp `_openGoogleMaps` mở link Google Maps mượt trên Android 11+, và đổi nhãn dưới mã QR chi tiết đơn thành `"Mã QR check-in vào sân"`.
+  - Tổng Backlog: **99** (`90 COMPLETED`, `6 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.9 — UPDATE SCAN):**
+  - Bổ sung `TASK-097` (`ST-10` Web `COMPLETED`, `vite build` 0 lỗi) & `TASK-098` (`ST-11` Mobile `NEEDS_VERIFICATION`): đồng bộ Form Đăng Kèo Ghép Trận giữa Web (thêm chọn Lịch & Khung giờ) và Mobile App (chọn 4 Loại sân, DatePicker/TimePicker, Link Google Maps sân & mở bản đồ trên card).
+  - Tổng Backlog: **98** (`90 COMPLETED`, `5 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.8 — UPDATE SCAN):**
+  - Bổ sung `TASK-096` (`ST-09`): tối ưu UI & logic Match Card trên Mobile App (`matchmaking_screen.dart`, `match_post_model.dart`) — ngày `DD/MM/YYYY` ẩn Calendar icon khi ngày rỗng, khử trùng lặp tiêu đề, chuẩn hóa định dạng văn bản & nhãn tiếng Việt.
+  - Tổng Backlog: **96** (`89 COMPLETED`, `4 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.7 — UPDATE SCAN):**
+  - Ghi nhận tinh gọn triệt để kết nối Backend trên Mobile App (`mobile_app/lib/core/constants.dart`, `mobile_app/lib/widgets/app_image.dart`, `mobile_app/assets/env/.env` — chỉ giữ 1 biến `API_BASE_URL` duy nhất, đồng bộ mô hình với Frontend Web).
+  - Tổng Backlog giữ ổn định: **95** (`89 COMPLETED`, `3 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.6 — UPDATE SCAN):**
+  - Bổ sung `TASK-095` (`ST-08`): nâng cấp `ApiConstants` (`mobile_app/lib/core/constants.dart`) xác thực URL bằng `Uri.tryParse` (phải có `host` không rỗng), xử lý chuỗi rỗng cho `LAN_IP`/`BACKEND_PORT` và gỡ dòng `API_BASE_URL` thiếu host trong `mobile_app/assets/env/.env`.
+  - Tổng Backlog: **95** (`89 COMPLETED`, `3 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.5 — UPDATE SCAN):**
+  - Bổ sung `TASK-094` (`ST-07`): sửa lỗi biên dịch `flutter run` (undefined getter `_booking` tại `ticket_detail_screen.dart:1157-1158`) sang dùng `_detailData` / `widget.initialBooking`.
+  - Chuẩn hóa 2 nút thanh toán còn lại trên `CustomerHistoryPage.jsx` thành `💳 Chuyển Khoản` (`vite build` PASS).
+  - Tổng Backlog: **94** (`89 COMPLETED`, `2 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-19 (v1.4 — UPDATE SCAN):**
+  - Bổ sung 6 đầu việc mới (`TASK-088`..`TASK-093`) từ đặc tả `docs/specs/FEATURE_SPEC_pre-release-ui-and-sync-fixes.md` (tổng Backlog: `87 → 93`).
+  - Xác nhận 5 đầu việc Web (`TASK-088`..`TASK-091`, `TASK-093`) đạt `COMPLETED` (`vite build` 0 lỗi, 3.59s), bao gồm sửa triệt để cột Phân Loại trên cả `AdminDashboard.jsx` và `HomePage.jsx`.
+  - Ghi nhận `TASK-092` (`ST-05` — đồng bộ Cấu hình Thanh toán & QR trên Mobile App) ở trạng thái `NEEDS_VERIFICATION` chờ test trực tiếp trên máy thật.
 - **2026-11-19 (v1.3 — UPDATE SCAN):**
   - Chốt phạm vi `TASK-058` (`INV-018`): không cài `mobile_scanner`, chuyển từ `PARTIAL` $\rightarrow$ `COMPLETED` (`84/87 = 96.6%`).
   - Tạm hoãn Phase 22 (`TASK-072..074`, `INV-022`) sang trạng thái `PLANNED` chờ người dùng kiểm thử ổn định.

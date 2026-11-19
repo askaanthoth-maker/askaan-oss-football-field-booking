@@ -81,6 +81,29 @@ function StaffDashboard() {
     payment_status: 'unpaid'
   });
 
+  // Chọn dịch vụ & tiện ích đi kèm khi đặt sân tại quầy (ST-06)
+  const [deskSelectedServices, setDeskSelectedServices] = useState({});
+  const [deskServiceTab, setDeskServiceTab] = useState('all');
+
+  const updateDeskServiceQty = (serviceId, delta) => {
+    setDeskSelectedServices(prev => {
+      const next = Math.max(0, (prev[serviceId] || 0) + delta);
+      if (next === 0) {
+        const clone = { ...prev };
+        delete clone[serviceId];
+        return clone;
+      }
+      return { ...prev, [serviceId]: next };
+    });
+  };
+
+  const activeDeskServices = servicesList.filter(s => s.is_active === undefined || Number(s.is_active) === 1);
+  const deskServiceTotal = activeDeskServices.reduce((sum, s) => {
+    const qty = deskSelectedServices[s.id] || 0;
+    return sum + Number(s.price || 0) * qty;
+  }, 0);
+  const deskSelectedCount = Object.values(deskSelectedServices).reduce((sum, qty) => sum + qty, 0);
+
   // Modal chi tiết đơn đặt sân
   const [actionModal, setActionModal] = useState({
     isOpen: false,
@@ -619,6 +642,8 @@ function StaffDashboard() {
       console.warn('Lỗi khi nhả slot đặt tại quầy:', err);
     } finally {
       setDeskModal(prev => ({ ...prev, isOpen: false }));
+      setDeskSelectedServices({});
+      setDeskServiceTab('all');
     }
   };
 
@@ -717,6 +742,13 @@ function StaffDashboard() {
     try {
       const endTime = calculateEndTime(deskModal.startTime, deskModal.duration);
 
+      const selectedServicesPayload = Object.entries(deskSelectedServices)
+        .filter(([, qty]) => qty > 0)
+        .map(([service_id, quantity]) => ({
+          service_id: Number(service_id),
+          quantity: Number(quantity)
+        }));
+
       const payload = {
         pitch_id: deskModal.pitchId,
         booking_date: selectedDate,
@@ -725,17 +757,22 @@ function StaffDashboard() {
         customer_name: deskForm.customer_name,
         customer_phone: deskForm.customer_phone,
         note: deskForm.note,
-        payment_status: deskForm.payment_status
+        payment_status: deskForm.payment_status,
+        services: selectedServicesPayload
       };
 
       const res = await axiosClient.post('/bookings/desk', payload);
       if (res.data.success) {
         await showAlert({
           title: 'Thành công',
-          message: 'Đặt sân tại quầy thành công!',
+          message: selectedServicesPayload.length > 0
+            ? `Đặt sân tại quầy kèm ${selectedServicesPayload.length} loại dịch vụ thành công!`
+            : 'Đặt sân tại quầy thành công!',
           type: 'success'
         });
         setDeskModal({ ...deskModal, isOpen: false });
+        setDeskSelectedServices({});
+        setDeskServiceTab('all');
         fetchAvailability();
       }
     } catch (err) {
@@ -2390,6 +2427,146 @@ function StaffDashboard() {
                 />
               </div>
 
+              {/* CHỌN DỊCH VỤ & TIỆN ÍCH ĐI KÈM (GIỐNG KHÁCH ĐẶT SÂN ONLINE) */}
+              <div style={{ marginTop: '14px', marginBottom: '14px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
+                    🛒 Dịch vụ & Tiện ích đi kèm {deskSelectedCount > 0 ? `(${deskSelectedCount} món)` : ''}
+                  </span>
+                  {deskServiceTotal > 0 && (
+                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#059669' }}>
+                      +{deskServiceTotal.toLocaleString('vi-VN')} đ
+                    </span>
+                  )}
+                </div>
+
+                {/* 4 Tab danh mục giống bên Khách đặt sân */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                  {[
+                    { key: 'all', label: 'Tất cả' },
+                    { key: 'fnb', label: '🥤 Ăn uống' },
+                    { key: 'rental', label: '🎽 Dụng cụ' },
+                    { key: 'medical', label: '🩹 Y tế' },
+                    { key: 'event', label: '🏆 Sự kiện' }
+                  ].map(tab => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setDeskServiceTab(tab.key)}
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        borderRadius: '4px',
+                        border: deskServiceTab === tab.key ? '1px solid #059669' : '1px solid #cbd5e1',
+                        backgroundColor: deskServiceTab === tab.key ? '#059669' : '#ffffff',
+                        color: deskServiceTab === tab.key ? '#ffffff' : '#334155',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ maxHeight: '175px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '2px' }}>
+                  {activeDeskServices
+                    .filter(s => {
+                      const cat = String(s.category || '').trim().toLowerCase();
+                      if (deskServiceTab === 'all') return true;
+                      if (deskServiceTab === 'fnb') return ['fnb', 'drink', 'beverage', 'food', 'snack'].includes(cat);
+                      if (deskServiceTab === 'rental') return ['rental', 'equipment', 'gear', 'accessory'].includes(cat);
+                      if (deskServiceTab === 'medical') return ['medical', 'health'].includes(cat);
+                      if (deskServiceTab === 'event') return ['event', 'referee', 'media', 'tournament'].includes(cat);
+                      return cat === deskServiceTab;
+                    })
+                    .map(s => {
+                      const qty = deskSelectedServices[s.id] || 0;
+                      return (
+                        <div
+                          key={s.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '8px 10px',
+                            backgroundColor: qty > 0 ? '#ecfdf5' : '#ffffff',
+                            border: qty > 0 ? '1px solid #10b981' : '1px solid #e2e8f0',
+                            borderRadius: '4px'
+                          }}
+                        >
+                          <div style={{ minWidth: 0, paddingRight: '8px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#0f172a' }}>{s.name}</div>
+                            <div style={{ fontSize: '11px', color: '#059669', fontWeight: '700' }}>
+                              {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit || 'món'}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              onClick={() => updateDeskServiceQty(s.id, -1)}
+                              disabled={qty === 0}
+                              style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '4px',
+                                border: '1px solid #cbd5e1',
+                                backgroundColor: '#ffffff',
+                                color: qty === 0 ? '#cbd5e1' : '#0f172a',
+                                fontWeight: '700',
+                                cursor: qty === 0 ? 'not-allowed' : 'pointer'
+                              }}
+                            >
+                              -
+                            </button>
+                            <span style={{ minWidth: '22px', textAlign: 'center', fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateDeskServiceQty(s.id, 1)}
+                              style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '4px',
+                                border: '1px solid #059669',
+                                backgroundColor: '#059669',
+                                color: '#ffffff',
+                                fontWeight: '700',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {activeDeskServices.length === 0 && (
+                    <div style={{ textAlign: 'center', fontSize: '12px', color: '#64748b', padding: '10px' }}>
+                      Chưa có dịch vụ nào đang mở bán.
+                    </div>
+                  )}
+                </div>
+
+                {deskServiceTotal > 0 && (
+                  <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1', fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                      <span>Tiền sân:</span>
+                      <b>{deskEstimated.total.toLocaleString('vi-VN')} đ</b>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                      <span>Tiền dịch vụ ({deskSelectedCount} món):</span>
+                      <b>+{deskServiceTotal.toLocaleString('vi-VN')} đ</b>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#064e3b', fontSize: '14px', fontWeight: '800', marginTop: '2px' }}>
+                      <span>TỔNG THANH TOÁN:</span>
+                      <span style={{ color: '#059669' }}>{(deskEstimated.total + deskServiceTotal).toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* CẢNH BÁO NẾU VI PHẠM QUY TẮC NGHIỆP VỤ BR-BOOKING-01 -> BR-BOOKING-05 */}
               {!deskValidation.isValid && (
                 <div style={{
@@ -2421,7 +2598,7 @@ function StaffDashboard() {
                   }}
                   title={!deskValidation.isValid ? deskValidation.message : ''}
                 >
-                  Lưu Đơn Tại Quầy ({deskEstimated.total.toLocaleString('vi-VN')} đ)
+                  Lưu Đơn Tại Quầy ({(deskEstimated.total + deskServiceTotal).toLocaleString('vi-VN')} đ)
                 </button>
               </div>
             </form>
