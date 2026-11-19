@@ -1,6 +1,6 @@
 # API & Real-time Integration Contract (`CONTRACT.md`)
 > **Hệ Thống Đặt Sân Bóng Đá Đa Nền Tảng (Football Field Booking System)**  
-> **Phiên bản tài liệu**: 2.0.0 | **Ngày ban hành**: 07/11/2026 | **Người lập**: System Architect
+> **Phiên bản tài liệu**: 2.1.0 | **Cập nhật lần cuối**: 19/11/2026 | **Người lập**: System Architect
 
 ---
 
@@ -43,13 +43,19 @@ Authorization: Bearer <jwt_token>
 ### 1. Nhóm Xác Thực & Người Dùng (`/api/auth`)
 | Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Không | Khách hàng đăng ký tài khoản mới (`full_name`, `phone`, `username`, `password`, `email`). |
-| `POST` | `/api/auth/login` | Không | Đăng nhập tài khoản Khách hàng / Nhân viên / Admin. |
+| `POST` | `/api/auth/register` hoặc `/customer/register` | Không | Khách hàng đăng ký tài khoản mới (`full_name`, `phone`, `username`, `password`, `email`). |
+| `POST` | `/api/auth/login` | Không | Đăng nhập tài khoản nội bộ (Admin / Staff). |
+| `POST` | `/api/auth/customer/login` | Không | Đăng nhập hợp nhất (Universal Login) bằng SĐT hoặc Username. |
 | `GET` | `/api/auth/me` hoặc `/profile` | Bearer Token | Lấy thông tin cá nhân của phiên đăng nhập hiện tại. |
 | `GET` | `/api/auth/staff` | Admin, Staff | Danh sách nhân viên và ca trực được phân công. |
 | `POST` | `/api/auth/create-staff` | Admin | Tạo mới tài khoản nhân viên lễ tân. |
 | `PATCH` | `/api/auth/staff/:id/shift` | Admin | Phân bổ/cập nhật ca trực cho nhân viên. |
 | `DELETE` | `/api/auth/staff/:id` | Admin | Xóa tài khoản nhân viên khỏi hệ thống. |
+| `POST` | `/api/auth/forgot-password/send-otp` | Không | Tạo và trả về mã OTP 6 số (hạn 5 phút) đặt lại mật khẩu khách hàng. |
+| `POST` | `/api/auth/forgot-password/verify-otp` | Không | Xác thực mã OTP quên mật khẩu. |
+| `POST` | `/api/auth/forgot-password/reset` | Không | Đặt lại mật khẩu mới sau khi xác thực OTP. |
+| `POST` | `/api/auth/staff-reset-customer-password` | Admin, Staff | Lễ tân/Admin đặt lại mật khẩu cho khách tại quầy. |
+| `POST` | `/api/auth/change-password` | Bearer Token | Người dùng chủ động đổi mật khẩu trong phiên đăng nhập. |
 
 ---
 
@@ -57,12 +63,19 @@ Authorization: Bearer <jwt_token>
 | Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/pitches` | Không | Lấy danh sách toàn bộ sân bóng (kèm giá cơ bản, trạng thái `active`/`maintenance`, ảnh đại diện). |
-| `GET` | `/api/pitches/:id` | Không | Chi tiết 1 sân bóng kèm danh sách ảnh slide và đánh giá. |
+| `GET` | `/api/pitches/availability` | Không | Alias kiểm tra ma trận lịch sân theo ngày. |
+| `GET` | `/api/pitches/time-slots` | Không | Lấy danh sách các khung giờ mẫu. |
 | `GET` | `/api/pitches/time-rules` | Không | Lấy danh sách 4 ca (`time_slot_rules`: Ca Sáng, Chiều, Tối, Đêm kèm hệ số). |
+| `GET` | `/api/pitches/:id` | Không | Chi tiết 1 sân bóng kèm danh sách ảnh slide và đánh giá. |
 | `POST` | `/api/pitches/:id/reviews` | Không / Auth | Thêm đánh giá và số sao (1-5 sao) cho sân bóng. |
-| `POST` | `/api/pitches` | Admin | Tạo mới sân bóng (`name`, `type`, `price_default`, upload avatar). |
+| `GET` | `/api/pitches/reviews` | Admin, Staff | Lấy danh sách toàn bộ đánh giá sân để kiểm duyệt. |
+| `DELETE` | `/api/pitches/reviews/:reviewId` | Admin | Xóa đánh giá vi phạm. |
+| `POST` | `/api/pitches/:id/images` | Admin, Staff | Tải thêm ảnh mô tả sân (Multer `image`). |
+| `DELETE` | `/api/pitches/:id/images/:imageId` | Admin, Staff | Xóa ảnh mô tả sân. |
+| `POST` | `/api/pitches` | Admin | Tạo mới sân bóng (`name`, `type`, `price_default`, upload `avatar`). |
 | `PUT` | `/api/pitches/:id` | Admin | Cập nhật thông tin sân bóng. |
 | `PATCH` | `/api/pitches/:id/status` | Admin | Gạt công tắc Bật/Tắt bảo trì sân (`active` $\leftrightarrow$ `maintenance`). |
+| `DELETE` | `/api/pitches/:id` | Admin | Xóa sân bóng. |
 | `PUT` | `/api/pitches/time-rules/:id` | Admin | Điều chỉnh hệ số giá theo ca và hệ số cuối tuần. |
 
 ---
@@ -70,25 +83,49 @@ Authorization: Bearer <jwt_token>
 ### 3. Nhóm Đặt Sân & Quản Lý Lịch (`/api/bookings`)
 | Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/bookings/check-availability?date=YYYY-MM-DD` | Không | Kiểm tra ma trận lịch tất cả các sân trong ngày (danh sách slot trống/đã đặt/đã qua). |
-| `POST` | `/api/bookings/online` | Customer | Khách đặt sân trực tuyến (Áp dụng Pessimistic Locking + Validate 5 Business Rules). |
+| `GET` | `/api/bookings/check-availability?date=YYYY-MM-DD` | Không | Kiểm tra ma trận lịch tất cả các sân trong ngày (danh sách slot trống/giữ tạm/đã đặt/đã qua). |
+| `POST` | `/api/bookings/online` | Customer | Khách đặt sân trực tuyến kèm tùy chọn dịch vụ (Pessimistic Locking + 5 Business Rules). |
 | `POST` | `/api/bookings/desk` | Admin, Staff | Nhân viên đặt hộ khách tại bàn lễ tân (hỗ trợ đánh dấu thanh toán ngay). |
+| `POST` | `/api/bookings` | Bearer Token | Tuyến đường thông minh tự điều phối sang `desk` (Admin/Staff) hoặc `online` (Customer). |
 | `GET` | `/api/bookings/my` | Customer | Lấy danh sách lịch sử vé đặt sân của khách hàng hiện tại. |
 | `GET` | `/api/bookings/:id` | Bearer Token | Chi tiết vé điện tử: Mã QR, thông tin sân, giờ đá, dịch vụ gọi thêm, tổng tiền. |
 | `PATCH` | `/api/bookings/:id/cancel` | Customer | Khách tự hủy đơn đặt sân (chỉ cho phép khi đơn còn ở trạng thái `pending`). |
+| `POST` | `/api/bookings/:id/extend` | Bearer Token | Gia hạn thêm giờ đá (+30p, +60p hoặc tùy chọn), tự kiểm tra xung đột và gợi ý sân trống. |
 | `GET` | `/api/bookings` | Admin, Staff | Danh sách toàn bộ đơn đặt hệ thống (phục vụ bộ lọc tìm kiếm & duyệt đơn). |
 | `PATCH` | `/api/bookings/:id/status` | Admin, Staff | Cập nhật trạng thái đơn (`pending` $\rightarrow$ `confirmed` / `cancelled` / `completed`). |
 | `PATCH` | `/api/bookings/:id/checkin` | Admin, Staff | Quét mã QR check-in tại quầy, chuyển trạng thái vé sang `checked_in` (Đang đá). |
-| `PATCH` | `/api/bookings/:id/payment` | Admin, Staff | Đánh dấu thanh toán vé (`unpaid` $\leftrightarrow$ `paid`). |
+| `PATCH` | `/api/bookings/:id/payment` | Admin, Staff | Đánh dấu thanh toán vé (`unpaid` $\leftrightarrow$ `paid` / `deposited`). |
 
 ---
 
 ### 4. Nhóm Dịch Vụ Đi Kèm (`/api/services`)
 | Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/services` | Không | Danh sách nước giải khát, thuê áo pitch, bóng số 5, v.v. |
+| `GET` | `/api/services` | Không | Danh sách dịch vụ 4 nhóm (`rental`, `fnb`, `medical`, `event`). |
+| `POST` | `/api/services` | Admin | Tạo mới mặt hàng tiện ích/dịch vụ. |
+| `PUT` | `/api/services/:id` | Admin, Staff | Cập nhật tên, đơn giá, danh mục, đơn vị tính của dịch vụ. |
+| `PATCH` | `/api/services/:id/toggle-status` | Admin, Staff | Bật/Tắt trạng thái đang bán (`is_active`). |
+| `DELETE` | `/api/services/:id` | Admin | Xóa dịch vụ. |
 | `POST` | `/api/services/order` | Bearer Token | Gọi thêm dịch vụ gắn trực tiếp vào mã vé (`booking_id`, `service_id`, `quantity`). |
 | `GET` | `/api/services/order/:bookingId` | Bearer Token | Xem danh sách các món dịch vụ đã gọi của 1 vé. |
+
+---
+
+### 5. Nhóm Sàn Ghép Trận (`/api/matchmaking`)
+| Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/matchmaking` | Tùy chọn | Lấy danh sách bài đăng ghép trận (`team_vs_team` / `need_players`), hỗ trợ lọc & bản đồ GPS. |
+| `POST` | `/api/matchmaking` | Bearer Token | Đăng tin tìm đối / tuyển quân (chọn loại sân 5/7/11, tọa độ Google Maps, SĐT/Zalo). |
+| `PATCH` | `/api/matchmaking/:id/close` | Bearer Token | Chủ bài hoặc Admin đánh dấu đã tìm thấy đối / đóng kèo. |
+| `DELETE` | `/api/matchmaking/:id` | Bearer Token | Chủ bài hoặc Admin xóa bài đăng. |
+
+---
+
+### 6. Nhóm Cấu Hình Thanh Toán & QR (`/api/payment-settings`)
+| Phương thức | Endpoint | Yêu cầu Auth | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/payment-settings` | Không | Lấy thông tin tài khoản thụ hưởng, ảnh QR tùy chỉnh (Base64) và mẫu cú pháp `content_template`. |
+| `PUT` | `/api/payment-settings` | Admin | Cập nhật cấu hình tài khoản, tải ảnh QR và tùy biến cú pháp chuyển khoản. |
 
 ---
 
@@ -97,7 +134,7 @@ Authorization: Bearer <jwt_token>
 ### 1. Kênh Đăng Ký (Subscription Channels)
 Khi Client (Web hoặc Mobile) mở màn hình đặt sân hoặc màn hình lễ tân của ngày `YYYY-MM-DD`:
 - **Phòng đăng ký**: `pitch_channel_{booking_date}` (ví dụ: `pitch_channel_2026-11-08`)
-- Khi Client đổi ngày trên thanh cuộn hoặc đóng màn hình, gửi event rời phòng: `leave_channel`.
+- Khi Client đổi ngày trên thanh cuộn hoặc đóng màn hình, gửi event rời phòng: `leave_date`.
 
 ### 2. Danh mục WebSocket Events
 
@@ -113,6 +150,7 @@ Khi Client (Web hoặc Mobile) mở màn hình đặt sân hoặc màn hình l�
 | Tên Event | Payload | Ý nghĩa |
 | :--- | :--- | :--- |
 | `slot_locked` | `{ "pitch_id": 1, "start_time": "17:30", "end_time": "18:30", "hold_until": 1731000000 }` | Đổi màu slot sang Vàng (Đang có người giữ chỗ). |
+| `slot_unlocked` | `{ "pitch_id": 1, "date": "2026-11-08", "start_time": "17:30", "end_time": "18:30", "reason": "expired" }` | Nhả slot về màu Xanh khi hết hạn TTL 5p, hủy chọn hoặc giảm thời lượng. |
 | `booking_created` | `{ "pitch_id": 1, "date": "2026-11-08", "start_time": "17:30", "end_time": "18:30", "booking_id": 88 }` | Đổi màu slot sang Đỏ (Đã có người đặt thành công). |
 | `booking_cancelled`| `{ "pitch_id": 1, "date": "2026-11-08", "start_time": "17:30", "end_time": "18:30" }` | Đổi màu slot sang Xanh (Slot đã trống trở lại). |
 | `check_in_success` | `{ "booking_id": 88, "status": "checked_in", "checked_in_at": "17:35:00" }` | Cập nhật trạng thái vé real-time trên app của khách khi quầy vừa quét mã QR. |

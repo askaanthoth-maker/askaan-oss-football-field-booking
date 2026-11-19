@@ -20,7 +20,7 @@ Dự án được triển khai theo mô hình Client - Server tập trung, đa n
 
 | Phân hệ / Module | Chi tiết kỹ thuật đã hiện thực | Vị trí mã nguồn |
 | :--- | :--- | :--- |
-| **Cơ sở dữ liệu (MySQL)** | 10 bảng quan hệ (`users`, `customers`, `pitches`, `pitch_images`, `pitch_reviews`, `bookings`, `booking_services`, `services`, `time_slot_rules`, `match_posts`). 4 composite indexes chống full table scan. Tự động seed tài khoản mặc định băm `bcrypt`. | [`backend/config/db.js`](file:///d:/vsXanh/football-field-booking/backend/config/db.js)<br>[`Guide/football_booking_db.sql`](file:///d:/vsXanh/football-field-booking/Guide/football_booking_db.sql) |
+| **Cơ sở dữ liệu (MySQL)** | 11 bảng quan hệ hoạt động (`users`, `customers`, `pitches`, `pitch_images`, `pitch_reviews`, `bookings`, `booking_services`, `services`, `time_slot_rules`, `match_posts`, `payment_settings`). Composite indexes chống full table scan. Tự động seed tài khoản mặc định băm `bcrypt`. | [`backend/config/db.js`](file:///d:/vsXanh/football-field-booking/backend/config/db.js)<br>[`backend/database/football_booking_db.sql`](file:///d:/vsXanh/football-field-booking/backend/database/football_booking_db.sql) |
 | **Xác thực đa vai trò (RBAC)** | Đăng nhập hợp nhất (Universal Login) bằng SĐT hoặc Username. Phân quyền chặt chẽ 3 vai trò: Admin, Staff, Customer. Cấp JWT token 7 ngày / 30 ngày. | [`backend/controllers/authController.js`](file:///d:/vsXanh/football-field-booking/backend/controllers/authController.js)<br>[`backend/middlewares/authMiddleware.js`](file:///d:/vsXanh/football-field-booking/backend/middlewares/authMiddleware.js) |
 | **Engine Đặt Sân & Khóa chống trùng** | Đảm bảo tuyệt đối 5 Business Rules (`BR-BOOKING-01` -> `05`). Chống Race Condition bằng MySQL Transaction + Pessimistic Lock (`FOR UPDATE`). | [`backend/controllers/bookingController.js`](file:///d:/vsXanh/football-field-booking/backend/controllers/bookingController.js) |
 | **Thuật toán tính giá động** | Tự động chia nhỏ khung giờ theo từng block 30 phút, áp hệ số 4 ca trong ngày và hệ số ngày cuối tuần Thứ 7, Chủ Nhật (`weekend_multiplier`). | [`backend/controllers/bookingController.js`](file:///d:/vsXanh/football-field-booking/backend/controllers/bookingController.js#L11-L56) |
@@ -34,16 +34,16 @@ Dự án được triển khai theo mô hình Client - Server tập trung, đa n
 
 ---
 
-### 2. Các điểm cần chuẩn hóa & xử lý dứt điểm (WIP / REFACTOR)
+### 2. Các điểm đã hoàn tất xử lý (Phase 18 – 21B) & Hạng mục còn lại (Phase 22)
 
-1. **Phân quyền Nhân viên trên Mobile:**
-   - Trên Mobile, logic hiển thị tab tại [`main_tab_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/main_tab_screen.dart#L27) kiểm tra cứng `role == 'admin'`. Khi tài khoản `staff` đăng nhập vào app, hệ thống đang bị xung đột điều hướng.
-2. **Cơ chế OTP Quên Mật Khẩu:**
-   - Đang sử dụng cơ chế lưu tạm RAM (`otpStore`) và trả `mock_otp` trực tiếp trong JSON response phục vụ demo đồ án. Cần chuẩn hóa giao diện hiển thị để trải nghiệm demo mượt mà, chuyên nghiệp.
-3. **Thanh toán chuyển khoản:**
-   - Hiện chỉ có nút bấm cập nhật trạng thái `unpaid` $\rightarrow$ `paid` trên Web/App của nhân viên. Chưa có thông tin mã QR tài khoản ngân hàng để khách hàng quét chuyển khoản trực tiếp.
-4. **Hồ sơ cá nhân (Profile):**
-   - Hiện tại trang Profile trên Web & Mobile đang ở chế độ xem tĩnh, cần bổ sung chức năng đổi mật khẩu chủ động trong phiên đăng nhập.
+1. **Phân quyền Nhân viên trên Mobile (`[DONE]` — Phase 18):** Đã bổ sung màn hình [`staff_notice_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/staff_notice_screen.dart) hướng dẫn tài khoản `staff` dùng Web Staff Dashboard.
+2. **Cơ chế OTP Quên Mật Khẩu (`[DONE]` — Phase 18):** Đã hoàn thiện hộp Mock OTP 6 số kèm nút điền nhanh trên Web & Mobile.
+3. **Thanh toán chuyển khoản & Cấu hình QR (`[DONE]` — Phase 18 & 21B):** Đã tích hợp `VietQRModal.jsx`, bảng `payment_settings`, Tab 8 Admin cấu hình tài khoản/upload QR Base64 và chuẩn hóa nhãn "Chuyển Khoản".
+4. **Đổi mật khẩu chủ động (`[DONE]` — Phase 19):** Đã có `POST /api/auth/change-password` và giao diện đổi mật khẩu trên Web & Mobile.
+5. **Hạng mục còn lại trước bàn giao (Phase 22):**
+   - Đóng gói Docker Compose (`docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`).
+   - Biên dịch Android Release APK (`app-release.apk`) và xác nhận có cần cài thêm package camera phần cứng `mobile_scanner` cho `admin_qr_scanner_screen.dart` hay không.
+   - Soạn kịch bản demo bàn giao `docs/05-demo-and-handover-script.md`.
 
 ---
 

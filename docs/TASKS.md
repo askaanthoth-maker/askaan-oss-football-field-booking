@@ -1,9 +1,10 @@
 # Master Project Roadmap & Task Execution Matrix (`TASKS.md`)
 > **Hệ Thống Đặt Sân Bóng Đá Đa Nền Tảng (Football Field Booking System)**  
 > **Quản trị viên**: Master Orchestrator Agent (Tech Lead & Project Director)  
-> **Cập nhật lần cuối**: 16/11/2026 | **Trạng thái**: Đã hoàn tất Phase 18 - 21B [DONE], Sẵn sàng cho Phase 22 (Đóng gói Release & Bàn giao)
+> **Cập nhật lần cuối**: 19/11/2026 | **Trạng thái**: Đã hoàn tất Phase 18 - 21B & UI 3.0 Swiss (Web/Mobile), Sẵn sàng cho Phase 22 (Đóng gói Release & Bàn giao)
 > 
-> 📁 **Tài liệu tham chiếu kiến trúc & lộ trình hoàn thiện mới:**
+> 📁 **Tài liệu tham chiếu kiến trúc, tri thức & lộ trình hoàn thiện:**
+> - [project-knowledge/README.md](file:///d:/vsXanh/football-field-booking/project-knowledge/README.md): Kho tri thức tổng hợp Single-Source-of-Truth (Inventory, Backlog, Progress)
 > - [docs/00-system-features-catalog.md](file:///d:/vsXanh/football-field-booking/docs/00-system-features-catalog.md): Danh mục toàn bộ chức năng hệ thống từ Web đến Mobile App
 > - [docs/01-current-state-and-mvp.md](file:///d:/vsXanh/football-field-booking/docs/01-current-state-and-mvp.md): Hiện trạng & Phạm vi MVP bàn giao
 > - [docs/02-architecture.md](file:///d:/vsXanh/football-field-booking/docs/02-architecture.md): Kiến trúc hệ thống & Lược đồ CSDL chuẩn hóa
@@ -295,7 +296,7 @@
 
 | Mã Task | Tên Đầu Việc | Agent Phụ Trách | Trạng Thái | Mô Tả Nghiệp Vụ & Cách Thực Hiện Dễ Hiểu |
 | :--- | :--- | :--- | :--- | :--- |
-| `TASK-P20-01` | **Mobile App Flutter: Tích hợp Camera QR Scanner Check-in cho Admin (`admin_bookings_screen.dart`)** | `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Cài đặt package quét mã qua camera (`mobile_scanner`).<br>2. Thêm icon Camera trên thanh AppBar màn hình Quản lý đơn của Admin.<br>3. Khi quét trúng chuỗi `BOOKING_<ID>`, tự động hiển thị popup xác nhận đón khách vào sân và gọi API check-in đổi vé sang "Đang đá". |
+| `TASK-P20-01` | **Mobile App Flutter: Tích hợp Trạm Quét Mã QR Check-in cho Admin (`admin_qr_scanner_screen.dart`)** | `[@mobile]` | `[PARTIAL]` | **Nghiệp vụ hiện trạng:**<br>1. Đã xây dựng màn hình `admin_qr_scanner_screen.dart` với khung ngắm tia laser, ô nhập mã vé thủ công `BOOKING_<ID>` và danh sách đơn `confirmed` bấm check-in nhanh.<br>2. *Lưu ý đồng bộ (19/11/2026):* Chưa cài package camera phần cứng `mobile_scanner` trong `mobile_app/pubspec.yaml` (cần chốt giữ chế độ hiện tại hay tích hợp camera thật trước khi build APK). |
 | `TASK-P20-02` | **Web & Mobile: Tinh chỉnh giao diện, khử lỗi Overflow & Đồng bộ màu sắc** | `[@frontend]` `[@mobile]` | `[DONE]` | **Nghiệp vụ chi tiết:**<br>1. Rà soát toàn bộ các màn hình trên máy ảo Android và các kích cỡ màn hình Web.<br>2. Khử triệt để các cảnh báo RenderFlex overflow (nếu có).<br>3. Đồng bộ bảng màu trạng thái đơn: Chờ duyệt (Cam), Đã duyệt (Xanh ngọc), Đang đá (Cyan), Hoàn tất (Xanh lá), Đã hủy (Đỏ mờ). |
 
 ---

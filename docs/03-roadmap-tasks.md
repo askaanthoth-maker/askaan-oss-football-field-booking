@@ -32,7 +32,7 @@ gantt
     TASK-S4B-03 Tab quản trị Ghép trận trên Admin Dashboard :done, s4b_3, after s4b_2, 1d
     TASK-S4B-04 Sửa lỗi nút Xóa Bài & Phân quyền chủ bài   :done, s4b_4, after s4b_3, 1d
     section Sprint 5: Packaging & Handover Release
-    TASK-S5-01 Đóng gói Docker Compose Backend & Web        :active, s5_1, after s4b_4, 1d
+    TASK-S5-01 Đóng gói Docker Compose Backend & Web        :        s5_1, after s4b_4, 1d
     TASK-S5-02 Đóng gói Android APK Release                 :        s5_2, after s5_1, 1d
     TASK-S5-03 Soạn kịch bản Demo Bàn Giao                  :        s5_3, after s5_2, 1d
 ```
@@ -51,8 +51,8 @@ gantt
   - Mobile: [`mobile_app/lib/screens/ticket_detail_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/ticket_detail_screen.dart).
   - Backend/Config: Bổ sung biến môi trường cấu hình ngân hàng vào `.env` (`VIETQR_BANK_ID`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`).
 - **Tiêu chí nghiệm thu (Acceptance Criteria):**
-  - [ ] Vé có trạng thái `unpaid` hoặc `deposited` hiển thị nút bấm/hộp "Chuyển khoản VietQR".
-  - [ ] Quét mã bằng ứng dụng ngân hàng bất kỳ (App MB, Vietcombank, Momo...) tự động điền đúng STK, Tên chủ sân, Số tiền và cú pháp `BOOKING <ID>`.
+  - [x] Vé có trạng thái `unpaid` hoặc `deposited` hiển thị nút bấm/hộp "Chuyển khoản".
+  - [x] Quét mã bằng ứng dụng ngân hàng bất kỳ (App MB, Vietcombank, Momo...) tự động điền đúng STK, Tên chủ sân, Số tiền và cú pháp `BOOKING <ID>`.
 
 ---
 
@@ -62,9 +62,9 @@ gantt
 - **Các file cần can thiệp:**
   - Mobile: [`mobile_app/lib/screens/login_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/login_screen.dart), [`mobile_app/lib/screens/main_tab_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/main_tab_screen.dart).
 - **Tiêu chí nghiệm thu (Acceptance Criteria):**
-  - [ ] Khi tài khoản role `staff` đăng nhập trên Mobile, hiển thị màn hình thông báo chuyên nghiệp: *"Tài khoản Nhân viên Lễ tân chuyên trách vận hành trên Bàn Lễ Tân Web Staff Dashboard. Vui lòng mở trình duyệt máy tính để thao tác."* kèm nút Đăng xuất.
-  - [ ] Tài khoản role `admin` tiếp tục mở khóa tab Quản trị và Quản lý đơn trên Mobile bình thường.
-  - [ ] Tài khoản role `customer` sử dụng đầy đủ các tab Khách hàng.
+  - [x] Khi tài khoản role `staff` đăng nhập trên Mobile, hiển thị màn hình thông báo chuyên nghiệp: *"Tài khoản Nhân viên Lễ tân chuyên trách vận hành trên Bàn Lễ Tân Web Staff Dashboard. Vui lòng mở trình duyệt máy tính để thao tác."* kèm nút Đăng xuất.
+  - [x] Tài khoản role `admin` tiếp tục mở khóa tab Quản trị và Quản lý đơn trên Mobile bình thường.
+  - [x] Tài khoản role `customer` sử dụng đầy đủ các tab Khách hàng.
 
 ---
 
@@ -75,8 +75,8 @@ gantt
   - Web: [`frontend/src/components/ForgotPasswordModal.jsx`](file:///d:/vsXanh/football-field-booking/frontend/src/components/ForgotPasswordModal.jsx).
   - Mobile: [`mobile_app/lib/screens/forgot_password_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/forgot_password_screen.dart).
 - **Tiêu chí nghiệm thu (Acceptance Criteria):**
-  - [ ] Khi bấm "Gửi mã OTP", hộp thông báo xuất hiện rõ ràng với mã 6 số kèm nút bấm 1-chạm "Điền Nhanh Mã Demo".
-  - [ ] Nhập mật khẩu mới thành công, tự động quay về form đăng nhập và thông báo toast thành công.
+  - [x] Khi bấm "Gửi mã OTP", hộp thông báo xuất hiện rõ ràng với mã 6 số kèm nút bấm 1-chạm "Điền Nhanh Mã Demo".
+  - [x] Nhập mật khẩu mới thành công, tự động quay về form đăng nhập và thông báo toast thành công.
 
 ---
 
@@ -117,8 +117,8 @@ gantt
   - Mobile: [`mobile_app/pubspec.yaml`](file:///d:/vsXanh/football-field-booking/mobile_app/pubspec.yaml), [`mobile_app/lib/screens/admin_qr_scanner_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/admin_qr_scanner_screen.dart), [`mobile_app/lib/screens/admin_bookings_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/admin_bookings_screen.dart), [`mobile_app/lib/screens/admin_dashboard_screen.dart`](file:///d:/vsXanh/football-field-booking/mobile_app/lib/screens/admin_dashboard_screen.dart).
 - **Tiêu chí nghiệm thu (Acceptance Criteria):**
   - [x] Trên thanh AppBar của màn hình Quản lý đơn Mobile, bổ sung nút icon Camera `Icons.qr_code_scanner`.
-  - [x] Quét trúng mã `BOOKING_<ID>` trên màn hình khách, tự động hiển thị hộp thoại xác nhận check-in đón khách.
-  - [x] Bấm xác nhận: Gọi API check-in, đổi trạng thái vé sang "Đang đá" tức thì.
+  - [x] Có màn hình `admin_qr_scanner_screen.dart` nhập mã `BOOKING_<ID>` và chọn đơn `confirmed` check-in đổi trạng thái sang "Đang đá" tức thì.
+  - [ ] *(Cần chốt — `[PARTIAL]`)* Tích hợp package camera phần cứng `mobile_scanner` vào `mobile_app/pubspec.yaml` (hiện đang dùng khung laser mô phỏng + nhập mã/chọn đơn).
 
 ---
 
