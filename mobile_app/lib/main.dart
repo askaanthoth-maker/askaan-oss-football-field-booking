@@ -34,7 +34,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => BookingProvider()),
       ],
       child: MaterialApp(
-        title: 'Đặt Sân Bóng Đá',
+        title: 'Uniland Booking',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

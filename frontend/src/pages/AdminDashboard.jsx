@@ -4,6 +4,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import Navbar from '../components/Navbar';
 import WeekStrip from '../components/WeekStrip';
 import ExtendBookingModal from '../components/ExtendBookingModal';
+import RescheduleBookingModal from '../components/RescheduleBookingModal';
+import AdminRevenueDetailPanel from '../components/AdminRevenueDetailPanel';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -46,19 +48,73 @@ function AdminDashboard() {
     booking: null
   });
 
+  // Modal chuyển đổi giờ / sân đã đặt kèm ưu đãi & thông báo (ST-34)
+  const [rescheduleModal, setRescheduleModal] = useState({
+    isOpen: false,
+    booking: null
+  });
+
   // State chỉnh sửa hệ số khung giờ (Ngày thường & Cuối tuần T7/CN)
   const [editingRule, setEditingRule] = useState(null);
   const [ruleForm, setRuleForm] = useState({ price_multiplier: 1.0, weekend_multiplier: 1.0, note: '' });
 
-  // State thêm / sửa sân (hỗ trợ chọn file từ máy tính)
+  // State thêm / sửa sân (hỗ trợ chọn file từ máy tính + 4 thông số kỹ thuật ST-25 + Sân Gộp ST-32)
   const [editingPitch, setEditingPitch] = useState(null);
   const [pitchForm, setPitchForm] = useState({
     name: '',
     type: 'Sân 5',
-    price_default: 250000
+    price_default: 250000,
+    spec_size: '',
+    spec_grass: '',
+    spec_lighting: '',
+    spec_netting: '',
+    is_composite: false,
+    linked_pitch_ids: []
   });
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+
+  // Địa chỉ cụm sân & Link Google Maps (ST-25)
+  const [venueForm, setVenueForm] = useState({
+    venue_name: 'Uniland Sport Park',
+    address: '',
+    google_maps_url: ''
+  });
+  const [venueSaving, setVenueSaving] = useState(false);
+
+  const fetchVenueInfo = async () => {
+    try {
+      const res = await axiosClient.get('/pitches/venue-info');
+      if (res.data?.success && res.data.data) {
+        setVenueForm({
+          venue_name: res.data.data.venue_name || 'Uniland Sport Park',
+          address: res.data.data.address || '',
+          google_maps_url: res.data.data.google_maps_url || ''
+        });
+      }
+    } catch (err) {
+      console.error('Lỗi tải địa chỉ cụm sân:', err);
+    }
+  };
+
+  const handleSaveVenueInfo = async (e) => {
+    e.preventDefault();
+    try {
+      setVenueSaving(true);
+      const res = await axiosClient.put('/pitches/venue-info', venueForm);
+      if (res.data?.success) {
+        await showAlert({ title: 'Thành công', message: res.data.message, type: 'success' });
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Lỗi lưu địa chỉ',
+        message: err.response?.data?.message || 'Không thể lưu địa chỉ sân.',
+        type: 'danger'
+      });
+    } finally {
+      setVenueSaving(false);
+    }
+  };
 
   // State quản lý đánh giá & góp ý (Review Management)
   const [reviewsList, setReviewsList] = useState([]);
@@ -103,6 +159,79 @@ function AdminDashboard() {
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerFilterStatus, setCustomerFilterStatus] = useState('all');
   const [customerFilterTier, setCustomerFilterTier] = useState('all');
+
+  // Cấu hình quy tắc Hội viên 4 bậc (ST-31: Chi tiêu lên hạng, Chỉ tiêu giữ hạng, Thời hạn & % giảm giá)
+  const [membershipTiers, setMembershipTiers] = useState([
+    { tier_key: 'standard', display_name: 'Thành viên Thường', min_matches: 0, min_spend: 0, retain_spend: 0, duration_days: 0, discount_percent: 0, sort_order: 1 },
+    { tier_key: 'silver', display_name: 'Hội viên Bạc', min_matches: 5, min_spend: 1500000, retain_spend: 1000000, duration_days: 90, discount_percent: 5, sort_order: 2 },
+    { tier_key: 'gold', display_name: 'Hội viên Vàng', min_matches: 15, min_spend: 4000000, retain_spend: 2500000, duration_days: 90, discount_percent: 10, sort_order: 3 },
+    { tier_key: 'vip', display_name: 'Hội viên VIP', min_matches: 30, min_spend: 8000000, retain_spend: 5000000, duration_days: 90, discount_percent: 15, sort_order: 4 }
+  ]);
+  const [tiersSaving, setTiersSaving] = useState(false);
+  const [tiersRecalculating, setTiersRecalculating] = useState(false);
+
+  const fetchMembershipTiers = async () => {
+    try {
+      const res = await axiosClient.get('/auth/membership-tiers');
+      if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length === 4) {
+        setMembershipTiers(res.data.data);
+      }
+    } catch (err) {
+      console.error('Lỗi tải cấu hình hạng hội viên:', err);
+    }
+  };
+
+  const handleTierFieldChange = (tierKey, field, value) => {
+    setMembershipTiers(prev =>
+      prev.map(t => (t.tier_key === tierKey ? { ...t, [field]: value } : t))
+    );
+  };
+
+  const handleSaveMembershipTiers = async () => {
+    try {
+      setTiersSaving(true);
+      const res = await axiosClient.put('/auth/membership-tiers', { tiers: membershipTiers });
+      if (res.data?.success) {
+        if (Array.isArray(res.data.data)) setMembershipTiers(res.data.data);
+        await showAlert({ title: 'Đã lưu cấu hình', message: res.data.message, type: 'success' });
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Cấu hình chưa hợp lệ',
+        message: err.response?.data?.message || 'Không thể lưu cấu hình hạng hội viên.',
+        type: 'danger'
+      });
+    } finally {
+      setTiersSaving(false);
+    }
+  };
+
+  const handleRecalculateMemberships = async () => {
+    const ok = await confirm({
+      title: 'Đồng bộ thăng hạng khách hàng',
+      message: 'Hệ thống sẽ quét số trận đã đá của toàn bộ khách hàng và tự động thăng hạng cho những khách đạt mốc mới (không hạ hạng của khách đã được Admin gán ưu tiên). Tiếp tục?',
+      type: 'info',
+      confirmText: 'Đồng bộ ngay'
+    });
+    if (!ok) return;
+
+    try {
+      setTiersRecalculating(true);
+      const res = await axiosClient.post('/auth/membership-tiers/recalculate');
+      if (res.data?.success) {
+        await showAlert({ title: 'Hoàn tất đồng bộ', message: res.data.message, type: 'success' });
+        fetchCustomers();
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Lỗi đồng bộ hạng',
+        message: err.response?.data?.message || 'Không thể đồng bộ hạng khách hàng.',
+        type: 'danger'
+      });
+    } finally {
+      setTiersRecalculating(false);
+    }
+  };
 
   const fetchCustomers = async () => {
     try {
@@ -698,22 +827,73 @@ function AdminDashboard() {
     }
   };
 
-  // Xử lý chọn file ảnh từ máy
+  // Xử lý chọn file ảnh từ máy (tự nén Canvas <= 1200px JPEG 0.82 chống lỗi MySQL ECONNRESET — ST-33)
   const handleFileChange = (e) => {
     const file = e.target.files[0];
-    if (file) {
+    if (!file) return;
+
+    const previewUrl = URL.createObjectURL(file);
+    setImagePreview(previewUrl);
+
+    if (!file.type.startsWith('image/') || file.size <= 350 * 1024) {
       setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
+      return;
     }
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const MAX_DIM = 1200;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          if (width >= height) {
+            height = Math.round((height * MAX_DIM) / width);
+            width = MAX_DIM;
+          } else {
+            width = Math.round((width * MAX_DIM) / height);
+            height = MAX_DIM;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              const compressedName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+              const compressedFile = new File([blob], compressedName, { type: 'image/jpeg' });
+              setImageFile(compressedFile);
+            } else {
+              setImageFile(file);
+            }
+          },
+          'image/jpeg',
+          0.82
+        );
+      } catch (_) {
+        setImageFile(file);
+      }
+    };
+    img.onerror = () => setImageFile(file);
+    img.src = previewUrl;
   };
 
   // Bắt đầu sửa sân bóng
   const handleEditPitch = (pitch) => {
+    const linkedIds = Array.isArray(pitch.linked_pitch_ids) ? pitch.linked_pitch_ids.map(Number) : [];
     setEditingPitch(pitch);
     setPitchForm({
       name: pitch.name,
       type: pitch.type,
-      price_default: pitch.price_default
+      price_default: pitch.price_default,
+      spec_size: pitch.spec_size || '',
+      spec_grass: pitch.spec_grass || '',
+      spec_lighting: pitch.spec_lighting || '',
+      spec_netting: pitch.spec_netting || '',
+      is_composite: linkedIds.length > 0,
+      linked_pitch_ids: linkedIds
     });
     setImageFile(null);
     setImagePreview(pitch.avatar_url || null);
@@ -731,20 +911,50 @@ function AdminDashboard() {
     setPitchForm({
       name: '',
       type: 'Sân 5',
-      price_default: 250000
+      price_default: 250000,
+      spec_size: '',
+      spec_grass: '',
+      spec_lighting: '',
+      spec_netting: '',
+      is_composite: false,
+      linked_pitch_ids: []
     });
     setImageFile(null);
     setImagePreview(null);
   };
 
+  const handleToggleLinkedPitch = (childId) => {
+    const numId = Number(childId);
+    setPitchForm(prev => {
+      const exists = prev.linked_pitch_ids.includes(numId);
+      const next = exists
+        ? prev.linked_pitch_ids.filter(id => id !== numId)
+        : [...prev.linked_pitch_ids, numId];
+      return { ...prev, linked_pitch_ids: next };
+    });
+  };
+
   // Thêm hoặc cập nhật sân bóng dạng FormData (multipart/form-data)
   const handleSubmitPitch = async (e) => {
     e.preventDefault();
+    if (pitchForm.is_composite && pitchForm.linked_pitch_ids.length < 2) {
+      await showAlert({
+        title: 'Chưa đủ sân thành phần',
+        message: 'Mô hình Sân Gộp yêu cầu tích chọn tối thiểu 2 sân đơn thành phần.',
+        type: 'warning'
+      });
+      return;
+    }
     try {
       const formData = new FormData();
       formData.append('name', pitchForm.name);
       formData.append('type', pitchForm.type);
       formData.append('price_default', pitchForm.price_default);
+      formData.append('spec_size', pitchForm.spec_size || '');
+      formData.append('spec_grass', pitchForm.spec_grass || '');
+      formData.append('spec_lighting', pitchForm.spec_lighting || '');
+      formData.append('spec_netting', pitchForm.spec_netting || '');
+      formData.append('linked_pitch_ids', JSON.stringify(pitchForm.is_composite ? pitchForm.linked_pitch_ids : []));
       if (imageFile) {
         formData.append('avatar', imageFile);
       }
@@ -1184,7 +1394,7 @@ function AdminDashboard() {
   // CẤU HÌNH THANH TOÁN & MÃ QR (PAYMENT SETTINGS)
   // ==========================================
   const [paymentForm, setPaymentForm] = useState({
-    account_name: 'SAN BONG DA ASKAAN',
+    account_name: 'UNILAND SPORT PARK',
     account_number: '0987654321',
     bank_code: 'MB',
     qr_image_url: '',
@@ -1294,7 +1504,10 @@ function AdminDashboard() {
           <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
             📊 Tổng Quan
           </button>
-          <button className={`tab-btn ${activeTab === 'pitches' ? 'active' : ''}`} onClick={() => setActiveTab('pitches')}>
+          <button className={`tab-btn ${activeTab === 'revenue' ? 'active' : ''}`} onClick={() => setActiveTab('revenue')}>
+            💰 Doanh Thu
+          </button>
+          <button className={`tab-btn ${activeTab === 'pitches' ? 'active' : ''}`} onClick={() => { setActiveTab('pitches'); fetchVenueInfo(); }}>
             ⚽ Quản Lý Sân ({pitches.length})
           </button>
           <button className={`tab-btn ${activeTab === 'timerules' ? 'active' : ''}`} onClick={() => setActiveTab('timerules')}>
@@ -1303,7 +1516,7 @@ function AdminDashboard() {
           <button className={`tab-btn ${activeTab === 'staff' ? 'active' : ''}`} onClick={() => setActiveTab('staff')}>
             👤 Quản Lý Nhân Viên ({staffList.length})
           </button>
-          <button className={`tab-btn ${activeTab === 'customers' ? 'active' : ''}`} onClick={() => { setActiveTab('customers'); fetchCustomers(); }}>
+          <button className={`tab-btn ${activeTab === 'customers' ? 'active' : ''}`} onClick={() => { setActiveTab('customers'); fetchCustomers(); fetchMembershipTiers(); }}>
             👥 Khách Hàng ({customersList.length})
           </button>
           <button className={`tab-btn ${activeTab === 'services' ? 'active' : ''}`} onClick={() => setActiveTab('services')}>
@@ -1496,6 +1709,23 @@ function AdminDashboard() {
                   <div>
                     <div className="stat-label">Doanh Thu ({revenueFilterMode === 'today' ? 'Hôm Nay' : revenueFilterMode === 'all' ? 'Toàn Bộ' : 'Kỳ Chọn'})</div>
                     <div className="stat-num" style={{ color: '#059669' }}>{filteredRevenueStats.revenue.toLocaleString('vi-VN')} đ</div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('revenue')}
+                      style={{
+                        marginTop: '4px',
+                        padding: 0,
+                        border: 'none',
+                        background: 'none',
+                        color: '#047857',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline'
+                      }}
+                    >
+                      Xem chi tiết doanh thu &rarr;
+                    </button>
                   </div>
                 </div>
 
@@ -1928,6 +2158,26 @@ function AdminDashboard() {
                                   🏃 Vào sân
                                 </button>
                               )}
+                              {(b.status === 'pending' || b.status === 'confirmed') && (
+                                <button
+                                  type="button"
+                                  style={{
+                                    padding: '4px 8px',
+                                    fontSize: '11px',
+                                    whiteSpace: 'nowrap',
+                                    backgroundColor: '#2563eb',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer'
+                                  }}
+                                  onClick={() => setRescheduleModal({ isOpen: true, booking: b })}
+                                  title="Chuyển đổi khung giờ/sân & gửi thông báo ưu đãi cho khách"
+                                >
+                                  🔄 Đổi Giờ
+                                </button>
+                              )}
                               {b.status === 'checked_in' && (
                                 <>
                                   <button
@@ -1991,9 +2241,76 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 2: PITCHES (CÓ CHỨC NĂNG UPLOAD ẢNH TỪ MÁY TÍNH) */}
+        {/* TAB 1B: CHI TIẾT DOANH THU (ST-37) */}
+        {activeTab === 'revenue' && (
+          <AdminRevenueDetailPanel allBookings={allBookings} pitches={pitches} />
+        )}
+
+        {/* TAB 2: PITCHES (CÓ CHỨC NĂNG UPLOAD ẢNH TỪ MÁY TÍNH + ĐỊA CHỈ SÂN & THÔNG SỐ KỸ THUẬT ST-25) */}
         {activeTab === 'pitches' && (
           <div>
+            {/* PANEL CẤU HÌNH ĐỊA CHỈ CỤM SÂN & LINK GOOGLE MAPS */}
+            <div className="panel-card" style={{ marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <h3 className="panel-title" style={{ margin: 0 }}>📍 Địa Chỉ Cụm Sân & Link Google Maps</h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748b' }}>
+                    Hiển thị công khai trên Trang chủ & Chi tiết sân của cả Web và Mobile App để khách dễ dàng tìm đường đến sân.
+                  </p>
+                </div>
+                {venueForm.google_maps_url && (
+                  <a
+                    href={venueForm.google_maps_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      color: '#059669',
+                      textDecoration: 'none',
+                      padding: '6px 12px',
+                      border: '1px solid #a7f3d0',
+                      borderRadius: '4px',
+                      background: '#ecfdf5'
+                    }}
+                  >
+                    🗺️ Mở kiểm tra Google Maps →
+                  </a>
+                )}
+              </div>
+              <form onSubmit={handleSaveVenueInfo} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', alignItems: 'end' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Địa chỉ hiển thị (Text):</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: 98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng"
+                    value={venueForm.address}
+                    onChange={(e) => setVenueForm({ ...venueForm, address: e.target.value })}
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Link Google Maps:</label>
+                  <input
+                    type="url"
+                    placeholder="https://maps.app.goo.gl/... hoặc https://www.google.com/maps?q=..."
+                    value={venueForm.google_maps_url}
+                    onChange={(e) => setVenueForm({ ...venueForm, google_maps_url: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <button
+                    type="submit"
+                    disabled={venueSaving}
+                    className="btn-action-primary"
+                    style={{ width: '100%', padding: '10px 16px' }}
+                  >
+                    {venueSaving ? 'Đang lưu...' : '💾 Lưu Địa Chỉ & Link Maps'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
             <div className="panel-card">
               <h3 className="panel-title" style={{ marginBottom: '14px' }}>⚽ Danh Sách Sân Bóng</h3>
               <div className="pitches-cards-grid">
@@ -2020,6 +2337,20 @@ function AdminDashboard() {
                         </div>
 
                         <h4 style={{ margin: '8px 0 6px 0', fontSize: '16px' }}>{p.name}</h4>
+                        {p.is_composite && Array.isArray(p.linked_pitch_names) && p.linked_pitch_names.length > 0 && (
+                          <div style={{
+                            marginBottom: '6px',
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            background: '#eff6ff',
+                            border: '1px solid #bfdbfe',
+                            color: '#1d4ed8',
+                            fontSize: '11px',
+                            fontWeight: '700'
+                          }}>
+                            🔗 Sân gộp từ: {p.linked_pitch_names.join(' + ')}
+                          </div>
+                        )}
                         <div style={{ color: '#059669', fontWeight: 'bold' }}>{Number(p.price_default).toLocaleString('vi-VN')} đ / giờ</div>
 
                         <div style={{ display: 'flex', gap: '6px', marginTop: '14px', flexWrap: 'wrap' }}>
@@ -2157,6 +2488,135 @@ function AdminDashboard() {
                     value={pitchForm.price_default}
                     onChange={(e) => setPitchForm({ ...pitchForm, price_default: e.target.value })}
                   />
+                </div>
+
+                {/* CẤU HÌNH MÔ HÌNH SÂN GỘP / LIÊN KẾT 2 CHIỀU (ST-32) */}
+                {(() => {
+                  const isCurrentChildOfOther = editingPitch && Array.isArray(editingPitch.parent_pitch_ids) && editingPitch.parent_pitch_ids.length > 0;
+                  const eligibleSinglePitches = pitches.filter(
+                    p => !p.is_composite && (!editingPitch || Number(p.id) !== Number(editingPitch.id))
+                  );
+                  return (
+                    <div style={{
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: '6px',
+                      padding: '12px',
+                      marginBottom: '14px'
+                    }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: isCurrentChildOfOther ? 'not-allowed' : 'pointer', fontWeight: '800', fontSize: '13px', color: '#1e3a8a', margin: 0 }}>
+                        <input
+                          type="checkbox"
+                          disabled={isCurrentChildOfOther}
+                          checked={pitchForm.is_composite}
+                          onChange={(e) => setPitchForm(prev => ({
+                            ...prev,
+                            is_composite: e.target.checked,
+                            linked_pitch_ids: e.target.checked ? prev.linked_pitch_ids : []
+                          }))}
+                          style={{ width: '16px', height: '16px' }}
+                        />
+                        <span>🔗 Đây là mô hình Sân Gộp (VD: Gộp 3 sân 5 thành 1 sân 7)</span>
+                      </label>
+                      {isCurrentChildOfOther && (
+                        <div style={{ fontSize: '11px', color: '#b45309', marginTop: '6px' }}>
+                          Sân này đang là sân thành phần của một sân gộp khác nên không thể chuyển thành sân gộp.
+                        </div>
+                      )}
+                      {pitchForm.is_composite && !isCurrentChildOfOther && (
+                        <div style={{ marginTop: '10px' }}>
+                          <div style={{ fontSize: '11px', color: '#1e40af', marginBottom: '8px' }}>
+                            Tích chọn tối thiểu <b>2 sân đơn</b> liên kết (khi đặt sân gộp sẽ tự khóa tất cả sân con, và ngược lại):
+                          </div>
+                          {eligibleSinglePitches.length < 2 ? (
+                            <div style={{ fontSize: '12px', color: '#dc2626', fontWeight: '600' }}>
+                              Cần có ít nhất 2 sân đơn trên hệ thống để tạo Sân Gộp.
+                            </div>
+                          ) : (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '6px' }}>
+                              {eligibleSinglePitches.map(sp => {
+                                const checked = pitchForm.linked_pitch_ids.includes(Number(sp.id));
+                                return (
+                                  <label
+                                    key={sp.id}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '6px',
+                                      padding: '6px 8px',
+                                      borderRadius: '4px',
+                                      background: checked ? '#dbeafe' : '#ffffff',
+                                      border: `1px solid ${checked ? '#3b82f6' : '#cbd5e1'}`,
+                                      fontSize: '12px',
+                                      fontWeight: checked ? '700' : '500',
+                                      color: '#0f172a',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => handleToggleLinkedPitch(sp.id)}
+                                    />
+                                    <span>{sp.name} ({sp.type})</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 4 Ô CẤU HÌNH THÔNG SỐ KỸ THUẬT RIÊNG CỦA SÂN (ST-25) */}
+                <div style={{
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '6px',
+                  padding: '12px',
+                  marginBottom: '14px'
+                }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', marginBottom: '10px', textTransform: 'uppercase' }}>
+                    ⚙️ Thông Số Kỹ Thuật Sân (Hiển thị trên Chi Tiết Sân Web & App)
+                  </div>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label style={{ fontSize: '12px' }}>Kích thước thi đấu:</label>
+                    <input
+                      type="text"
+                      placeholder={pitchForm.type?.includes('7') ? 'VD: 50m x 30m' : 'VD: 40m x 20m'}
+                      value={pitchForm.spec_size}
+                      onChange={(e) => setPitchForm({ ...pitchForm, spec_size: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label style={{ fontSize: '12px' }}>Chất lượng mặt cỏ:</label>
+                    <input
+                      type="text"
+                      placeholder="VD: 100% Cỏ FIFA Pro sợi đệm 50mm"
+                      value={pitchForm.spec_grass}
+                      onChange={(e) => setPitchForm({ ...pitchForm, spec_grass: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label style={{ fontSize: '12px' }}>Hệ thống chiếu sáng:</label>
+                    <input
+                      type="text"
+                      placeholder="VD: Dàn LED 500 Lux chống chói ban đêm"
+                      value={pitchForm.spec_lighting}
+                      onChange={(e) => setPitchForm({ ...pitchForm, spec_lighting: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: '12px' }}>Lưới chắn bóng:</label>
+                    <input
+                      type="text"
+                      placeholder="VD: Lưới PE 4mm bao quanh toàn sân cao 8m"
+                      value={pitchForm.spec_netting}
+                      onChange={(e) => setPitchForm({ ...pitchForm, spec_netting: e.target.value })}
+                    />
+                  </div>
                 </div>
 
                 {/* INPUT CHỌN FILE ẢNH TỪ MÁY */}
@@ -3453,7 +3913,7 @@ function AdminDashboard() {
                       type="text"
                       value={paymentForm.account_name}
                       onChange={(e) => setPaymentForm({ ...paymentForm, account_name: e.target.value })}
-                      placeholder="VD: SAN BONG DA ASKAAN hoặc NGUYEN VAN A"
+                      placeholder="VD: UNILAND SPORT PARK hoặc NGUYEN VAN A"
                       required
                       style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', textTransform: 'uppercase' }}
                     />
@@ -3638,7 +4098,7 @@ function AdminDashboard() {
                   <div style={{ textAlign: 'center', marginBottom: '14px' }}>
                     <div style={{ display: 'inline-block', padding: '10px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
                       <img
-                        src={paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? paymentForm.qr_image_url.trim() : `https://img.vietqr.io/image/${paymentForm.bank_code || 'MB'}-${paymentForm.account_number || '0987654321'}-compact2.png?amount=350000&addInfo=${encodeURIComponent((paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105'))}&accountName=${encodeURIComponent(paymentForm.account_name || 'SAN BONG DA ASKAAN')}`}
+                        src={paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? paymentForm.qr_image_url.trim() : `https://img.vietqr.io/image/${paymentForm.bank_code || 'MB'}-${paymentForm.account_number || '0987654321'}-compact2.png?amount=350000&addInfo=${encodeURIComponent((paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105'))}&accountName=${encodeURIComponent(paymentForm.account_name || 'UNILAND SPORT PARK')}`}
                         alt="QR Preview"
                         style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '2px' }}
                       />
@@ -3652,7 +4112,7 @@ function AdminDashboard() {
                   <div style={{ background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0', padding: '12px', fontSize: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
-                      <strong style={{ color: '#0f172a' }}>{paymentForm.account_name || 'SAN BONG DA ASKAAN'}</strong>
+                      <strong style={{ color: '#0f172a' }}>{paymentForm.account_name || 'UNILAND SPORT PARK'}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span style={{ color: '#64748b' }}>Số tài khoản:</span>
@@ -3701,6 +4161,202 @@ function AdminDashboard() {
                 <div style={{ fontSize: '24px', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>
                   {customersList.filter(c => c.membership_tier === 'gold' || c.membership_tier === 'vip').length}
                 </div>
+              </div>
+            </div>
+
+            {/* PANEL CẤU HÌNH QUY TẮC HỘI VIÊN 4 BẬC (ST-22) */}
+            <div className="panel-card" style={{ padding: '20px 24px', background: '#ffffff', borderRadius: '4px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+                <div>
+                  <h3 className="panel-title" style={{ margin: 0 }}>⚙️ Cấu Hình Quy Tắc Hội Viên 4 Bậc (Chi Tiêu, Thời Hạn & Giữ Hạng)</h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748b' }}>
+                    Tính theo Tổng chi tiêu (Tiền sân + Dịch vụ). Khi tới ngày hết hạn: đủ chỉ tiêu giữ hạng → tự gia hạn chu kỳ mới; chưa đủ → tự hạ 1 bậc liền kề.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={handleRecalculateMemberships}
+                    disabled={tiersRecalculating}
+                    className="btn-secondary"
+                    style={{ padding: '8px 14px', borderRadius: '4px', fontSize: '12px', fontWeight: '700' }}
+                  >
+                    {tiersRecalculating ? 'Đang đồng bộ...' : '🔄 Đồng Bộ Hạng Khách Hàng'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveMembershipTiers}
+                    disabled={tiersSaving}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      background: '#059669',
+                      color: '#ffffff',
+                      border: 'none',
+                      cursor: tiersSaving ? 'not-allowed' : 'pointer',
+                      opacity: tiersSaving ? 0.6 : 1
+                    }}
+                  >
+                    {tiersSaving ? 'Đang lưu...' : '💾 Lưu Cấu Hình Quy Tắc'}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+                {membershipTiers.map((tier) => {
+                  const isStandard = tier.tier_key === 'standard';
+                  const accentMap = {
+                    standard: { border: '#10b981', badgeBg: '#ecfdf5', badgeColor: '#047857', icon: '🟢' },
+                    silver: { border: '#64748b', badgeBg: '#f1f5f9', badgeColor: '#334155', icon: '🥈' },
+                    gold: { border: '#eab308', badgeBg: '#fefce8', badgeColor: '#a16207', icon: '🥇' },
+                    vip: { border: '#d97706', badgeBg: '#fffbeb', badgeColor: '#b45309', icon: '👑' }
+                  };
+                  const styleCfg = accentMap[tier.tier_key] || accentMap.standard;
+
+                  return (
+                    <div
+                      key={tier.tier_key}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderTop: `3px solid ${styleCfg.border}`,
+                        borderRadius: '4px',
+                        padding: '14px',
+                        background: '#f8fafc'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                        <span style={{
+                          fontSize: '11px',
+                          fontWeight: '800',
+                          textTransform: 'uppercase',
+                          padding: '2px 8px',
+                          borderRadius: '3px',
+                          background: styleCfg.badgeBg,
+                          color: styleCfg.badgeColor
+                        }}>
+                          {styleCfg.icon} {tier.tier_key}
+                        </span>
+                        <span style={{ fontSize: '11px', fontWeight: '700', color: '#059669' }}>
+                          Giảm {Number(tier.discount_percent || 0)}%
+                        </span>
+                      </div>
+
+                      <div style={{ marginBottom: '8px' }}>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                          Tên hiển thị
+                        </label>
+                        <input
+                          type="text"
+                          value={tier.display_name}
+                          onChange={(e) => handleTierFieldChange(tier.tier_key, 'display_name', e.target.value)}
+                          style={{ width: '100%', padding: '6px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', boxSizing: 'border-box' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                            Lên hạng (VNĐ)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="100000"
+                            disabled={isStandard}
+                            value={isStandard ? 0 : (tier.min_spend ?? 0)}
+                            onChange={(e) => handleTierFieldChange(tier.tier_key, 'min_spend', e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '6px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #cbd5e1',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              background: isStandard ? '#e2e8f0' : '#fff',
+                              boxSizing: 'border-box'
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                            Giữ hạng (VNĐ)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="100000"
+                            disabled={isStandard}
+                            value={isStandard ? 0 : (tier.retain_spend ?? 0)}
+                            onChange={(e) => handleTierFieldChange(tier.tier_key, 'retain_spend', e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '6px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #cbd5e1',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              color: '#b45309',
+                              background: isStandard ? '#e2e8f0' : '#fff',
+                              boxSizing: 'border-box'
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                            Thời hạn (Ngày)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            disabled={isStandard}
+                            value={isStandard ? 0 : (tier.duration_days ?? 90)}
+                            onChange={(e) => handleTierFieldChange(tier.tier_key, 'duration_days', e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '6px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #cbd5e1',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              background: isStandard ? '#e2e8f0' : '#fff',
+                              boxSizing: 'border-box'
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                            % Giảm giá sân
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.5"
+                            value={tier.discount_percent}
+                            onChange={(e) => handleTierFieldChange(tier.tier_key, 'discount_percent', e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '6px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #cbd5e1',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              color: '#059669',
+                              background: '#fff',
+                              boxSizing: 'border-box'
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -3821,6 +4477,18 @@ function AdminDashboard() {
                                   <option value="gold">🥇 Hội viên Vàng</option>
                                   <option value="vip">👑 Hội viên VIP</option>
                                 </select>
+                                {tier !== 'standard' && c.tier_expires_at && (
+                                  <div style={{ marginTop: '4px', fontSize: '10px', color: '#475569', lineHeight: 1.35 }}>
+                                    <div>
+                                      ⏳ Hạn: <b>{new Date(c.tier_expires_at).toLocaleDateString('vi-VN')}</b> ({c.days_remaining ?? 0}d)
+                                    </div>
+                                    {Number(c.retain_spend || 0) > 0 && (
+                                      <div style={{ color: Number(c.cycle_spent || 0) >= Number(c.retain_spend || 0) ? '#059669' : '#b45309', fontWeight: '700' }}>
+                                        Giữ hạng: {(Number(c.cycle_spent || 0) / 1000000).toFixed(1)}M / {(Number(c.retain_spend || 0) / 1000000).toFixed(1)}M
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                               <td style={{ textAlign: 'center' }}>
                                 <span style={{
@@ -4158,6 +4826,22 @@ function AdminDashboard() {
                     🏃 Check-in Vào Sân
                   </button>
                 )}
+                {(detailModal.bookingData.status === 'pending' || detailModal.bookingData.status === 'confirmed') && (
+                  <button
+                    style={{
+                      backgroundColor: '#2563eb',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '8px 14px',
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => setRescheduleModal({ isOpen: true, booking: detailModal.bookingData })}
+                  >
+                    🔄 Đổi Giờ / Sân
+                  </button>
+                )}
                 {detailModal.bookingData.status === 'checked_in' && (
                   <>
                     <button
@@ -4218,6 +4902,19 @@ function AdminDashboard() {
           fetchDashboardData();
           if (detailModal.isOpen && detailModal.bookingId === extendModal.booking?.id) {
             handleOpenDetailModal(extendModal.booking.id);
+          }
+        }}
+      />
+
+      {/* MODAL CHUYỂN ĐỔI GIỜ / SÂN KÈM ƯU ĐÃI & THÔNG BÁO KHÁCH HÀNG (ST-34) */}
+      <RescheduleBookingModal
+        isOpen={rescheduleModal.isOpen}
+        booking={rescheduleModal.booking}
+        onClose={() => setRescheduleModal({ isOpen: false, booking: null })}
+        onSuccess={() => {
+          fetchDashboardData();
+          if (detailModal.isOpen && detailModal.bookingId === rescheduleModal.booking?.id) {
+            handleOpenDetailModal(rescheduleModal.booking.id);
           }
         }}
       />

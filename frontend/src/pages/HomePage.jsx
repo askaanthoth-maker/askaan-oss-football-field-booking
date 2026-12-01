@@ -10,8 +10,9 @@ function HomePage() {
   const navigate = useNavigate();
   const { showAlert } = useConfirm();
 
-  // Dữ liệu sân và dịch vụ
+  // Dữ liệu sân, địa chỉ cụm sân và dịch vụ
   const [pitches, setPitches] = useState([]);
+  const [venueInfo, setVenueInfo] = useState({ address: '', google_maps_url: '' });
   const [selectedPitchDetailId, setSelectedPitchDetailId] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +60,12 @@ function HomePage() {
         axiosClient.get('/services')
       ]);
 
-      if (resPitches.data.success) setPitches(resPitches.data.data);
+      if (resPitches.data.success) {
+        setPitches(resPitches.data.data);
+        if (resPitches.data.venue) {
+          setVenueInfo(resPitches.data.venue);
+        }
+      }
       if (resServices.data.success) setServices(resServices.data.data);
     } catch (err) {
       console.error('Lỗi tải dữ liệu trang chủ:', err);
@@ -281,6 +287,48 @@ function HomePage() {
                 Tìm Đối Thủ Ghép Kèo
               </button>
             </div>
+
+            {/* ĐỊA CHỈ CỤM SÂN & CHỈ ĐƯỜNG GOOGLE MAPS (ST-25) */}
+            {venueInfo?.address && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+                backgroundColor: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderLeft: '3px solid #059669',
+                borderRadius: '4px',
+                padding: '10px 14px',
+                marginBottom: '18px'
+              }}>
+                <div style={{ fontSize: '13px', color: '#0F172A', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>📍</span>
+                  <span>{venueInfo.address}</span>
+                </div>
+                {venueInfo.google_maps_url && (
+                  <a
+                    href={venueInfo.google_maps_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      color: '#059669',
+                      textDecoration: 'none',
+                      padding: '4px 10px',
+                      backgroundColor: '#ECFDF5',
+                      border: '1px solid #A7F3D0',
+                      borderRadius: '4px',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    🗺️ Chỉ đường Google Maps →
+                  </a>
+                )}
+              </div>
+            )}
 
             {/* THANH CHỈ SỐ THỂ THAO XANH LỤC SÂN CỎ */}
             <div style={{
@@ -894,7 +942,7 @@ function HomePage() {
         color: '#64748B'
       }}>
         <div style={{ fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
-          SÂN BÓNG XANH — HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN FIFA
+          UNILAND SPORT PARK — HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN FIFA
         </div>
         <div>Nền tảng công nghệ quản lý sân bóng đá thông minh thế hệ mới</div>
       </footer>

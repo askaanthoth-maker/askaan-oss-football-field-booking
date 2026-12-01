@@ -1,6 +1,6 @@
 # PROJECT INVENTORY — Hệ Thống Đặt Sân Bóng Đá Đa Nền Tảng
 
-> **Ngày kiểm kê:** 2026-11-19 | **Phiên bản KB:** 1.18  
+> **Ngày kiểm kê:** 2026-12-01 | **Phiên bản KB:** 1.32  
 > **Thư mục gốc:** `d:/vsXanh/football-field-booking`  
 > **Loại dự án:** Full-Stack Multi-Platform Software (Backend REST + WebSocket, Web SPA React/Vite, Mobile App Flutter, MySQL Database, Automated Test Suite)  
 > **Cơ sở nhận diện:** `backend/package.json`, `frontend/package.json`, `mobile_app/pubspec.yaml`, `backend/database/football_booking_db.sql`, `scripts/test_*.js` (`CONFIRMED`).

@@ -3,6 +3,7 @@ class ApiEndpoints {
   static const String customerLogin = '/auth/customer/login';
   static const String customerRegister = '/auth/customer/register';
   static const String authProfile = '/auth/me';
+  static const String membershipTiers = '/auth/membership-tiers';
   static const String sendForgotPasswordOtp = '/auth/forgot-password/send-otp';
   static const String verifyForgotPasswordOtp = '/auth/forgot-password/verify-otp';
   static const String resetForgotPassword = '/auth/forgot-password/reset';
@@ -18,6 +19,8 @@ class ApiEndpoints {
   static const String checkAvailability = '/bookings/check-availability';
   static const String createOnlineBooking = '/bookings/online';
   static const String myBookings = '/bookings/my';
+  static const String myNotifications = '/bookings/notifications/my';
+  static const String readAllNotifications = '/bookings/notifications/read-all';
   static String bookingDetail(int id) => '/bookings/$id';
   static String cancelBooking(int id) => '/bookings/$id/cancel';
 

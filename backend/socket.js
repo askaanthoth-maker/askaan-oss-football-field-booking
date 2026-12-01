@@ -1,4 +1,5 @@
 const { Server } = require('socket.io');
+const { getCachedConflictPitchIds } = require('./services/pitchLinkService');
 
 let io = null;
 
@@ -47,15 +48,19 @@ function releaseHold(key, reason = 'expired') {
 
   if (io) {
     const room = `pitch_channel_${held.date}`;
-    io.to(room).emit('slot_unlocked', {
-      pitch_id: held.pitch_id,
-      date: held.date,
-      booking_date: held.date,
-      start_time: held.start_time,
-      end_time: held.end_time,
-      reason
-    });
-    console.log(`🔓 [SLOT RELEASED] Sân #${held.pitch_id} (${held.start_time} - ${held.end_time}) ngày ${held.date} [Lý do: ${reason}]`);
+    const affectedIds = getCachedConflictPitchIds(held.pitch_id);
+    for (const pid of affectedIds) {
+      io.to(room).emit('slot_unlocked', {
+        pitch_id: pid,
+        source_pitch_id: held.pitch_id,
+        date: held.date,
+        booking_date: held.date,
+        start_time: held.start_time,
+        end_time: held.end_time,
+        reason
+      });
+    }
+    console.log(`🔓 [SLOT RELEASED] Sân #${held.pitch_id} (liên kết: [${affectedIds.join(',')}]) (${held.start_time} - ${held.end_time}) ngày ${held.date} [Lý do: ${reason}]`);
   }
 }
 
@@ -97,10 +102,11 @@ function initSocket(httpServer) {
       const normEnd = normalizeTime(data.end_time || data.start_time);
       const key = `${data.pitch_id}_${data.date}_${normStart}`;
 
-      // Kiểm tra xem khoảng thời gian [normStart, normEnd] có bị người khác giữ chỗ trùng không
+      // Kiểm tra xem khoảng thời gian [normStart, normEnd] có bị người khác giữ chỗ trùng (kể cả sân gộp/sân con liên kết — ST-32)
+      const conflictIds = getCachedConflictPitchIds(data.pitch_id);
       const hasConflict = Array.from(heldSlots.values()).some(h => {
         return h.socket_id !== socket.id &&
-               Number(h.pitch_id) === Number(data.pitch_id) &&
+               conflictIds.includes(Number(h.pitch_id)) &&
                h.date === data.date &&
                h.start_time < normEnd &&
                h.end_time > normStart;
@@ -163,15 +169,18 @@ function initSocket(httpServer) {
       });
 
       const room = `pitch_channel_${data.date}`;
-      io.to(room).emit('slot_locked', {
-        pitch_id: Number(data.pitch_id),
-        date: data.date,
-        booking_date: data.date,
-        start_time: normStart,
-        end_time: normEnd,
-        hold_until: holdUntil
-      });
-      console.log(`🔒 [SLOT LOCKED] Sân #${data.pitch_id} (${normStart} - ${normEnd}) ngày ${data.date} giữ bởi ${socket.id}`);
+      for (const pid of conflictIds) {
+        io.to(room).emit('slot_locked', {
+          pitch_id: pid,
+          source_pitch_id: Number(data.pitch_id),
+          date: data.date,
+          booking_date: data.date,
+          start_time: normStart,
+          end_time: normEnd,
+          hold_until: holdUntil
+        });
+      }
+      console.log(`🔒 [SLOT LOCKED] Sân #${data.pitch_id} (liên kết: [${conflictIds.join(',')}]) (${normStart} - ${normEnd}) ngày ${data.date} giữ bởi ${socket.id}`);
     });
 
     // Client chủ động hủy form / nhả slot
@@ -312,12 +321,20 @@ module.exports = {
   broadcastBookingCreated,
   broadcastBookingCancelled,
   broadcastBookingExtended,
+  broadcastBookingRescheduled,
   broadcastCheckInSuccess,
   broadcastPitchStatusChanged,
   broadcastMatchmakingCreated,
   broadcastMatchmakingUpdated,
-  broadcastCustomerMembershipUpdated
+  broadcastCustomerMembershipUpdated,
+  broadcastMembershipTiersUpdated
 };
+
+function broadcastBookingRescheduled(payload) {
+  if (!io) return;
+  io.emit('booking:rescheduled', payload);
+  console.log(`📡 [BROADCAST] booking:rescheduled: Đơn #${payload.booking_id} (${payload.old_pitch_name} ${payload.old_start_time}-${payload.old_end_time} -> ${payload.new_pitch_name} ${payload.new_start_time}-${payload.new_end_time})`);
+}
 
 function broadcastMatchmakingCreated(post) {
   if (!io) return;
@@ -335,4 +352,10 @@ function broadcastCustomerMembershipUpdated(payload) {
   if (!io) return;
   io.emit('customer:membership_updated', payload);
   console.log(`📡 [BROADCAST] customer:membership_updated: Customer #${payload.customer_id} -> ${payload.membership_tier}`);
+}
+
+function broadcastMembershipTiersUpdated(tiers) {
+  if (!io) return;
+  io.emit('membership:tiers_updated', { tiers });
+  console.log(`📡 [BROADCAST] membership:tiers_updated: ${Array.isArray(tiers) ? tiers.length : 0} bậc`);
 }

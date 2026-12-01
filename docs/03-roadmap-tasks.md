@@ -312,6 +312,21 @@ gantt
 
 ---
 
+### 📊 HẠNG MỤC MỞ RỘNG (PLANNED — CHỜ TRIỂN KHAI)
+
+#### `TASK-CUST-STATS-01` (`ST-30`): Khu Vực Thống Kê Cá Nhân Khách Hàng (Số Trận Đã Đá, Tổng Tiền Đã Tiêu & Bộ Lọc Thời Gian — Web & Mobile App)
+- **Trạng thái:** `[x] IMPLEMENTED (Web build PASS, Mobile chờ test máy thật)` (triển khai ngày 30/11/2026).
+- **Mục tiêu nghiệp vụ:** Giúp khách hàng theo dõi số trận đã đá, tổng chi tiêu (tách tiền sân & dịch vụ), tổng giờ thi đấu theo từng mốc thời gian và đối chiếu với tiến trình thăng hạng hội viên 4 bậc.
+- **Phạm vi triển khai:**
+  - **Web Khách Hàng (`frontend/src/pages/CustomerHistoryPage.jsx`):** Bổ sung thanh bộ lọc thời gian (`Tất cả`, `Tuần này`, `Tháng này`, `Tháng trước`, `Năm nay`, `Tùy chọn Từ ngày – Đến ngày`) và cụm thẻ KPI (*Số trận đã đá*, *Tổng tiền đã tiêu* kèm tách *Tiền sân / Dịch vụ*, *Tổng giờ thi đấu*) đồng bộ với danh sách đơn bên dưới.
+  - **Mobile App (`mobile_app/lib/screens/my_bookings_screen.dart` & `main_tab_screen.dart`):** Bổ sung khối Thống Kê Cá Nhân kèm thanh chip lọc thời gian & `DateRangePicker` ngay đầu tab *Vé Của Tôi* (kèm lối tắt xem nhanh từ tab *Tài Khoản*).
+  - **Quy tắc tính toán:** Chỉ đếm trận `checked_in` / `completed` vào *Số trận đã đá* (khớp quy tắc thăng hạng hội viên); không tính đơn `cancelled` vào *Tổng tiền đã tiêu*.
+- **Tiêu chí nghiệm thu (Acceptance Criteria):**
+  - [ ] Đổi bộ lọc thời gian trên cả Web và Mobile App: các thẻ KPI và danh sách đơn bên dưới cập nhật tức thì, khớp 100% dữ liệu thực tế.
+  - [ ] Hiển thị rõ chi tiết `Tiền sân` + `Dịch vụ` trong *Tổng tiền đã tiêu*, và không tính đơn đã hủy.
+
+---
+
 ### 📦 SPRINT 5: DOCKER HÓA, ĐÓNG GÓI RELEASE & KỊCH BẢN BÀN GIAO (ƯU TIÊN P0)
 
 #### `TASK-S5-01`: Xây Dựng Cấu Hình Docker Compose Cho Web & Backend
@@ -339,7 +354,7 @@ gantt
 
 ---
 
-#### `TASK-S5-03`: Soạn Thảo Kịch Bản Thuyết Trình & Hướng Dẫn Bàn Giao (Demo Script)
+#### `TASK-S5-03`: Soạn Thảo Kịch Bản Thuyết Trình & Hướng Dẫn Bàn Giao (Demo Script) — ✅ HOÀN TẤT (30/11/2026)
 - **Thời lượng dự kiến:** 2 giờ.
 - **Mục tiêu nghiệp vụ:** Lập tài liệu kịch bản demo 4 màn hình song song giúp người bảo vệ đồ án/chủ nhiệm dự án trình diễn ấn tượng nhất.
 - **File tạo mới:**

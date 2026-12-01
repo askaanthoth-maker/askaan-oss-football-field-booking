@@ -104,7 +104,43 @@ function CustomerBookingPage() {
     note: ''
   });
 
+  // Ưu đãi hội viên theo quy tắc động từ Backend (ST-22)
+  const [membershipBenefit, setMembershipBenefit] = useState({
+    tier: (customerInfo.membership_tier || 'standard').toLowerCase(),
+    displayName: customerInfo.tier_display_name || 'Thành viên Thường',
+    discountPercent: Number(customerInfo.discount_percent || 0)
+  });
+
   const { isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
+
+  const fetchMyMembershipBenefit = async () => {
+    const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const res = await axiosClient.get('/auth/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const u = res.data?.data;
+      if (u && u.role === 'customer') {
+        setMembershipBenefit({
+          tier: (u.membership_tier || 'standard').toLowerCase(),
+          displayName: u.tier_display_name || 'Thành viên Thường',
+          discountPercent: Number(u.discount_percent || 0)
+        });
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    fetchMyMembershipBenefit();
+    const handleMembershipChange = () => fetchMyMembershipBenefit();
+    on('membership:tiers_updated', handleMembershipChange);
+    on('customer:membership_updated', handleMembershipChange);
+    return () => {
+      off('membership:tiers_updated', handleMembershipChange);
+      off('customer:membership_updated', handleMembershipChange);
+    };
+  }, [on, off]);
 
   useEffect(() => {
     fetchAvailability();
@@ -534,7 +570,11 @@ function CustomerBookingPage() {
   };
 
   const estimated = getEstimatedPrice();
-  const grandTotal = (estimated.total || 0) + totalServiceCost;
+  const membershipDiscountAmount = membershipBenefit.discountPercent > 0
+    ? Math.round((estimated.total || 0) * (membershipBenefit.discountPercent / 100))
+    : 0;
+  const discountedPitchTotal = Math.max(0, (estimated.total || 0) - membershipDiscountAmount);
+  const grandTotal = discountedPitchTotal + totalServiceCost;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', color: '#0F172A', fontFamily: 'var(--font-sans, sans-serif)' }}>
@@ -1229,6 +1269,14 @@ function CustomerBookingPage() {
                     {estimated.total.toLocaleString('vi-VN')} đ
                   </span>
                 </div>
+                {membershipDiscountAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px', color: '#B45309', fontWeight: '600' }}>
+                    <span>Ưu đãi {membershipBenefit.displayName} (-{membershipBenefit.discountPercent}%):</span>
+                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: '700' }}>
+                      -{membershipDiscountAmount.toLocaleString('vi-VN')} đ
+                    </span>
+                  </div>
+                )}
                 {totalServiceCost > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px', color: '#059669' }}>
                     <span>Tiền dịch vụ kèm theo:</span>

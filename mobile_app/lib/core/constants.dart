@@ -48,5 +48,5 @@ class ApiConstants {
   /// Giá trị dự phòng tối thiểu khi mất mạng không gọi được GET /api/payment-settings
   static const String vietQrBankId = 'MB';
   static const String vietQrAccountNo = '0987654321';
-  static const String vietQrAccountName = 'SAN BONG DA ASKAAN';
+  static const String vietQrAccountName = 'UNILAND SPORT PARK';
 }

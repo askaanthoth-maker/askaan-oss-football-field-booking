@@ -88,13 +88,47 @@ function MatchmakingPage() {
 
       const res = await axiosClient.get('/matchmaking', { params });
       if (res.data && res.data.data) {
-        setPosts(res.data.data);
+        const rawList = res.data.data;
+        const filtered = showClosed ? rawList : rawList.filter((p) => !isPostExpired(p));
+        setPosts(filtered);
       }
     } catch (err) {
       console.error('Lỗi tải danh sách bài đăng ghép trận:', err);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Kiểm tra kèo đã qua ngày/giờ thi đấu chưa (đồng bộ 100% với Mobile App — ST-27)
+  const isPostExpired = (post) => {
+    if (!post) return true;
+    if (String(post.status || '').toLowerCase() === 'expired') return true;
+    const rawDate = String(post.match_date || '').trim();
+    if (!rawDate) return false;
+
+    const m = rawDate.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return false;
+
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const postDay = new Date(year, month - 1, day);
+
+    if (postDay < todayStart) return true;
+    if (postDay > todayStart) return false;
+
+    const timeRef = String(post.end_time || post.start_time || '').trim();
+    if (!timeRef) return false;
+    const parts = timeRef.split(':');
+    if (parts.length < 2) return false;
+    const h = Number(parts[0]);
+    const min = Number(parts[1]);
+    if (!Number.isFinite(h) || !Number.isFinite(min)) return false;
+
+    const cutoff = new Date(year, month - 1, day, h, min, 0);
+    return cutoff < now;
   };
 
   useEffect(() => {

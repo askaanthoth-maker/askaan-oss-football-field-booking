@@ -29,14 +29,23 @@ function extractCoordinates(url, lat, lng) {
 // 1. Lấy danh sách các bài đăng ghép trận / tìm đối thủ
 async function getMatchPosts(req, res) {
   try {
-    // Tự động chuyển các bài đăng đã qua thời gian đá sang trạng thái 'expired' (chỉ áp dụng cho bài có ngày giờ cụ thể)
-    await pool.query(`
-      UPDATE match_posts 
-      SET status = 'expired' 
-      WHERE status = 'open' 
-        AND match_date IS NOT NULL
-        AND (match_date < CURDATE() OR (match_date = CURDATE() AND start_time IS NOT NULL AND start_time < CURTIME()))
-    `);
+    // Dùng ngày/giờ cục bộ của server (tránh lệch múi giờ MySQL UTC vs +07:00)
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    // Tự động chuyển các bài đăng 'open' đã qua thời gian đá sang trạng thái 'expired'
+    await pool.query(
+      `UPDATE match_posts
+       SET status = 'expired'
+       WHERE status = 'open'
+         AND match_date IS NOT NULL
+         AND (
+           match_date < ?
+           OR (match_date = ? AND COALESCE(end_time, start_time) IS NOT NULL AND COALESCE(end_time, start_time) < ?)
+         )`,
+      [todayStr, todayStr, nowTimeStr]
+    );
 
     const { post_type, date, pitch_id, skill_level, status } = req.query;
 
@@ -56,12 +65,25 @@ async function getMatchPosts(req, res) {
     `;
     const params = [];
 
-    // Lọc theo trạng thái (mặc định lấy các bài 'open', nếu status='all' lấy tất cả)
+    // Lọc theo trạng thái (mặc định lấy các bài 'open'/'matched' còn hạn; nếu status='all' cho Admin lấy tất cả)
     if (status && status !== 'all') {
       query += ' AND mp.status = ?';
       params.push(status);
     } else if (!status) {
       query += " AND mp.status IN ('open', 'matched')";
+    }
+
+    // Luồng công khai (Web & Mobile App): ẩn hoàn toàn các kèo đã qua ngày/giờ thi đấu
+    if (status !== 'all') {
+      query += ` AND (
+        mp.match_date IS NULL
+        OR mp.match_date > ?
+        OR (
+          mp.match_date = ?
+          AND (COALESCE(mp.end_time, mp.start_time) IS NULL OR COALESCE(mp.end_time, mp.start_time) >= ?)
+        )
+      )`;
+      params.push(todayStr, todayStr, nowTimeStr);
     }
 
     // Lọc theo loại kèo (team_vs_team: tìm đối | need_players: tuyển quân)

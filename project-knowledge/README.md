@@ -2,8 +2,8 @@
 
 > **Tên dự án:** Hệ Thống Quản Lý & Đặt Sân Bóng Đá Đa Nền Tảng (`football-field-booking`)  
 > **Loại dự án:** Full-Stack Multi-Platform Software (Node.js/Express + MySQL + Socket.io, React/Vite Web SPA, Flutter Mobile App)  
-> **Ngày cập nhật gần nhất:** 2026-11-19  
-> **KB Version:** `1.18` (UPDATE SCAN)
+> **Ngày cập nhật gần nhất:** 2026-12-01  
+> **KB Version:** `1.36` (UPDATE SCAN)
 
 ---
 
@@ -48,7 +48,61 @@ Thư mục `project-knowledge/` là **Single-Source-of-Truth** (nguồn sự th�
 
 ---
 
-## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.18)
+## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.36)
+- **2026-12-01 (v1.36 — UPDATE SCAN):**
+  - Bổ sung `TASK-124` (`ST-37` Backend + Web Admin `COMPLETED`): thêm Tab riêng **`💰 Doanh Thu`** (`AdminRevenueDetailPanel.jsx`) trên Web Admin kèm tách Tiền sân vs Dịch vụ, đối chiếu Đã thu/Cọc/Chưa thu/Hủy, bảng doanh thu theo sân & theo dịch vụ bán ra, tổng hợp Ngày/Tháng và Xuất Excel (CSV).
+  - Tổng Backlog: **124** (`99 COMPLETED`, `23 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-01 (v1.35 — UPDATE SCAN):**
+  - Bổ sung `TASK-123` (`ST-36` Backend + Mobile `NEEDS_VERIFICATION`): thêm màn hình **Thống Kê Cá Nhân (`CustomerStatsScreen`)** mở từ trang Vé Của Tôi (Tổng trận, Tổng giờ, Hay đá sân nào, Dịch vụ đã thêm + nâng cấp `GET /api/bookings/my` trả kèm mảng `services`).
+  - Tổng Backlog: **123** (`98 COMPLETED`, `23 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-01 (v1.34 — UPDATE SCAN):**
+  - Bổ sung `TASK-122` (`ST-35` Web Staff `COMPLETED`): sửa lỗi không mở được Chi tiết đơn sau khi lọc/xem toàn bộ đơn trên Lịch Trực Ban (`StaffDashboard.jsx` gọi `GET /bookings/:id` thay vì lọc theo `selectedDate`) + gắn thêm nút `🔄 Đổi Giờ` cho Staff.
+  - Tổng Backlog: **122** (`98 COMPLETED`, `22 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-01 (v1.33 — UPDATE SCAN):**
+  - Bổ sung `TASK-121` (`ST-34` Full-Stack `NEEDS_VERIFICATION`): triển khai tính năng **Admin/Staff Chuyển Đổi Giờ/Sân Đã Đặt Kèm Ưu Đãi Đền Bù & Thông Báo Khách Hàng** (`PATCH /api/bookings/:id/reschedule`, `GET/PATCH /api/bookings/notifications/*`, `RescheduleBookingModal.jsx`, Banner thông báo real-time `booking:rescheduled` trên Web Khách & Mobile App).
+  - Tổng Backlog: **121** (`97 COMPLETED`, `22 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-01 (v1.32 — UPDATE SCAN):**
+  - Bổ sung `TASK-120` (`ST-33` Backend + Web `COMPLETED`): khắc phục triệt để lỗi `read ECONNRESET` khi tạo/sửa sân kèm ảnh lớn (`db.js` KeepAlive + `max_allowed_packet=64MB`, `pitchController.js` giới hạn Base64 `<= 500KB` + rollback an toàn, `AdminDashboard.jsx` nén ảnh Canvas).
+  - Tổng Backlog: **120** (`97 COMPLETED`, `21 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-01 (v1.31 — UPDATE SCAN):**
+  - Bổ sung `TASK-119` (`ST-32` Full-Stack `NEEDS_VERIFICATION`): triển khai mô hình **Sân Gộp / Sân Liên Kết 2 chiều** (`pitch_links` MySQL, `pitchLinkService.js`, khóa trùng lịch & giữ chỗ Real-time Socket.io 2 chiều, lan truyền bảo trì sân con $\rightarrow$ sân gộp, giao diện tích chọn sân con khi Thêm/Sửa sân trên Web Admin & hiển thị badge liên kết trên Web/Mobile).
+  - Tổng Backlog: **119** (`96 COMPLETED`, `21 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-11-30 (v1.30 — UPDATE SCAN):**
+  - Hoàn tất `TASK-074` (`PLANNED → COMPLETED`): xuất tài liệu kịch bản Demo nghiệm thu 6 màn & hướng dẫn bàn giao tại `docs/05-demo-and-handover-script.md`.
+  - Tổng Backlog: **118** (`96 COMPLETED`, `20 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-11-30 (v1.29 — UPDATE SCAN):**
+  - Bổ sung `TASK-118` (`ST-31` Full-Stack `NEEDS_VERIFICATION`): nâng cấp hệ thống Hội viên 4 bậc sang tích lũy theo **Tổng chi tiêu (Sân + Dịch vụ VNĐ)**, **Thời hạn hiệu lực (`duration_days`)** và **Chỉ tiêu giữ hạng (`retain_spend`)** kèm tự gia hạn / tự hạ 1 bậc khi hết hạn (`membershipService.js`), đồng bộ trên Web Admin, Web Khách và Mobile App.
+  - Tổng Backlog: **118** (`95 COMPLETED`, `20 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-30 (v1.28 — UPDATE SCAN):**
+  - Triển khai hoàn tất `TASK-117` (`ST-30` / `TASK-CUST-STATS-01` $\rightarrow$ `NEEDS_VERIFICATION`): khu vực *Thống Kê Cá Nhân Khách Hàng* kèm bộ lọc thời gian (`Tất cả`, `Tuần này`, `Tháng này`, `Tháng trước`, `Năm nay`, `Tùy chọn khoảng ngày`) và chỉ số *Số trận đã đá*, *Tổng tiền đã tiêu* (tách tiền sân & dịch vụ), *Tổng giờ ra sân* trên cả Web (`CustomerHistoryPage.jsx`, `vite build` PASS) và Mobile App (`my_bookings_screen.dart`, `booking_model.dart`).
+  - Tổng Backlog: **117** (`95 COMPLETED`, `19 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-30 (v1.27 — UPDATE SCAN):**
+  - Bổ sung `TASK-117` (`ST-30` / `TASK-CUST-STATS-01`, `PLANNED`): thêm tính năng *Thống Kê Cá Nhân Khách Hàng (Số trận đã đá, Tổng tiền đã tiêu & Bộ lọc thời gian trên Web & Mobile App)* vào `docs/03-roadmap-tasks.md` và đặc tả `FR-21`/`ST-30`.
+  - Tổng Backlog: **117** (`95 COMPLETED`, `18 NEEDS_VERIFICATION`, `4 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.26 — UPDATE SCAN):**
+  - Bổ sung `TASK-116` (`ST-29` Mobile `NEEDS_VERIFICATION`): đổi tên hiển thị ứng dụng Flutter sang **"Uniland Booking"** (Android `AndroidManifest.xml`, iOS `Info.plist`, `main.dart`, giữ nguyên package `name: mobile_app`), tạo ảnh icon vuông `assets/images/app_icon.png` và cấu hình sinh icon tự động qua `flutter_launcher_icons`.
+  - Tổng Backlog: **116** (`95 COMPLETED`, `18 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.25 — UPDATE SCAN):**
+  - Bổ sung `TASK-115` (`ST-28` Full-Stack Branding `NEEDS_VERIFICATION`): đồng bộ toàn bộ tên sân, tiêu đề Web/Mobile, Android `android:label`, vé điện tử và giá trị mặc định DB sang **Uniland Sport Park**.
+  - Tổng Backlog: **115** (`95 COMPLETED`, `17 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.24 — UPDATE SCAN):**
+  - Bổ sung `TASK-114` (`ST-27` Web `COMPLETED`, `vite build` 0 lỗi): thêm lớp lọc `isPostExpired(post)` trên `MatchmakingPage.jsx` ẩn triệt để các kèo đã qua ngày/giờ trên cả danh sách và bản đồ Leaflet.
+  - Tổng Backlog: **114** (`95 COMPLETED`, `16 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.23 — UPDATE SCAN):**
+  - Bổ sung `TASK-113` (`ST-26` Backend + Mobile `NEEDS_VERIFICATION`): ẩn triệt để các kèo ghép trận đã qua ngày/giờ thi đấu trên cả Backend (`matchmakingController.js` dùng ngày/giờ cục bộ cho luồng công khai) lẫn Mobile App (`_isPostExpired` trên `matchmaking_screen.dart`).
+  - Tổng Backlog: **113** (`94 COMPLETED`, `16 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.22 — UPDATE SCAN):**
+  - Bổ sung `TASK-112` (`ST-25` Full-Stack `NEEDS_VERIFICATION`): thêm bảng `venue_settings` (địa chỉ text + link Google Maps cụm sân), 4 cột thông số kỹ thuật riêng cho từng sân trên `pitches`, Panel cấu hình + form CRUD tại Tab Quản Lý Sân Web Admin và hiển thị đồng bộ trên Web & Mobile App.
+  - Tổng Backlog: **112** (`94 COMPLETED`, `15 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.21 — UPDATE SCAN):**
+  - Bổ sung `TASK-111` (`ST-24` Mobile `NEEDS_VERIFICATION`): sửa lỗi tràn viền ngang ở bảng *Thông Số Kỹ Thuật Sân* (`_buildSpecRow`) và dòng tên người đánh giá (`_buildReviewItem`) trên `pitch_detail_screen.dart`.
+  - Tổng Backlog: **111** (`94 COMPLETED`, `14 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.20 — UPDATE SCAN):**
+  - Bổ sung `TASK-110` (`ST-23` QA/Data `COMPLETED`): nâng cấp và chạy thành công `scripts/seed_demo_data.js --clean` bơm dữ liệu quy mô lớn vào MySQL (20 khách đủ 4 bậc hội viên + 2 tài khoản khóa + 2 khách sát ngưỡng tự thăng hạng, 94 đơn 30 ngày, 64 dịch vụ, 16 đánh giá, 12 kèo ghép trận GPS).
+  - Tổng Backlog: **110** (`94 COMPLETED`, `13 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
+- **2026-11-23 (v1.19 — UPDATE SCAN):**
+  - Bổ sung `TASK-109` (`ST-22` Full-Stack `NEEDS_VERIFICATION`): nâng cấp hệ thống Hội viên 4 bậc tự cấu hình (`membership_tiers` MySQL) cho phép Admin chỉnh sửa trực tiếp tên hạng, số trận tối thiểu & % giảm giá trên Web Admin + đồng bộ thăng hạng tự động; áp dụng giảm giá tiền sân tự động khi đặt online (Web & Mobile) và hiển thị thẻ quyền lợi + tiến trình thăng hạng real-time trên Mobile App.
+  - Tổng Backlog: **109** (`93 COMPLETED`, `13 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).
 - **2026-11-19 (v1.18 — UPDATE SCAN):**
   - Bổ sung `TASK-108` (`ST-21` Full-Stack Real-Time `NEEDS_VERIFICATION`): phát sự kiện Socket.io `customer:membership_updated` khi Admin đổi hạng hội viên trên Web Admin để Mobile App & Web Navbar tự động cập nhật tức thì + tự gọi `refreshProfile()` mỗi khi mở tab Tài khoản.
   - Tổng Backlog: **108** (`93 COMPLETED`, `12 NEEDS_VERIFICATION`, `3 PLANNED`, `0 CONFLICTED`).

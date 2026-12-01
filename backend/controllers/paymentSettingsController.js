@@ -21,7 +21,7 @@ exports.getPaymentSettings = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
-        account_name: 'SAN BONG DA ASKAAN',
+        account_name: 'UNILAND SPORT PARK',
         account_number: '0987654321',
         bank_code: 'MB',
         qr_image_url: null,
@@ -35,7 +35,7 @@ exports.getPaymentSettings = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
-        account_name: 'SAN BONG DA ASKAAN',
+        account_name: 'UNILAND SPORT PARK',
         account_number: '0987654321',
         bank_code: 'MB',
         qr_image_url: null,

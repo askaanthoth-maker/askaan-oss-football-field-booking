@@ -728,9 +728,18 @@ class _BookingScreenState extends State<BookingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final currentUser = authProvider.user;
     final estimatedPrice = _calculateEstimatedPrice();
+    final discountPercent = (currentUser != null && currentUser.isCustomer)
+        ? currentUser.safeDiscountPercent
+        : 0.0;
+    final discountAmount = (estimatedPrice > 0 && discountPercent > 0)
+        ? (estimatedPrice * discountPercent / 100.0).roundToDouble()
+        : 0.0;
+    final discountedPitchPrice = (estimatedPrice - discountAmount).clamp(0.0, double.infinity);
     final servicesCost = _calculateTotalServicesCost();
-    final totalPayment = estimatedPrice + servicesCost;
+    final totalPayment = discountedPitchPrice + servicesCost;
     final isWeekend =
         _selectedDate.weekday == DateTime.saturday ||
         _selectedDate.weekday == DateTime.sunday;
@@ -1677,9 +1686,18 @@ class _BookingScreenState extends State<BookingScreen>
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                    if (_selectedStartTime != null && discountAmount > 0)
+                      Text(
+                        'Ưu đãi hội viên (-${discountPercent % 1 == 0 ? discountPercent.toInt() : discountPercent.toStringAsFixed(1)}%): -${_currencyFormat.format(discountAmount)}',
+                        style: const TextStyle(
+                          color: Color(0xFFB45309),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     if (_selectedStartTime != null && servicesCost > 0)
                       Text(
-                        'Sân: ${_currencyFormat.format(estimatedPrice)} + DV: ${_currencyFormat.format(servicesCost)}',
+                        'Sân: ${_currencyFormat.format(discountedPitchPrice)} + DV: ${_currencyFormat.format(servicesCost)}',
                         style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 10,

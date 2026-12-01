@@ -5,6 +5,7 @@ import WeekStrip from '../components/WeekStrip';
 import PitchDetailModal from '../components/PitchDetailModal';
 import QrCameraScannerModal from '../components/QrCameraScannerModal';
 import ExtendBookingModal from '../components/ExtendBookingModal';
+import RescheduleBookingModal from '../components/RescheduleBookingModal';
 import VietQRModal from '../components/VietQRModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
@@ -121,6 +122,12 @@ function StaffDashboard() {
     loading: false,
     conflictError: null,
     suggestedPitches: []
+  });
+
+  // Modal chuyển đổi giờ / sân đã đặt kèm ưu đãi & thông báo (ST-34)
+  const [rescheduleModal, setRescheduleModal] = useState({
+    isOpen: false,
+    booking: null
   });
 
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -786,25 +793,27 @@ function StaffDashboard() {
 
   const handleOpenActionModal = async (bookingId) => {
     try {
-      const [resBookings, resServices] = await Promise.all([
-        axiosClient.get(`/bookings?date=${selectedDate}`),
-        axiosClient.get(`/services/order/${bookingId}`)
-      ]);
-
-      if (resBookings.data.success) {
-        const found = resBookings.data.data.find(b => b.id === bookingId);
-        if (found) {
-          setActionModal({
-            isOpen: true,
-            bookingId,
-            bookingData: found,
-            servicesOrder: resServices.data.success ? resServices.data.data : [],
-            totalServiceAmount: resServices.data.success ? resServices.data.total_service_amount : 0
-          });
-        }
+      const resDetail = await axiosClient.get(`/bookings/${bookingId}`);
+      if (resDetail.data?.success && resDetail.data.data) {
+        const b = resDetail.data.data;
+        setActionModal({
+          isOpen: true,
+          bookingId: b.id,
+          bookingData: {
+            ...b,
+            booking_date: b.booking_date ? String(b.booking_date).split('T')[0] : ''
+          },
+          servicesOrder: b.services || [],
+          totalServiceAmount: Number(b.total_service_amount || 0)
+        });
       }
     } catch (err) {
       console.error('Lỗi khi mở chi tiết đơn:', err);
+      await showAlert({
+        title: 'Lỗi tải chi tiết đơn',
+        message: err.response?.data?.message || 'Không thể tải thông tin chi tiết đơn đặt sân.',
+        type: 'danger'
+      });
     }
   };
 
@@ -1948,6 +1957,26 @@ function StaffDashboard() {
                               🏃 Vào sân
                             </button>
                           )}
+                          {(b.status === 'pending' || b.status === 'confirmed') && (
+                            <button
+                              type="button"
+                              style={{
+                                padding: '4px 8px',
+                                fontSize: '11px',
+                                whiteSpace: 'nowrap',
+                                backgroundColor: '#2563eb',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                              }}
+                              onClick={() => setRescheduleModal({ isOpen: true, booking: b })}
+                              title="Chuyển đổi khung giờ/sân & gửi thông báo ưu đãi cho khách"
+                            >
+                              🔄 Đổi Giờ
+                            </button>
+                          )}
                           {b.status === 'checked_in' && (
                             <button
                               type="button"
@@ -2623,6 +2652,9 @@ function StaffDashboard() {
                 <div>Tiền sân: <b style={{ color: '#059669' }}>{Number(actionModal.bookingData.total_price).toLocaleString('vi-VN')} đ</b></div>
                 <div>Trạng thái: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.status}</b></div>
                 <div>Thanh toán: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.payment_status}</b></div>
+                {actionModal.bookingData.note && (
+                  <div style={{ whiteSpace: 'pre-line', color: '#475569' }}>Ghi chú: <i>{actionModal.bookingData.note}</i></div>
+                )}
               </div>
 
               {actionModal.bookingData.status === 'confirmed' && (
@@ -2736,6 +2768,15 @@ function StaffDashboard() {
                 {actionModal.bookingData.status === 'checked_in' && (
                   <button className="btn-action-primary" onClick={() => handleUpdateStatus('completed')}>🏁 Hoàn Tất Ca Đá</button>
                 )}
+                {(actionModal.bookingData.status === 'pending' || actionModal.bookingData.status === 'confirmed') && (
+                  <button
+                    type="button"
+                    style={{ backgroundColor: '#2563eb', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                    onClick={() => setRescheduleModal({ isOpen: true, booking: actionModal.bookingData })}
+                  >
+                    🔄 Đổi Giờ / Sân
+                  </button>
+                )}
                 {['confirmed', 'checked_in'].includes(actionModal.bookingData.status) && (
                   <button
                     type="button"
@@ -2797,6 +2838,19 @@ function StaffDashboard() {
         onSuccess={() => {
           setActionModal(prev => ({ ...prev, isOpen: false }));
           fetchAvailability();
+        }}
+      />
+
+      {/* MODAL CHUYỂN ĐỔI GIỜ / SÂN KÈM ƯU ĐÃI & THÔNG BÁO KHÁCH HÀNG (ST-34) */}
+      <RescheduleBookingModal
+        isOpen={rescheduleModal.isOpen}
+        booking={rescheduleModal.booking}
+        onClose={() => setRescheduleModal({ isOpen: false, booking: null })}
+        onSuccess={() => {
+          fetchAvailability();
+          if (actionModal.isOpen && actionModal.bookingId === rescheduleModal.booking?.id) {
+            handleOpenActionModal(rescheduleModal.booking.id);
+          }
         }}
       />
 

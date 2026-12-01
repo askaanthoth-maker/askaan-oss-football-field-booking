@@ -48,6 +48,14 @@ const PORT = process.env.PORT || 5000;
 if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server Backend (Express + WebSocket Socket.io) đang lắng nghe tại http://0.0.0.0:${PORT}`);
+    // Quét tự động xét duyệt hết hạn hội viên & nạp cache sân gộp khi khởi động (ST-31, ST-32)
+    const { checkAllExpiredMemberships } = require('./services/membershipService');
+    const { refreshPitchLinksCache } = require('./services/pitchLinkService');
+    setTimeout(() => {
+      checkAllExpiredMemberships();
+      refreshPitchLinksCache();
+    }, 3000);
+    setInterval(() => checkAllExpiredMemberships(), 6 * 60 * 60 * 1000);
   });
 }
 

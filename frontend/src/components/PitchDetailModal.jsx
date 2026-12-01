@@ -304,10 +304,38 @@ function PitchDetailModal({ pitchId, isOpen, onClose, onBookPitch }) {
                       </div>
                     </div>
 
-                    <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.8 }}>
+                    <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.75 }}>
                       <div><b>Loại sân:</b> {pitch.type} tiêu chuẩn chất lượng cao</div>
+                      {pitch.is_composite && Array.isArray(pitch.linked_pitch_names) && pitch.linked_pitch_names.length > 0 && (
+                        <div style={{ marginTop: '4px', padding: '5px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '4px', color: '#1d4ed8', fontSize: '12px', fontWeight: '700' }}>
+                          🔗 Sân gộp từ: {pitch.linked_pitch_names.join(' + ')}
+                        </div>
+                      )}
                       <div><b>Trạng thái:</b> {pitch.status === 'active' ? '🟢 Sẵn sàng phục vụ' : '🛠️ Đang bảo trì mặt cỏ'}</div>
-                      <div><b>Tiện ích:</b> Đèn LED ban đêm, lưới bao quanh, vạch kẻ thi đấu rõ nét, thoát nước tốt.</div>
+                      {pitch.venue_address && (
+                        <div style={{ marginTop: '6px', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                          <div><b>📍 Địa chỉ sân:</b> {pitch.venue_address}</div>
+                          {pitch.venue_google_maps_url && (
+                            <a
+                              href={pitch.venue_google_maps_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ display: 'inline-block', marginTop: '4px', fontSize: '12px', fontWeight: '700', color: '#059669', textDecoration: 'none' }}
+                            >
+                              🗺️ Mở chỉ đường Google Maps →
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      <div style={{ marginTop: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px 12px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '800', color: '#0f172a', textTransform: 'uppercase', marginBottom: '6px' }}>
+                          ⚙️ Thông Số Kỹ Thuật Sân
+                        </div>
+                        <div><b>Kích thước:</b> {pitch.spec_size || (String(pitch.type || '').includes('7') ? '50m x 30m' : '40m x 20m')}</div>
+                        <div><b>Mặt cỏ:</b> {pitch.spec_grass || '100% Cỏ FIFA Pro sợi đệm 50mm'}</div>
+                        <div><b>Chiếu sáng:</b> {pitch.spec_lighting || 'Dàn LED 500 Lux chống chói ban đêm'}</div>
+                        <div><b>Lưới chắn bóng:</b> {pitch.spec_netting || 'Lưới PE 4mm bao quanh toàn sân cao 8m'}</div>
+                      </div>
                     </div>
                   </div>
 

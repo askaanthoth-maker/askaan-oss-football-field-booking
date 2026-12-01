@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_colors.dart';
 import '../providers/auth_provider.dart';
 import '../providers/pitch_provider.dart';
@@ -142,10 +143,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: SwissAppBar(
-        title: 'SÂN BÓNG XANH',
+        title: 'UNILAND SPORT PARK',
         subtitle: authProvider.isAuthenticated
             ? 'Hội viên: ${authProvider.user?.fullName ?? "Thành viên"}'
-            : 'PITCHFLOW • HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN',
+            : 'UNILAND SPORT PARK • HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN',
         showLiveIndicator: true,
         actions: [
           if (authProvider.isAuthenticated)
@@ -192,6 +193,62 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+
+            // ── 1B. ĐỊA CHỈ CỤM SÂN & CHỈ ĐƯỜNG GOOGLE MAPS (ST-25) ────────
+            if (pitchProvider.pitches.isNotEmpty &&
+                (pitchProvider.pitches.first.venueAddress?.trim().isNotEmpty ?? false))
+              InkWell(
+                onTap: () async {
+                  final rawUrl = pitchProvider.pitches.first.venueGoogleMapsUrl?.trim() ?? '';
+                  if (rawUrl.isEmpty) return;
+                  final normalized = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+                      ? rawUrl
+                      : 'https://$rawUrl';
+                  final uri = Uri.tryParse(normalized);
+                  if (uri == null) return;
+                  final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  if (!launched) {
+                    await launchUrl(uri, mode: LaunchMode.platformDefault);
+                  }
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: const BoxDecoration(
+                    color: AppColors.emeraldBg,
+                    border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 15, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          pitchProvider.pitches.first.venueAddress!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.pitchBlack,
+                          ),
+                        ),
+                      ),
+                      if (pitchProvider.pitches.first.venueGoogleMapsUrl?.trim().isNotEmpty ?? false) ...[
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Chỉ đường →',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
 
             // ── 2. THANH LỌC LOẠI SÂN THỤY SĨ (TABS 1PX) ───────────────────
             Container(
@@ -460,6 +517,29 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
+                    if (pitch.safeIsComposite) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                        ),
+                        child: Text(
+                          (pitch.linkedPitchNames?.isNotEmpty ?? false)
+                              ? '🔗 Sân gộp: ${pitch.linkedPitchNames!.join(' + ')}'
+                              : '🔗 Mô hình sân gộp',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
 
                     // Giá tiền cơ bản & Nút đặt sân dứt khoát

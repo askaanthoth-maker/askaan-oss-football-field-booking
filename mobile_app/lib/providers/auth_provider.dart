@@ -10,11 +10,13 @@ class AuthProvider with ChangeNotifier {
   UserModel? _user;
   String? _token;
   bool _isLoading = false;
+  List<Map<String, dynamic>> _membershipTiers = [];
 
   UserModel? get user => _user;
   String? get token => _token;
   bool get isAuthenticated => _token != null && _user != null;
   bool get isLoading => _isLoading;
+  List<Map<String, dynamic>> get membershipTiers => _membershipTiers;
 
   final Dio _dio = ApiClient().dio;
 
@@ -38,6 +40,7 @@ class AuthProvider with ChangeNotifier {
       if (res.data['success'] == true) {
         _user = UserModel.fromJson(res.data['data']);
         await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
+        await fetchMembershipTiers();
         notifyListeners();
         return true;
       }
@@ -70,6 +73,7 @@ class AuthProvider with ChangeNotifier {
         await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
 
         _isLoading = false;
+        await fetchMembershipTiers();
         notifyListeners();
         return {'success': true, 'message': 'Đăng nhập thành công!'};
       }
@@ -118,8 +122,58 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Làm mới hồ sơ tài khoản từ máy chủ (cập nhật hạng hội viên / thông tin mới nhất)
+  /// Tải bảng quy tắc 4 bậc hội viên động từ Backend (ST-22)
+  Future<void> fetchMembershipTiers() async {
+    try {
+      final res = await _dio.get(ApiEndpoints.membershipTiers);
+      if (res.data['success'] == true && res.data['data'] is List) {
+        _membershipTiers = (res.data['data'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _syncUserBenefitFromTiers();
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  /// Nhận cấu hình 4 bậc hội viên mới từ Socket.io real-time
+  void applyMembershipTiersFromSocket(dynamic rawTiers) {
+    if (rawTiers is! List) return;
+    _membershipTiers = rawTiers
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    _syncUserBenefitFromTiers();
+    notifyListeners();
+  }
+
+  void _syncUserBenefitFromTiers() {
+    if (_user == null || !_user!.isCustomer || _membershipTiers.isEmpty) return;
+    final key = _user!.normalizedMembershipTier;
+    final match = _membershipTiers.firstWhere(
+      (t) => t['tier_key']?.toString().toLowerCase() == key,
+      orElse: () => {},
+    );
+    if (match.isNotEmpty) {
+      _user = UserModel(
+        id: _user!.id,
+        username: _user!.username,
+        fullName: _user!.fullName,
+        phone: _user!.phone,
+        email: _user!.email,
+        role: _user!.role,
+        membershipTier: key,
+        tierDisplayName: match['display_name']?.toString() ?? _user!.tierDisplayName,
+        discountPercent: double.tryParse((match['discount_percent'] ?? 0).toString()) ?? _user!.safeDiscountPercent,
+        completedMatches: _user!.safeCompletedMatches,
+      );
+    }
+  }
+
+  /// Làm mới hồ sơ tài khoản từ máy chủ (cập nhật hạng hội viên / số trận / ưu đãi mới nhất)
   Future<void> refreshProfile() async {
+    await fetchMembershipTiers();
     if (_token == null) return;
     try {
       final res = await _dio.get(ApiEndpoints.authProfile);
@@ -138,7 +192,10 @@ class AuthProvider with ChangeNotifier {
   Future<void> updateMembershipTierLocally(String tier) async {
     if (_user == null || !_user!.isCustomer) return;
     final normalized = tier.trim().toLowerCase();
-    if (_user!.normalizedMembershipTier == normalized) return;
+    final match = _membershipTiers.firstWhere(
+      (t) => t['tier_key']?.toString().toLowerCase() == normalized,
+      orElse: () => {},
+    );
     _user = UserModel(
       id: _user!.id,
       username: _user!.username,
@@ -147,6 +204,11 @@ class AuthProvider with ChangeNotifier {
       email: _user!.email,
       role: _user!.role,
       membershipTier: normalized,
+      tierDisplayName: match['display_name']?.toString(),
+      discountPercent: match.isNotEmpty
+          ? (double.tryParse((match['discount_percent'] ?? 0).toString()) ?? 0.0)
+          : _user!.safeDiscountPercent,
+      completedMatches: _user!.safeCompletedMatches,
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_user', jsonEncode(_user!.toJson()));

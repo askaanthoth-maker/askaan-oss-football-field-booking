@@ -1,7 +1,13 @@
 const pool = require('../config/db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { broadcastCustomerMembershipUpdated } = require('../socket');
+const { broadcastCustomerMembershipUpdated, broadcastMembershipTiersUpdated } = require('../socket');
+const {
+  getTiersOrdered,
+  evaluateCustomerMembership,
+  checkAllExpiredMemberships,
+  recalculateAllMemberships
+} = require('../services/membershipService');
 
 // 1. Đăng nhập dành cho Quản trị & Nhân viên trực sân (bảng users)
 async function login(req, res) {
@@ -83,10 +89,34 @@ async function getProfile(req, res) {
 
     let rows;
     if (userRole === 'customer') {
+      // Tự đánh giá hết hạn / giữ hạng / thăng hạng tức thì trước khi trả hồ sơ (ST-31)
+      const evalInfo = await evaluateCustomerMembership(userId, { emitSocket: true });
       [rows] = await pool.query(
-        "SELECT id, phone as username, phone, full_name, 'customer' as role, COALESCE(membership_tier, 'standard') as membership_tier, is_active, created_at FROM customers WHERE id = ?",
+        `SELECT
+          c.id,
+          c.phone AS username,
+          c.phone,
+          c.full_name,
+          'customer' AS role,
+          COALESCE(c.membership_tier, 'standard') AS membership_tier,
+          c.tier_started_at,
+          c.tier_expires_at,
+          COALESCE(mt.display_name, 'Thành viên Thường') AS tier_display_name,
+          COALESCE(mt.discount_percent, 0) AS discount_percent,
+          (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = c.id AND b.status IN ('checked_in', 'completed')) AS completed_matches,
+          c.is_active,
+          c.created_at
+        FROM customers c
+        LEFT JOIN membership_tiers mt ON mt.tier_key = COALESCE(c.membership_tier, 'standard')
+        WHERE c.id = ?`,
         [userId]
       );
+      if (rows.length > 0 && evalInfo) {
+        rows[0] = {
+          ...rows[0],
+          ...evalInfo
+        };
+      }
     } else {
       [rows] = await pool.query(
         'SELECT id, username, full_name, role, is_active, created_at FROM users WHERE id = ?',
@@ -246,7 +276,19 @@ async function customerLogin(req, res) {
 
     // 1. Tìm trong bảng customers trước
     const [custRows] = await pool.query(
-      "SELECT id, phone, password, full_name, COALESCE(membership_tier, 'standard') as membership_tier, is_active FROM customers WHERE phone = ?",
+      `SELECT
+        c.id,
+        c.phone,
+        c.password,
+        c.full_name,
+        COALESCE(c.membership_tier, 'standard') AS membership_tier,
+        COALESCE(mt.display_name, 'Thành viên Thường') AS tier_display_name,
+        COALESCE(mt.discount_percent, 0) AS discount_percent,
+        (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = c.id AND b.status IN ('checked_in', 'completed')) AS completed_matches,
+        c.is_active
+      FROM customers c
+      LEFT JOIN membership_tiers mt ON mt.tier_key = COALESCE(c.membership_tier, 'standard')
+      WHERE c.phone = ?`,
       [accountInput]
     );
 
@@ -278,28 +320,36 @@ async function customerLogin(req, res) {
         { expiresIn: '30d' }
       );
 
+      // Tự đánh giá hết hạn / thăng hạng khi khách đăng nhập (ST-31)
+      const evalInfo = await evaluateCustomerMembership(customer.id, { emitSocket: false });
+      const mergedCustomer = {
+        id: customer.id,
+        phone: customer.phone,
+        username: customer.phone,
+        full_name: customer.full_name,
+        role: 'customer',
+        membership_tier: evalInfo?.membership_tier || customer.membership_tier || 'standard',
+        tier_display_name: evalInfo?.tier_display_name || customer.tier_display_name || 'Thành viên Thường',
+        discount_percent: Number(evalInfo?.discount_percent ?? customer.discount_percent ?? 0),
+        completed_matches: Number(evalInfo?.completed_matches ?? customer.completed_matches ?? 0),
+        tier_started_at: evalInfo?.tier_started_at || null,
+        tier_expires_at: evalInfo?.tier_expires_at || null,
+        days_remaining: evalInfo?.days_remaining ?? null,
+        cycle_spent: Number(evalInfo?.cycle_spent || 0),
+        retain_spend: Number(evalInfo?.retain_spend || 0),
+        retain_progress: Number(evalInfo?.retain_progress ?? 1),
+        is_retained: evalInfo?.is_retained ?? true,
+        next_tier: evalInfo?.next_tier || null
+      };
+
       return res.status(200).json({
         success: true,
         message: 'Đăng nhập thành công.',
         data: {
           token: token,
           role: 'customer',
-          customer: {
-            id: customer.id,
-            phone: customer.phone,
-            username: customer.phone,
-            full_name: customer.full_name,
-            role: 'customer',
-            membership_tier: customer.membership_tier || 'standard'
-          },
-          user: {
-            id: customer.id,
-            username: customer.phone,
-            phone: customer.phone,
-            full_name: customer.full_name,
-            role: 'customer',
-            membership_tier: customer.membership_tier || 'standard'
-          }
+          customer: mergedCustomer,
+          user: mergedCustomer
         }
       });
     }
@@ -792,6 +842,9 @@ async function changePassword(req, res) {
 // 14. Quản lý tài khoản Khách hàng (Dành riêng cho Admin: Danh sách, Khóa/Mở, Loại hội viên, Xóa)
 async function getAllCustomers(req, res) {
   try {
+    // Quét nhẹ các khách đã quá hạn chu kỳ trước khi hiển thị cho Admin
+    await checkAllExpiredMemberships();
+
     const [rows] = await pool.query(`
       SELECT
         c.id,
@@ -799,19 +852,51 @@ async function getAllCustomers(req, res) {
         c.full_name,
         c.is_active,
         COALESCE(c.membership_tier, 'standard') AS membership_tier,
+        c.tier_started_at,
+        c.tier_expires_at,
+        COALESCE(mt.retain_spend, 0) AS retain_spend,
+        COALESCE(mt.discount_percent, 0) AS discount_percent,
         c.created_at,
         COUNT(DISTINCT b.id) AS booking_count,
-        COALESCE(SUM(CASE WHEN b.status != 'cancelled' THEN b.total_price ELSE 0 END), 0) AS total_spent
+        COUNT(DISTINCT CASE WHEN b.status IN ('checked_in', 'completed') THEN b.id END) AS completed_matches,
+        COALESCE(SUM(CASE WHEN b.status != 'cancelled' THEN (
+          b.total_price + COALESCE((SELECT SUM(bs.quantity * bs.unit_price) FROM booking_services bs WHERE bs.booking_id = b.id), 0)
+        ) ELSE 0 END), 0) AS total_spent,
+        COALESCE(SUM(CASE
+          WHEN b.status != 'cancelled'
+            AND (b.status IN ('checked_in', 'completed') OR b.payment_status = 'paid')
+            AND (c.tier_started_at IS NULL OR b.created_at >= c.tier_started_at)
+          THEN (
+            b.total_price + COALESCE((SELECT SUM(bs.quantity * bs.unit_price) FROM booking_services bs WHERE bs.booking_id = b.id), 0)
+          )
+          ELSE 0
+        END), 0) AS cycle_spent
       FROM customers c
+      LEFT JOIN membership_tiers mt ON mt.tier_key = COALESCE(c.membership_tier, 'standard')
       LEFT JOIN bookings b ON b.customer_id = c.id
-      GROUP BY c.id, c.phone, c.full_name, c.is_active, c.membership_tier, c.created_at
+      GROUP BY c.id, c.phone, c.full_name, c.is_active, c.membership_tier, c.tier_started_at, c.tier_expires_at, mt.retain_spend, mt.discount_percent, c.created_at
       ORDER BY c.id DESC
     `);
 
+    const now = new Date();
+    const enriched = rows.map(r => {
+      const expiresAt = r.tier_expires_at ? new Date(r.tier_expires_at) : null;
+      const daysRemaining = expiresAt
+        ? Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+        : null;
+      return {
+        ...r,
+        cycle_spent: Number(r.cycle_spent || 0),
+        retain_spend: Number(r.retain_spend || 0),
+        discount_percent: Number(r.discount_percent || 0),
+        days_remaining: daysRemaining
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      total: rows.length,
-      data: rows
+      total: enriched.length,
+      data: enriched
     });
   } catch (error) {
     return res.status(500).json({
@@ -868,13 +953,35 @@ async function updateCustomerMembership(req, res) {
       return res.status(404).json({ success: false, message: 'Khách hàng không tồn tại.' });
     }
 
-    await pool.query('UPDATE customers SET membership_tier = ? WHERE id = ?', [tier, customerId]);
-    broadcastCustomerMembershipUpdated({ customer_id: customerId, membership_tier: tier });
+    let startedAt = null;
+    let expiresAt = null;
+    if (tier !== 'standard') {
+      const [tRows] = await pool.query('SELECT duration_days FROM membership_tiers WHERE tier_key = ? LIMIT 1', [tier]);
+      const days = Math.max(1, Number(tRows[0]?.duration_days || 90));
+      startedAt = new Date();
+      expiresAt = new Date(startedAt.getTime() + days * 24 * 60 * 60 * 1000);
+    }
+
+    await pool.query(
+      'UPDATE customers SET membership_tier = ?, tier_started_at = ?, tier_expires_at = ? WHERE id = ?',
+      [tier, startedAt, expiresAt, customerId]
+    );
+    broadcastCustomerMembershipUpdated({
+      customer_id: customerId,
+      membership_tier: tier,
+      tier_started_at: startedAt ? startedAt.toISOString() : null,
+      tier_expires_at: expiresAt ? expiresAt.toISOString() : null
+    });
 
     return res.status(200).json({
       success: true,
       message: `Đã cập nhật loại hội viên cho "${rows[0].full_name}" thành công!`,
-      data: { id: customerId, membership_tier: tier }
+      data: {
+        id: customerId,
+        membership_tier: tier,
+        tier_started_at: startedAt ? startedAt.toISOString() : null,
+        tier_expires_at: expiresAt ? expiresAt.toISOString() : null
+      }
     });
   } catch (error) {
     return res.status(500).json({
@@ -917,6 +1024,141 @@ async function deleteCustomer(req, res) {
   }
 }
 
+// 15. Cấu hình Quy Tắc Hội Viên 4 Bậc (ST-31: Chi tiêu lên hạng, Chỉ tiêu giữ hạng, Thời hạn & % Giảm giá)
+async function getMembershipTiers(req, res) {
+  try {
+    const formatted = await getTiersOrdered();
+    return res.status(200).json({ success: true, data: formatted });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi tải cấu hình hạng hội viên: ' + error.message
+    });
+  }
+}
+
+async function updateMembershipTiers(req, res) {
+  const conn = await pool.getConnection();
+  try {
+    const { tiers } = req.body;
+    const expectedOrder = ['standard', 'silver', 'gold', 'vip'];
+    if (!Array.isArray(tiers) || tiers.length !== 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng cung cấp đầy đủ cấu hình cho cả 4 bậc hội viên (standard, silver, gold, vip).'
+      });
+    }
+
+    const tierMap = new Map();
+    for (const item of tiers) {
+      const key = String(item?.tier_key || '').trim().toLowerCase();
+      if (!expectedOrder.includes(key)) {
+        return res.status(400).json({ success: false, message: `Mã hạng không hợp lệ: ${key}` });
+      }
+      const displayName = String(item?.display_name || '').trim();
+      if (!displayName) {
+        return res.status(400).json({ success: false, message: `Tên hiển thị của hạng ${key} không được để trống.` });
+      }
+      const minMatches = key === 'standard' ? 0 : Math.max(0, Math.floor(Number(item?.min_matches || 0)));
+      const minSpend = key === 'standard' ? 0 : Math.round(Number(item?.min_spend));
+      const retainSpend = key === 'standard' ? 0 : Math.round(Number(item?.retain_spend));
+      const durationDays = key === 'standard' ? 0 : Math.floor(Number(item?.duration_days));
+      const discountPercent = Number(item?.discount_percent);
+
+      if (!Number.isFinite(minSpend) || minSpend < 0) {
+        return res.status(400).json({ success: false, message: `Chi tiêu lên hạng của "${displayName}" phải >= 0.` });
+      }
+      if (!Number.isFinite(retainSpend) || retainSpend < 0) {
+        return res.status(400).json({ success: false, message: `Chỉ tiêu giữ hạng của "${displayName}" phải >= 0.` });
+      }
+      if (key !== 'standard' && (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > 3650)) {
+        return res.status(400).json({ success: false, message: `Thời hạn hạng của "${displayName}" phải từ 1 đến 3650 ngày.` });
+      }
+      if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+        return res.status(400).json({ success: false, message: `% Giảm giá của hạng "${displayName}" phải nằm trong khoảng 0% - 100%.` });
+      }
+
+      tierMap.set(key, {
+        tier_key: key,
+        display_name: displayName,
+        min_matches: minMatches,
+        min_spend: minSpend,
+        retain_spend: retainSpend,
+        duration_days: durationDays,
+        discount_percent: Number(discountPercent.toFixed(2)),
+        sort_order: expectedOrder.indexOf(key) + 1
+      });
+    }
+
+    const ordered = expectedOrder.map(k => tierMap.get(k));
+    if (ordered.some(x => !x)) {
+      return res.status(400).json({ success: false, message: 'Thiếu một trong 4 hạng bắt buộc (standard, silver, gold, vip).' });
+    }
+
+    // Kiểm tra thứ tự chi tiêu lên hạng tăng dần giữa các bậc
+    for (let i = 1; i < ordered.length; i++) {
+      if (ordered[i].min_spend <= ordered[i - 1].min_spend) {
+        return res.status(400).json({
+          success: false,
+          message: `Chi tiêu lên hạng của "${ordered[i].display_name}" (${ordered[i].min_spend.toLocaleString('vi-VN')}đ) phải lớn hơn "${ordered[i - 1].display_name}" (${ordered[i - 1].min_spend.toLocaleString('vi-VN')}đ).`
+        });
+      }
+    }
+
+    await conn.beginTransaction();
+    for (const t of ordered) {
+      await conn.query(
+        `INSERT INTO membership_tiers (tier_key, display_name, min_matches, min_spend, retain_spend, duration_days, discount_percent, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           display_name = VALUES(display_name),
+           min_matches = VALUES(min_matches),
+           min_spend = VALUES(min_spend),
+           retain_spend = VALUES(retain_spend),
+           duration_days = VALUES(duration_days),
+           discount_percent = VALUES(discount_percent),
+           sort_order = VALUES(sort_order)`,
+        [t.tier_key, t.display_name, t.min_matches, t.min_spend, t.retain_spend, t.duration_days, t.discount_percent, t.sort_order]
+      );
+    }
+    await conn.commit();
+
+    broadcastMembershipTiersUpdated(ordered);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đã lưu cấu hình quy tắc Hội viên 4 bậc (Chi tiêu & Chu kỳ giữ hạng) thành công!',
+      data: ordered
+    });
+  } catch (error) {
+    await conn.rollback();
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi lưu cấu hình hạng hội viên: ' + error.message
+    });
+  } finally {
+    conn.release();
+  }
+}
+
+async function recalculateCustomerMemberships(req, res) {
+  try {
+    const result = await recalculateAllMemberships();
+    return res.status(200).json({
+      success: true,
+      message: result.changed_count > 0
+        ? `Đã xét duyệt & cập nhật hạng cho ${result.changed_count}/${result.total_checked} khách hàng theo chi tiêu và hạn mức!`
+        : `Đã kiểm tra ${result.total_checked} khách hàng — tất cả đều đúng hạng & thời hạn hiện hành.`,
+      data: result
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi đồng bộ hạng khách hàng: ' + error.message
+    });
+  }
+}
+
 module.exports = {
   login,
   getProfile,
@@ -934,5 +1176,8 @@ module.exports = {
   getAllCustomers,
   toggleCustomerStatus,
   updateCustomerMembership,
-  deleteCustomer
+  deleteCustomer,
+  getMembershipTiers,
+  updateMembershipTiers,
+  recalculateCustomerMemberships
 };

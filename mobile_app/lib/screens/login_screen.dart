@@ -148,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'ĐẶT SÂN BÓNG ĐÁ',
+                    'UNILAND SPORT PARK',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 24,

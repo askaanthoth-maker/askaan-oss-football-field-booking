@@ -56,6 +56,17 @@ class PitchModel {
   final int reviewCount;
   final List<PitchImageModel> images;
   final List<PitchReviewModel> reviews;
+  // Thông số kỹ thuật động & địa chỉ cụm sân (ST-25 — nullable an toàn Hot Reload)
+  final String? specSize;
+  final String? specGrass;
+  final String? specLighting;
+  final String? specNetting;
+  final String? venueAddress;
+  final String? venueGoogleMapsUrl;
+  // Mô hình Sân Gộp / Liên kết 2 chiều (ST-32 — nullable an toàn Hot Reload)
+  final bool? isComposite;
+  final List<int>? linkedPitchIds;
+  final List<String>? linkedPitchNames;
 
   PitchModel({
     required this.id,
@@ -69,6 +80,15 @@ class PitchModel {
     this.reviewCount = 0,
     this.images = const [],
     this.reviews = const [],
+    this.specSize,
+    this.specGrass,
+    this.specLighting,
+    this.specNetting,
+    this.venueAddress,
+    this.venueGoogleMapsUrl,
+    this.isComposite = false,
+    this.linkedPitchIds,
+    this.linkedPitchNames,
   });
 
   factory PitchModel.fromJson(Map<String, dynamic> json) {
@@ -82,6 +102,15 @@ class PitchModel {
             .toList() ??
         [];
 
+    final linkedIds = (json['linked_pitch_ids'] as List?)
+        ?.map((e) => int.tryParse(e.toString()) ?? 0)
+        .where((n) => n > 0)
+        .toList();
+    final linkedNames = (json['linked_pitch_names'] as List?)
+        ?.map((e) => e.toString())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
     return PitchModel(
       id: json['id'] ?? 0,
       name: json['name'] ?? '',
@@ -94,8 +123,19 @@ class PitchModel {
       reviewCount: int.tryParse((json['rating_stats']?['total_reviews'] ?? json['total_reviews'] ?? json['review_count'])?.toString() ?? '0') ?? 0,
       images: imagesList,
       reviews: reviewsList,
+      specSize: json['spec_size']?.toString(),
+      specGrass: json['spec_grass']?.toString(),
+      specLighting: json['spec_lighting']?.toString(),
+      specNetting: json['spec_netting']?.toString(),
+      venueAddress: json['venue_address']?.toString(),
+      venueGoogleMapsUrl: json['venue_google_maps_url']?.toString(),
+      isComposite: json['is_composite'] == true || (linkedIds != null && linkedIds.isNotEmpty),
+      linkedPitchIds: linkedIds,
+      linkedPitchNames: linkedNames,
     );
   }
+
+  bool get safeIsComposite => isComposite == true || (linkedPitchNames != null && linkedPitchNames!.isNotEmpty);
 
   bool get isMaintenance => status == 'maintenance';
 }

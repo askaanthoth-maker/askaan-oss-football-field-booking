@@ -138,7 +138,7 @@ function LoginPage() {
           }}
         >
           <span style={{ fontSize: '24px' }}>⚽</span>
-          <span>SÂN BÓNG ĐÁ ASKAAN</span>
+          <span>UNILAND SPORT PARK</span>
         </div>
 
         <button

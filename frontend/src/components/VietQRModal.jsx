@@ -6,7 +6,7 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
   const [copiedField, setCopiedField] = useState(null);
   const [settings, setSettings] = useState({
-    account_name: 'SAN BONG DA ASKAAN',
+    account_name: 'UNILAND SPORT PARK',
     account_number: '0987654321',
     bank_code: 'MB',
     qr_image_url: null,
@@ -40,7 +40,7 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
   const bankId = settings.bank_code || 'MB';
   const accountNo = settings.account_number || '0987654321';
-  const accountName = settings.account_name || 'SAN BONG DA ASKAAN';
+  const accountName = settings.account_name || 'UNILAND SPORT PARK';
 
   // Nếu Admin đã cài đặt ảnh QR tĩnh riêng thì dùng ảnh đó, ngược lại sinh mã QR tự động
   const qrUrl = settings.qr_image_url && settings.qr_image_url.trim()

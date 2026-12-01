@@ -2,6 +2,66 @@ const pool = require('../config/db');
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const { broadcastPitchStatusChanged } = require('../socket');
+const { getPitchLinksMap, refreshPitchLinksCache } = require('../services/pitchLinkService');
+
+function parseLinkedPitchIds(raw) {
+  if (raw === undefined || raw === null || raw === '') return [];
+  if (Array.isArray(raw)) {
+    return [...new Set(raw.map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return [...new Set(parsed.map(Number).filter(n => Number.isInteger(n) && n > 0))];
+      }
+    } catch (_) {
+      return [...new Set(trimmed.split(',').map(Number).filter(n => Number.isInteger(n) && n > 0))];
+    }
+  }
+  return [];
+}
+
+async function validateAndSavePitchLinks(conn, parentPitchId, rawLinkedIds) {
+  const cleanIds = parseLinkedPitchIds(rawLinkedIds).filter(id => id !== Number(parentPitchId));
+
+  if (cleanIds.length === 0) {
+    await conn.query('DELETE FROM pitch_links WHERE parent_pitch_id = ?', [parentPitchId]);
+    return [];
+  }
+
+  if (cleanIds.length < 2) {
+    throw new Error('Mô hình Sân Gộp yêu cầu tích chọn tối thiểu 2 sân đơn thành phần.');
+  }
+
+  // Kiểm tra chính sân này không đang là sân con của sân gộp khác (tránh lồng nhiều tầng)
+  const [asChild] = await conn.query('SELECT parent_pitch_id FROM pitch_links WHERE child_pitch_id = ? LIMIT 1', [parentPitchId]);
+  if (asChild.length > 0) {
+    throw new Error('Sân này đang là sân thành phần của một sân gộp khác, không thể biến thành sân gộp.');
+  }
+
+  // Kiểm tra tất cả sân con tồn tại và không có sân nào là sân gộp khác
+  const [existingChildren] = await conn.query('SELECT id, name FROM pitches WHERE id IN (?)', [cleanIds]);
+  if (existingChildren.length !== cleanIds.length) {
+    throw new Error('Một hoặc nhiều sân thành phần được chọn không tồn tại.');
+  }
+
+  const [nestedParents] = await conn.query(
+    'SELECT DISTINCT parent_pitch_id FROM pitch_links WHERE parent_pitch_id IN (?)',
+    [cleanIds]
+  );
+  if (nestedParents.length > 0) {
+    throw new Error('Không được chọn một Sân Gộp làm sân thành phần (chỉ chọn các sân đơn để tránh lồng vòng lặp).');
+  }
+
+  await conn.query('DELETE FROM pitch_links WHERE parent_pitch_id = ?', [parentPitchId]);
+  for (const childId of cleanIds) {
+    await conn.query('INSERT INTO pitch_links (parent_pitch_id, child_pitch_id) VALUES (?, ?)', [parentPitchId, childId]);
+  }
+  return cleanIds;
+}
 
 // 1. Lấy danh sách toàn bộ các sân bóng kèm điểm đánh giá sao
 async function getAllPitches(req, res) {
@@ -17,6 +77,10 @@ async function getAllPitches(req, res) {
         p.status, 
         p.avatar_url,
         p.avatar_url AS image,
+        p.spec_size,
+        p.spec_grass,
+        p.spec_lighting,
+        p.spec_netting,
         COALESCE(ROUND(AVG(r.rating), 1), 5.0) AS average_rating,
         COUNT(r.id) AS total_reviews
       FROM pitches p
@@ -41,10 +105,41 @@ async function getAllPitches(req, res) {
 
     const [rows] = await pool.query(query, params);
 
+    // Kèm địa chỉ & link Google Maps chung của cụm sân (ST-25) & quan hệ sân gộp (ST-32)
+    let venueInfo = { address: '', google_maps_url: '' };
+    try {
+      const [vRows] = await pool.query('SELECT venue_name, address, google_maps_url FROM venue_settings ORDER BY id ASC LIMIT 1');
+      if (vRows.length > 0) venueInfo = vRows[0];
+    } catch (_) {}
+
+    const { childrenByParent, parentsByChild } = await getPitchLinksMap(pool);
+    const [allPitchNamesRows] = await pool.query('SELECT id, name, status FROM pitches');
+    const pitchInfoById = new Map(allPitchNamesRows.map(p => [Number(p.id), p]));
+
+    const enriched = rows.map(r => {
+      const pid = Number(r.id);
+      const childIds = childrenByParent.get(pid) || [];
+      const parentIds = parentsByChild.get(pid) || [];
+      const childNames = childIds.map(cid => pitchInfoById.get(cid)?.name).filter(Boolean);
+      const hasChildMaintenance = childIds.some(cid => pitchInfoById.get(cid)?.status === 'maintenance');
+      return {
+        ...r,
+        status: hasChildMaintenance ? 'maintenance' : r.status,
+        raw_status: r.status,
+        is_composite: childIds.length > 0,
+        linked_pitch_ids: childIds,
+        linked_pitch_names: childNames,
+        parent_pitch_ids: parentIds,
+        venue_address: venueInfo.address || '',
+        venue_google_maps_url: venueInfo.google_maps_url || ''
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      total: rows.length,
-      data: rows
+      total: enriched.length,
+      venue: venueInfo,
+      data: enriched
     });
   } catch (error) {
     return res.status(500).json({
@@ -60,7 +155,7 @@ async function getPitchById(req, res) {
     const pitchId = req.params.id;
 
     const [pitchRows] = await pool.query(
-      'SELECT id, name, type, price_default, status, avatar_url FROM pitches WHERE id = ?',
+      'SELECT id, name, type, price_default, status, avatar_url, spec_size, spec_grass, spec_lighting, spec_netting FROM pitches WHERE id = ?',
       [pitchId]
     );
 
@@ -94,9 +189,34 @@ async function getPitchById(req, res) {
       ? Number((reviewRows.reduce((sum, r) => sum + Number(r.rating), 0) / totalReviews).toFixed(1))
       : 5.0;
 
+    let venueInfo = { address: '', google_maps_url: '' };
+    try {
+      const [vRows] = await pool.query('SELECT venue_name, address, google_maps_url FROM venue_settings ORDER BY id ASC LIMIT 1');
+      if (vRows.length > 0) venueInfo = vRows[0];
+    } catch (_) {}
+
+    const { childrenByParent, parentsByChild } = await getPitchLinksMap(pool);
+    const childIds = childrenByParent.get(Number(pitchId)) || [];
+    const parentIds = parentsByChild.get(Number(pitchId)) || [];
+    let childNames = [];
+    let hasChildMaintenance = false;
+    if (childIds.length > 0) {
+      const [cRows] = await pool.query('SELECT id, name, status FROM pitches WHERE id IN (?)', [childIds]);
+      childNames = cRows.map(c => c.name);
+      hasChildMaintenance = cRows.some(c => c.status === 'maintenance');
+    }
+
     const pitchData = {
       ...pitchRows[0],
+      status: hasChildMaintenance ? 'maintenance' : pitchRows[0].status,
+      raw_status: pitchRows[0].status,
+      is_composite: childIds.length > 0,
+      linked_pitch_ids: childIds,
+      linked_pitch_names: childNames,
+      parent_pitch_ids: parentIds,
       image: pitchRows[0].avatar_url,
+      venue_address: venueInfo.address || '',
+      venue_google_maps_url: venueInfo.google_maps_url || '',
       images: imageRows, // Danh sách ảnh mô tả kèm id, image_url, caption
       gallery_urls: imageRows.map(img => img.image_url),
       reviews: reviewRows, // Danh sách review
@@ -139,7 +259,7 @@ async function getTimeSlots(req, res) {
 // 4. Admin tạo sân bóng mới (Hỗ trợ upload ảnh từ máy)
 async function createPitch(req, res) {
   try {
-    const { name, type, price_default } = req.body;
+    const { name, type, price_default, spec_size, spec_grass, spec_lighting, spec_netting } = req.body;
 
     if (!name || !type || !price_default) {
       return res.status(400).json({
@@ -148,32 +268,68 @@ async function createPitch(req, res) {
       });
     }
 
-    // Chuyển đổi ảnh upload trực tiếp sang Base64 Data URI để mobile và web load tức thì
+    // Chuyển đổi ảnh upload sang Base64 nếu <= 500KB; nếu lớn hơn lưu đường dẫn tĩnh /uploads/pitches để tránh lỗi MySQL ECONNRESET (ST-33)
     let avatarUrl = req.body.avatar_url || 'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?w=800';
     if (req.file) {
       try {
-        const mimeType = req.file.mimetype || 'image/jpeg';
         const fileBuffer = fs.readFileSync(req.file.path);
-        avatarUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
+        if (fileBuffer.length <= 500 * 1024) {
+          const mimeType = req.file.mimetype || 'image/jpeg';
+          avatarUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
+        } else {
+          avatarUrl = `/uploads/pitches/${req.file.filename}`;
+        }
       } catch (e) {
-        avatarUrl = `http://localhost:5000/uploads/pitches/${req.file.filename}`;
+        avatarUrl = `/uploads/pitches/${req.file.filename}`;
       }
     }
 
-    const [result] = await pool.query(
-      'INSERT INTO pitches (name, type, price_default, status, avatar_url) VALUES (?, ?, ?, ?, ?)',
-      [name.trim(), type.trim(), Number(price_default), 'active', avatarUrl]
-    );
+    const sSize = spec_size ? String(spec_size).trim() : null;
+    const sGrass = spec_grass ? String(spec_grass).trim() : null;
+    const sLighting = spec_lighting ? String(spec_lighting).trim() : null;
+    const sNetting = spec_netting ? String(spec_netting).trim() : null;
+
+    const conn = await pool.getConnection();
+    let newPitchId;
+    let savedLinkedIds = [];
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.query(
+        'INSERT INTO pitches (name, type, price_default, status, avatar_url, spec_size, spec_grass, spec_lighting, spec_netting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [name.trim(), type.trim(), Number(price_default), 'active', avatarUrl, sSize, sGrass, sLighting, sNetting]
+      );
+      newPitchId = result.insertId;
+      if (req.body.linked_pitch_ids !== undefined) {
+        savedLinkedIds = await validateAndSavePitchLinks(conn, newPitchId, req.body.linked_pitch_ids);
+      }
+      await conn.commit();
+    } catch (txErr) {
+      try { await conn.rollback(); } catch (_) {}
+      const statusCode = txErr.code ? 500 : 400;
+      return res.status(statusCode).json({ success: false, message: 'Lỗi khi tạo sân bóng: ' + txErr.message });
+    } finally {
+      conn.release();
+    }
+
+    await refreshPitchLinksCache();
 
     return res.status(201).json({
       success: true,
-      message: 'Thêm sân bóng mới thành công.',
+      message: savedLinkedIds.length > 0
+        ? `Thêm Sân Gộp "${name.trim()}" (liên kết ${savedLinkedIds.length} sân con) thành công!`
+        : 'Thêm sân bóng mới thành công.',
       data: {
-        id: result.insertId,
+        id: newPitchId,
         name,
         type,
         price_default: Number(price_default),
-        avatar_url: avatarUrl
+        avatar_url: avatarUrl,
+        spec_size: sSize,
+        spec_grass: sGrass,
+        spec_lighting: sLighting,
+        spec_netting: sNetting,
+        is_composite: savedLinkedIds.length > 0,
+        linked_pitch_ids: savedLinkedIds
       }
     });
   } catch (error) {
@@ -302,7 +458,7 @@ async function updateTimeRule(req, res) {
 async function updatePitch(req, res) {
   try {
     const pitchId = req.params.id;
-    const { name, type, price_default } = req.body;
+    const { name, type, price_default, spec_size, spec_grass, spec_lighting, spec_netting } = req.body;
 
     if (!name || !type || !price_default) {
       return res.status(400).json({
@@ -322,20 +478,46 @@ async function updatePitch(req, res) {
     let avatarUrl = existing[0].avatar_url;
     if (req.file) {
       try {
-        const mimeType = req.file.mimetype || 'image/jpeg';
         const fileBuffer = fs.readFileSync(req.file.path);
-        avatarUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
+        if (fileBuffer.length <= 500 * 1024) {
+          const mimeType = req.file.mimetype || 'image/jpeg';
+          avatarUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
+        } else {
+          avatarUrl = `/uploads/pitches/${req.file.filename}`;
+        }
       } catch (e) {
-        avatarUrl = `http://localhost:5000/uploads/pitches/${req.file.filename}`;
+        avatarUrl = `/uploads/pitches/${req.file.filename}`;
       }
     } else if (req.body.avatar_url) {
       avatarUrl = req.body.avatar_url;
     }
 
-    await pool.query(
-      'UPDATE pitches SET name = ?, type = ?, price_default = ?, avatar_url = ? WHERE id = ?',
-      [name.trim(), type.trim(), Number(price_default), avatarUrl, pitchId]
-    );
+    const sSize = spec_size !== undefined ? (String(spec_size).trim() || null) : existing[0].spec_size;
+    const sGrass = spec_grass !== undefined ? (String(spec_grass).trim() || null) : existing[0].spec_grass;
+    const sLighting = spec_lighting !== undefined ? (String(spec_lighting).trim() || null) : existing[0].spec_lighting;
+    const sNetting = spec_netting !== undefined ? (String(spec_netting).trim() || null) : existing[0].spec_netting;
+
+    const conn = await pool.getConnection();
+    let savedLinkedIds;
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        'UPDATE pitches SET name = ?, type = ?, price_default = ?, avatar_url = ?, spec_size = ?, spec_grass = ?, spec_lighting = ?, spec_netting = ? WHERE id = ?',
+        [name.trim(), type.trim(), Number(price_default), avatarUrl, sSize, sGrass, sLighting, sNetting, pitchId]
+      );
+      if (req.body.linked_pitch_ids !== undefined) {
+        savedLinkedIds = await validateAndSavePitchLinks(conn, pitchId, req.body.linked_pitch_ids);
+      }
+      await conn.commit();
+    } catch (txErr) {
+      try { await conn.rollback(); } catch (_) {}
+      const statusCode = txErr.code ? 500 : 400;
+      return res.status(statusCode).json({ success: false, message: 'Lỗi khi cập nhật sân: ' + txErr.message });
+    } finally {
+      conn.release();
+    }
+
+    await refreshPitchLinksCache();
 
     return res.status(200).json({
       success: true,
@@ -345,7 +527,12 @@ async function updatePitch(req, res) {
         name: name.trim(),
         type: type.trim(),
         price_default: Number(price_default),
-        avatar_url: avatarUrl
+        avatar_url: avatarUrl,
+        spec_size: sSize,
+        spec_grass: sGrass,
+        spec_lighting: sLighting,
+        spec_netting: sNetting,
+        ...(savedLinkedIds !== undefined ? { is_composite: savedLinkedIds.length > 0, linked_pitch_ids: savedLinkedIds } : {})
       }
     });
   } catch (error) {
@@ -555,6 +742,70 @@ async function deletePitchReview(req, res) {
   }
 }
 
+// 14. Lấy & Cập nhật địa chỉ cụm sân + link Google Maps (ST-25)
+async function getVenueInfo(req, res) {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, venue_name, address, google_maps_url, updated_at FROM venue_settings ORDER BY id ASC LIMIT 1'
+    );
+    const info = rows[0] || {
+      venue_name: 'Uniland Sport Park',
+      address: '98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng',
+      google_maps_url: 'https://www.google.com/maps?q=16.0185,108.2104'
+    };
+    return res.status(200).json({ success: true, data: info });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi lấy thông tin địa chỉ cụm sân: ' + error.message
+    });
+  }
+}
+
+async function updateVenueInfo(req, res) {
+  try {
+    const { venue_name, address, google_maps_url } = req.body;
+    const cleanAddress = String(address || '').trim();
+    const cleanMapsUrl = String(google_maps_url || '').trim();
+    const cleanVenueName = String(venue_name || 'Uniland Sport Park').trim() || 'Uniland Sport Park';
+
+    if (!cleanAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập địa chỉ hiển thị của sân bóng.'
+      });
+    }
+
+    const [rows] = await pool.query('SELECT id FROM venue_settings ORDER BY id ASC LIMIT 1');
+    if (rows.length > 0) {
+      await pool.query(
+        'UPDATE venue_settings SET venue_name = ?, address = ?, google_maps_url = ? WHERE id = ?',
+        [cleanVenueName, cleanAddress, cleanMapsUrl || null, rows[0].id]
+      );
+    } else {
+      await pool.query(
+        'INSERT INTO venue_settings (venue_name, address, google_maps_url) VALUES (?, ?, ?)',
+        [cleanVenueName, cleanAddress, cleanMapsUrl || null]
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đã lưu địa chỉ sân & link Google Maps thành công!',
+      data: {
+        venue_name: cleanVenueName,
+        address: cleanAddress,
+        google_maps_url: cleanMapsUrl || null
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi lưu địa chỉ cụm sân: ' + error.message
+    });
+  }
+}
+
 module.exports = {
   getAllPitches,
   getPitchById,
@@ -569,5 +820,7 @@ module.exports = {
   deletePitchImage,
   addPitchReview,
   getAllPitchReviews,
-  deletePitchReview
+  deletePitchReview,
+  getVenueInfo,
+  updateVenueInfo
 };

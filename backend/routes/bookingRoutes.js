@@ -15,6 +15,8 @@ router.post('/', verifyToken, (req, res, next) => {
   return bookingController.createOnlineBooking(req, res, next);
 });
 router.get('/my', verifyToken, requireRole(['customer']), bookingController.getMyBookings);
+router.get('/notifications/my', verifyToken, requireRole(['customer']), bookingController.getMyNotifications);
+router.patch('/notifications/read-all', verifyToken, requireRole(['customer']), bookingController.markMyNotificationsRead);
 router.get('/:id', verifyToken, bookingController.getBookingDetail);
 router.patch('/:id/cancel', verifyToken, requireRole(['customer']), bookingController.cancelMyBooking);
 router.post('/:id/extend', verifyToken, bookingController.extendBooking);
@@ -25,5 +27,6 @@ router.get('/', verifyToken, requireRole(['admin', 'staff']), bookingController.
 router.patch('/:id/status', verifyToken, requireRole(['admin', 'staff']), bookingController.updateBookingStatus);
 router.patch('/:id/checkin', verifyToken, requireRole(['admin', 'staff']), bookingController.checkinBooking);
 router.patch('/:id/payment', verifyToken, requireRole(['admin', 'staff']), bookingController.updatePaymentStatus);
+router.patch('/:id/reschedule', verifyToken, requireRole(['admin', 'staff']), bookingController.rescheduleBooking);
 
 module.exports = router;

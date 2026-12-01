@@ -20,6 +20,11 @@ router.patch('/customers/:id/toggle-status', verifyToken, requireRole(['admin'])
 router.patch('/customers/:id/membership', verifyToken, requireRole(['admin']), authController.updateCustomerMembership);
 router.delete('/customers/:id', verifyToken, requireRole(['admin']), authController.deleteCustomer);
 
+// Cấu hình quy tắc Hội viên 4 bậc (ST-22: Công khai đọc, Admin sửa & đồng bộ hạng)
+router.get('/membership-tiers', authController.getMembershipTiers);
+router.put('/membership-tiers', verifyToken, requireRole(['admin']), authController.updateMembershipTiers);
+router.post('/membership-tiers/recalculate', verifyToken, requireRole(['admin']), authController.recalculateCustomerMemberships);
+
 // Tuyến đường khách hàng (Web & Mobile App)
 router.post('/register', authController.customerRegister);
 router.post('/customer/register', authController.customerRegister);

@@ -597,7 +597,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
       backgroundColor: AppColors.canvas,
       appBar: SwissAppBar(
         title: 'CHI TIẾT VÉ #${widget.bookingId}',
-        subtitle: 'DIGITAL MATCH PASS • PITCHFLOW',
+        subtitle: 'DIGITAL MATCH PASS • UNILAND SPORT PARK',
         showBack: true,
         actions: [
           IconButton(
@@ -769,9 +769,65 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                   _buildInfoRow(Icons.person, 'Người đặt', customerName),
                                   const SizedBox(height: 10),
                                   _buildInfoRow(Icons.phone, 'Số điện thoại', customerPhone),
-                                  if (note.isNotEmpty) ...[
-                                    const SizedBox(height: 10),
-                                    _buildInfoRow(Icons.notes, 'Lời nhắn', note),
+                                  if (note.toString().trim().isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: note.toString().contains('[ĐỔI LỊCH')
+                                            ? const Color(0xFFFFFBEB)
+                                            : AppColors.canvas,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: note.toString().contains('[ĐỔI LỊCH')
+                                              ? const Color(0xFFFDE68A)
+                                              : AppColors.border,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                note.toString().contains('[ĐỔI LỊCH')
+                                                    ? Icons.update
+                                                    : Icons.notes,
+                                                size: 15,
+                                                color: note.toString().contains('[ĐỔI LỊCH')
+                                                    ? const Color(0xFFB45309)
+                                                    : AppColors.primaryLight,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  note.toString().contains('[ĐỔI LỊCH')
+                                                      ? 'Ghi chú & Lịch sử đổi lịch'
+                                                      : 'Lời nhắn / Ghi chú',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: note.toString().contains('[ĐỔI LỊCH')
+                                                        ? const Color(0xFF92400E)
+                                                        : AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            note.toString().trim(),
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 12.5,
+                                              height: 1.45,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
 
                                   const SizedBox(height: 18),

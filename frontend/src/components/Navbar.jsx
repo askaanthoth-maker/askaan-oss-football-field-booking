@@ -128,7 +128,7 @@ function Navbar() {
             color: '#0A3D24',
             lineHeight: '1.1'
           }}>
-            SÂN BÓNG XANH
+            UNILAND SPORT PARK
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
             <span className="swiss-nav-dot" />
@@ -140,7 +140,7 @@ function Navbar() {
               textTransform: 'uppercase',
               fontWeight: '700'
             }}>
-              PITCHFLOW • LIVE 24/7
+              SPORT PARK • LIVE 24/7
             </span>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_colors.dart';
 import '../providers/auth_provider.dart';
 import '../providers/pitch_provider.dart';
@@ -247,7 +248,93 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // ── MA TRẬN THÔNG SỐ KỸ THUẬT ATHLETIC MATRIX ───────────────
+                  // Badge Sân Gộp nếu sân này liên kết từ nhiều sân con (ST-32)
+                  if (pitch.safeIsComposite && (pitch.linkedPitchNames?.isNotEmpty ?? false)) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: Text(
+                        '🔗 Mô hình sân gộp từ: ${pitch.linkedPitchNames!.join(' + ')}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // ── ĐỊA CHỈ CỤM SÂN & CHỈ ĐƯỜNG GOOGLE MAPS (ST-25) ─────────
+                  if (pitch.venueAddress != null && pitch.venueAddress!.trim().isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldBg,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35), width: 1),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.location_on, size: 16, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  pitch.venueAddress!.trim(),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.pitchBlack,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (pitch.venueGoogleMapsUrl != null && pitch.venueGoogleMapsUrl!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            InkWell(
+                              onTap: () async {
+                                final rawUrl = pitch.venueGoogleMapsUrl!.trim();
+                                final normalized = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+                                    ? rawUrl
+                                    : 'https://$rawUrl';
+                                final uri = Uri.tryParse(normalized);
+                                if (uri == null) return;
+                                final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                if (!launched) {
+                                  await launchUrl(uri, mode: LaunchMode.platformDefault);
+                                }
+                              },
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 2),
+                                child: Text(
+                                  '🗺️ Mở chỉ đường Google Maps →',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // ── MA TRẬN THÔNG SỐ KỸ THUẬT ATHLETIC MATRIX (ST-25 ĐỘNG) ─
                   const Text(
                     'THÔNG SỐ KỸ THUẬT SÂN',
                     style: TextStyle(
@@ -266,13 +353,33 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
                     ),
                     child: Column(
                       children: [
-                        _buildSpecRow('Kích thước thi đấu', isSeven ? '50m x 30m' : '40m x 20m'),
+                        _buildSpecRow(
+                          'Kích thước thi đấu',
+                          (pitch.specSize != null && pitch.specSize!.trim().isNotEmpty)
+                              ? pitch.specSize!.trim()
+                              : (isSeven ? '50m x 30m' : '40m x 20m'),
+                        ),
                         const Divider(height: 1, color: AppColors.border),
-                        _buildSpecRow('Chất lượng mặt cỏ', '100% Cỏ FIFA Pro sợi đệm 50mm'),
+                        _buildSpecRow(
+                          'Chất lượng mặt cỏ',
+                          (pitch.specGrass != null && pitch.specGrass!.trim().isNotEmpty)
+                              ? pitch.specGrass!.trim()
+                              : '100% Cỏ FIFA Pro sợi đệm 50mm',
+                        ),
                         const Divider(height: 1, color: AppColors.border),
-                        _buildSpecRow('Hệ thống chiếu sáng', 'Dàn LED 500 Lux chống chói ban đêm'),
+                        _buildSpecRow(
+                          'Hệ thống chiếu sáng',
+                          (pitch.specLighting != null && pitch.specLighting!.trim().isNotEmpty)
+                              ? pitch.specLighting!.trim()
+                              : 'Dàn LED 500 Lux chống chói ban đêm',
+                        ),
                         const Divider(height: 1, color: AppColors.border),
-                        _buildSpecRow('Lưới chắn bóng', 'Lưới PE 4mm bao quanh toàn sân cao 8m'),
+                        _buildSpecRow(
+                          'Lưới chắn bóng',
+                          (pitch.specNetting != null && pitch.specNetting!.trim().isNotEmpty)
+                              ? pitch.specNetting!.trim()
+                              : 'Lưới PE 4mm bao quanh toàn sân cao 8m',
+                        ),
                       ],
                     ),
                   ),
@@ -365,22 +472,31 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            flex: 4,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.pitchBlack,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 6,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: AppColors.pitchBlack,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+              ),
             ),
           ),
         ],
@@ -401,17 +517,22 @@ class _PitchDetailScreenState extends State<PitchDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                review.reviewerName,
-                style: const TextStyle(
-                  color: AppColors.pitchBlack,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+              Expanded(
+                child: Text(
+                  review.reviewerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.pitchBlack,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: List.generate(
                   5,
                   (i) => Icon(

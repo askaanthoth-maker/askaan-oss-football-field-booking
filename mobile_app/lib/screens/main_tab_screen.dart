@@ -32,6 +32,13 @@ class _MainTabScreenState extends State<MainTabScreen> {
     super.initState();
     SocketService().initSocket();
     SocketService().on('customer:membership_updated', _handleMembershipUpdated);
+    SocketService().on('membership:tiers_updated', _handleMembershipTiersUpdated);
+  }
+
+  void _handleMembershipTiersUpdated(dynamic data) {
+    if (!mounted || data is! Map) return;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    authProvider.applyMembershipTiersFromSocket(data['tiers']);
   }
 
   void _handleMembershipUpdated(dynamic data) {
@@ -50,6 +57,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
   @override
   void dispose() {
     SocketService().off('customer:membership_updated');
+    SocketService().off('membership:tiers_updated');
     super.dispose();
   }
 
@@ -368,7 +376,7 @@ class ProfileTab extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                user?.fullName ?? 'Hội viên Sân Bóng Xanh',
+                user?.fullName ?? 'Hội viên Uniland Sport Park',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -394,6 +402,10 @@ class ProfileTab extends StatelessWidget {
                                 : SwissBadgeVariant.success,
               ),
               const SizedBox(height: 20),
+
+              // Thẻ Quyền Lợi & Tiến Trình Thăng Hạng Hội Viên (ST-22: lấy động từ API)
+              if (user != null && user.isCustomer)
+                _buildMembershipBenefitsCard(user, authProvider.membershipTiers),
 
             // Banner mở Dashboard Quản Trị dành riêng cho Chủ sân
             if (isAdmin) ...[
@@ -521,6 +533,255 @@ class ProfileTab extends StatelessWidget {
           ],
         ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMembershipBenefitsCard(dynamic user, List<Map<String, dynamic>> tiers) {
+    final discount = user.safeDiscountPercent as double;
+    final currentKey = user.normalizedMembershipTier as String;
+    final cycleSpent = user.safeCycleSpent as double;
+    final retainSpend = user.safeRetainSpend as double;
+    final retainProgress = user.safeRetainProgress as double;
+    final isRetained = user.safeIsRetained as bool;
+    final expiryText = user.formattedTierExpiryDate as String?;
+    final daysRemaining = user.daysRemaining as int?;
+
+    const order = ['standard', 'silver', 'gold', 'vip'];
+    final currentIdx = order.indexOf(currentKey);
+    Map<String, dynamic>? nextTier;
+    if (currentIdx >= 0 && currentIdx < order.length - 1) {
+      final nextKey = order[currentIdx + 1];
+      for (final t in tiers) {
+        if ((t['tier_key'] ?? '').toString().toLowerCase() == nextKey) {
+          nextTier = t;
+          break;
+        }
+      }
+    }
+
+    final double nextMinSpend = nextTier != null
+        ? (double.tryParse((nextTier['min_spend'] ?? 0).toString()) ?? 0.0)
+        : 0.0;
+    final double upgradeProgress = nextTier != null && nextMinSpend > 0
+        ? (cycleSpent / nextMinSpend).clamp(0.0, 1.0)
+        : 1.0;
+
+    String formatPct(dynamic val) {
+      final d = double.tryParse((val ?? 0).toString()) ?? 0.0;
+      return d % 1 == 0 ? '${d.toInt()}%' : '${d.toStringAsFixed(1)}%';
+    }
+
+    String formatVnd(dynamic val) {
+      final d = double.tryParse((val ?? 0).toString()) ?? 0.0;
+      if (d <= 0) return '0đ';
+      final s = d.round().toString();
+      final reg = RegExp(r'\B(?=(\d{3})+(?!\d))');
+      return '${s.replaceAllMapped(reg, (m) => '.')}đ';
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium, size: 18, color: Color(0xFFD97706)),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'ĐẶC QUYỀN & CHU KỲ GIỮ HẠNG',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.pitchBlack,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldBg,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  discount > 0 ? 'GIẢM ${formatPct(discount)} TIỀN SÂN' : 'CHƯA CÓ CHIẾT KHẤU',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Hiệu lực hạng & số ngày còn lại
+          if (currentKey != 'standard' && expiryText != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Text(
+                '⏳ Hiệu lực hạng đến: $expiryText (còn ${daysRemaining ?? 0} ngày)',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF92400E),
+                ),
+              ),
+            ),
+          ],
+
+          // Thanh tiến độ GIỮ HẠNG (cho Bạc / Vàng / VIP)
+          if (currentKey != 'standard' && retainSpend > 0) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    isRetained
+                        ? '✓ Đã đạt chỉ tiêu giữ hạng! (Tự gia hạn khi hết kỳ)'
+                        : 'Chỉ tiêu giữ hạng: ${formatVnd(cycleSpent)} / ${formatVnd(retainSpend)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isRetained ? AppColors.primaryDark : const Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+                Text(
+                  '${(retainProgress * 100).round()}%',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.pitchBlack),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: retainProgress,
+                minHeight: 7,
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isRetained ? AppColors.primary : const Color(0xFFD97706),
+                ),
+              ),
+            ),
+            if (!isRetained) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Cần chi tiêu thêm ${formatVnd((retainSpend - cycleSpent).clamp(0, double.infinity))} (sân + dịch vụ) để giữ hạng.',
+                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              ),
+            ],
+          ],
+
+          // Thanh tiến độ THĂNG HẠNG tiếp theo
+          const SizedBox(height: 10),
+          Text(
+            nextTier != null
+                ? 'Lên ${nextTier['display_name']} (Giảm ${formatPct(nextTier['discount_percent'])}): ${formatVnd(cycleSpent)} / ${formatVnd(nextMinSpend)}'
+                : 'Bạn đang ở hạng hội viên cao nhất — chi tiêu kỳ này: ${formatVnd(cycleSpent)}',
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.35, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: upgradeProgress,
+              minHeight: 6,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+            ),
+          ),
+
+          // Bảng 4 bậc động từ API
+          if (tiers.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: AppColors.border),
+            const SizedBox(height: 10),
+            ...tiers.map((t) {
+              final key = (t['tier_key'] ?? '').toString().toLowerCase();
+              final isCurrent = key == currentKey;
+              final minS = double.tryParse((t['min_spend'] ?? 0).toString()) ?? 0.0;
+              final retS = double.tryParse((t['retain_spend'] ?? 0).toString()) ?? 0.0;
+              final durD = int.tryParse((t['duration_days'] ?? 0).toString()) ?? 0;
+              final name = (t['display_name'] ?? key).toString();
+              final icon = key == 'vip'
+                  ? '👑'
+                  : key == 'gold'
+                      ? '🥇'
+                      : key == 'silver'
+                          ? '🥈'
+                          : '🟢';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isCurrent ? AppColors.emeraldBg : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: isCurrent ? AppColors.primary : AppColors.border,
+                    width: isCurrent ? 1.2 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Text(icon, style: const TextStyle(fontSize: 14)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
+                              color: AppColors.pitchBlack,
+                            ),
+                          ),
+                          Text(
+                            key == 'standard'
+                                ? 'Mặc định • Không giới hạn thời gian'
+                                : 'Lên: ${formatVnd(minS)} • Giữ: ${formatVnd(retS)} / ${durD}d',
+                            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '-${formatPct(t['discount_percent'])}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
       ),
     );
   }

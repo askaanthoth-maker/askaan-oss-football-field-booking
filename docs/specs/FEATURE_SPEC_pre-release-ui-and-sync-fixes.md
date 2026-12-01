@@ -69,6 +69,13 @@ Trước khi bước vào giai đoạn nghiệm thu và đóng gói Release (Pha
 | `FR-15` | **Sửa Lỗi Tràn Giao Diện Màn Hình Quản Trị Admin App (`admin_dashboard_screen.dart`):** Khắc phục triệt để các điểm `RenderFlex overflow` ở tiêu đề `TÓM TẮT DOANH SỐ & HIỆU SUẤT` + badge mốc ngày, biểu đồ 7 ngày và phần đuôi danh sách đơn chờ duyệt. | `STATED` |
 | `FR-16` | **Quản Lý Tài Khoản Khách Hàng Trên Web Admin (`AdminDashboard.jsx`, `authController.js`, `authRoutes.js`, `db.js`):** Bổ sung Tab **Quản Lý Khách Hàng** trên Web Admin cho phép xem danh sách khách hàng kèm thống kê đơn/chi tiêu, **Khóa / Mở khóa** tài khoản (`is_active`), **Xóa** tài khoản an toàn (gỡ liên kết FK trước khi xóa) và gán **Loại hội viên** (`standard` Thường, `silver` Bạc, `gold` Vàng, `vip` VIP). | `STATED` + `PROPOSED` |
 | `FR-17` | **Đồng Bộ Hiển Thị Loại Hội Viên Giữa Mobile App & Web (`authController.js`, `user_model.dart`, `auth_provider.dart`, `main_tab_screen.dart`, `Navbar.jsx`):** Bổ sung `membership_tier` vào phản hồi đăng nhập & hồ sơ (`/api/auth/customer/login`, `/api/auth/customer/register`, `/api/auth/me`); thay nhãn cứng `"HỘI VIÊN THÂN THIẾT"` trên màn hình Tài khoản Mobile App (và đồng bộ badge trên Web Navbar) bằng hạng hội viên thực tế từ CSDL giống Web Admin (`standard` $\rightarrow$ `THÀNH VIÊN THƯỜNG`, `silver` $\rightarrow$ `🥈 HỘI VIÊN BẠC`, `gold` $\rightarrow$ `🥇 HỘI VIÊN VÀNG`, `vip` $\rightarrow$ `👑 HỘI VIÊN VIP`), hỗ trợ kéo xuống làm mới hồ sơ trên App. | `STATED` + `PROPOSED` |
+| `FR-18` | **Nâng Cấp Hội Viên 4 Bậc Tự Cấu Hình (`membership_tiers`, Web Admin, Backend, Web Booking & Mobile App):** Admin có thể tự cấu hình **tên hiển thị, số trận tối thiểu để thăng hạng và % giảm giá tiền sân** cho cả 4 bậc (`standard`, `silver`, `gold`, `vip`) ngay trên Web Admin (Tab Khách Hàng) thay vì fix cứng trong code; Backend tự động áp dụng % giảm giá tiền sân khi khách đặt sân online và tự động thăng hạng khi khách check-in/hoàn thành trận, phát real-time Socket.io (`membership:tiers_updated`, `customer:membership_updated`); Mobile App & Web hiển thị tiến trình thăng hạng, bảng quyền lợi 4 bậc động và dòng ưu đãi giảm giá khi đặt sân. | `STATED` + `PROPOSED` |
+| `FR-19` | **Cấu Hình Địa Chỉ Cụm Sân, Link Google Maps & Thông Số Kỹ Thuật Từng Sân (`venue_settings`, `pitches`, Web Admin, Web Khách & Mobile App):** (1) Tại Tab *Quản Lý Sân* trên Web Admin, bổ sung Panel cấu hình **Địa chỉ hiển thị (text)** và **Link Google Maps** cho cụm sân; (2) Trong form CRUD sân (Thêm / Sửa), bổ sung 4 trường **Thông số kỹ thuật** (`spec_size`, `spec_grass`, `spec_lighting`, `spec_netting`); (3) Hiển thị đồng bộ địa chỉ + nút mở Google Maps và thông số kỹ thuật động của từng sân trên cả Web (Trang chủ, Chi tiết sân) và Mobile App (Trang chủ, Chi tiết sân). | `STATED` |
+| `FR-20` | **Đồng Bộ Thương Hiệu Sân Thành "Uniland Sport Park" Trên Toàn Hệ Thống:** Cập nhật thống nhất toàn bộ tiêu đề trang, thanh điều hướng, chân trang, màn hình đăng nhập, tên ứng dụng Android (`android:label`), vé điện tử và tên sân/tài khoản thụ hưởng mặc định trên Backend, Web và Mobile App từ tên cũ (*Sân Bóng Xanh* / *PitchFlow* / *Askaan*) sang **Uniland Sport Park**. | `STATED` |
+| `FR-21` | **Thống Kê Cá Nhân Khách Hàng — Số Trận Đã Đá, Tổng Tiền Đã Tiêu & Bộ Lọc Thời Gian (`CustomerHistoryPage.jsx`, `my_bookings_screen.dart`):** Cung cấp khu vực thống kê cá nhân cho khách hàng trên cả Web (*Đơn Của Tôi*) và Mobile App (*Vé Của Tôi* + lối tắt từ *Tài Khoản*) gồm bộ lọc thời gian (`Tất cả`, `Tuần này`, `Tháng này`, `Tháng trước`, `Năm nay`, `Từ ngày – Đến ngày`) và các chỉ số KPI (*Số trận đã đá*, *Tổng tiền đã tiêu* tách tiền sân & dịch vụ, *Tổng giờ thi đấu*), đồng bộ trực tiếp với danh sách đơn bên dưới. | `STATED` + `PROPOSED` |
+| `FR-22` | **Hội Viên 4 Bậc Theo Tổng Chi Tiêu (VNĐ), Thời Hạn Hiệu Lực & Chỉ Tiêu Giữ Hạng (`membershipService.js`, `db.js`, Web Admin, Web Khách & Mobile App):** Chuyển trục xét hạng từ đếm số trận sang **Tổng chi tiêu thực tế (Tiền sân + Dịch vụ)** để công bằng cho khách đá lâu/mua nhiều tiện ích; mỗi hạng có **Chi tiêu lên hạng (`min_spend`)**, **Chỉ tiêu giữ hạng (`retain_spend`)**, **Thời hạn hiệu lực (`duration_days`, mặc định 90 ngày)** và **% giảm giá sân** do Admin tự cấu hình; khi hết hạn tự động gia hạn nếu thanh tiến độ giữ hạng đầy 100%, ngược lại tự hạ 1 bậc liền kề; hiển thị ngày hết hạn + thanh tiến độ giữ hạng & thăng hạng trên cả Web và Mobile App. | `STATED` |
+| `FR-23` | **Mô Hình Sân Gộp / Sân Liên Kết 2 Chiều (`pitch_links`, `pitchLinkService.js`, Web Admin, Web Khách & Mobile App):** Cho phép Admin tích chọn mô hình **Sân Gộp** (chọn $\ge 2$ sân đơn thành phần, chống lồng vòng lặp, cho phép sửa danh sách sau này) khi Thêm/Sửa sân; hoạt động như một sân bình thường nhưng tự động liên kết lịch đặt & giữ chỗ Real-time 2 chiều (đặt/giữ chỗ sân gộp $\rightarrow$ khóa toàn bộ sân con; đặt/giữ chỗ 1 sân con $\rightarrow$ khóa sân gộp trong khi các sân con khác vẫn trống; bảo trì 1 sân con $\rightarrow$ tự khóa sân gộp; khóa bi quan `FOR UPDATE` theo thứ tự ID tăng dần chống deadlock & double-booking). | `STATED` |
+| `FR-24` | **Admin Chuyển Đổi Giờ/Sân Đã Đặt Kèm Ưu Đãi Đền Bù & Thông Báo Khách Hàng (`bookingController.js`, `socket.js`, Web Admin, Web Khách & Mobile App):** Cho phép Admin/Staff chủ động chuyển các đơn `pending`/`confirmed` sang một sân/khung giờ trống khác (kiểm tra trống & khóa `FOR UPDATE` trên cả Sân Gộp/Sân Con, loại trừ chính đơn đang đổi), giữ nguyên Mã đơn/QR và dịch vụ đi kèm (`booking_services`), tự tính lại tiền sân theo bảng giá khung giờ mới (áp dụng giảm hội viên + ưu đãi đền bù `%` hoặc `VNĐ`), xử lý rõ chênh lệch `payment_status` (hoàn/phụ thu), lưu thông báo vĩnh viễn vào `notifications` và bắn Socket.io real-time hiện banner trên Web Khách & Mobile App. | `STATED` |
 
 ---
 
@@ -464,6 +471,249 @@ Trước khi bước vào giai đoạn nghiệm thu và đóng gói Release (Pha
 - **Depends on:** `ST-19`, `ST-20`
 - **Out of scope:** Không phát thông báo push notification khi App đang tắt hoàn toàn.
 - **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED` + `PROPOSED`
+
+---
+
+### `ST-22` — Full-Stack: Nâng Cấp Hệ Thống Hội Viên 4 Bậc Tự Cấu Hình (Quy Tắc Thăng Hạng & % Giảm Giá)
+- **Goal:** Chuyển toàn bộ quy tắc Hội viên 4 bậc (số trận tối thiểu & % giảm giá tiền sân) sang cấu hình động lưu trong MySQL, cho phép Admin chỉnh sửa trực tiếp trên Web Admin và áp dụng đồng bộ real-time trên Backend, Web Đặt Sân và Mobile App.
+- **Traces to:** `FR-18`
+- **Inputs / Preconditions:** Bảng `customers` đã có cột `membership_tier` (`ST-18`), nhưng chưa có bảng `membership_tiers` lưu quy tắc số trận & % chiết khấu; logic đặt sân chưa trừ % giảm giá hội viên và chưa tự thăng hạng khi hoàn thành trận.
+- **Outputs / Deliverables:**
+  - **Database (`backend/config/db.js`):** Tự tạo & seed bảng `membership_tiers` (`tier_key`, `display_name`, `min_matches`, `discount_percent`, `sort_order`) với mặc định `Thường (0 trận, 0%)`, `Bạc (5 trận, 5%)`, `Vàng (15 trận, 10%)`, `VIP (30 trận, 15%)`.
+  - **Backend (`authRoutes.js`, `authController.js`, `bookingController.js`, `socket.js`):**
+    - `GET /api/auth/membership-tiers` (công khai), `PUT /api/auth/membership-tiers` (Admin lưu 4 bậc + phát Socket `membership:tiers_updated`), `POST /api/auth/membership-tiers/recalculate` (Admin đồng bộ thăng hạng toàn bộ khách theo số trận đã đá).
+    - `getProfile` (`/api/auth/me`) & `customerLogin` trả thêm `completed_matches`, `discount_percent`, `tier_display_name`.
+    - `createOnlineBooking` tự áp dụng `discount_percent` vào tiền thuê sân (lưu giá sau giảm vào `bookings.total_price` để đồng bộ VietQR & báo cáo).
+    - `updateBookingStatus` (`completed`/`checked_in`) & `checkinBooking` tự kiểm tra và thăng hạng hội viên (chỉ thăng, không hạ hạng Admin gán tay) kèm broadcast `customer:membership_updated`.
+  - **Web Admin (`AdminDashboard.jsx`) & Web Đặt Sân (`CustomerBookingPage.jsx`):**
+    - Panel **⚙️ Cấu Hình Quy Tắc Hội Viên 4 Bậc** ngay trong Tab `👥 Khách Hàng` (sửa tên, số trận tối thiểu, % giảm giá, nút Lưu & nút Đồng bộ hạng toàn hệ thống).
+    - Trang Đặt Sân Web tự hiển thị dòng **Ưu đãi hội viên (-X%)** và tổng thanh toán sau giảm khớp Backend.
+  - **Mobile App (`api_endpoints.dart`, `user_model.dart`, `auth_provider.dart`, `main_tab_screen.dart`, `booking_screen.dart`):**
+    - `ProfileTab`: Thẻ **Quyền Lợi & Tiến Trình Thăng Hạng** (số trận đã đá, thanh tiến trình tới hạng tiếp theo, % ưu đãi đang hưởng, bảng 4 bậc lấy động từ API) + lắng nghe real-time `membership:tiers_updated`.
+    - `BookingScreen`: Tự trừ % giảm giá hội viên trên tiền thuê sân và hiển thị rõ dòng ưu đãi ở thanh tổng thanh toán.
+- **Acceptance Criteria:**
+  - [ ] Admin sửa số trận tối thiểu & % giảm giá trên Web Admin và bấm Lưu: lưu vào MySQL, F5 giữ nguyên, App & Web cập nhật ngay không cần sửa code.
+  - [ ] Khách đặt sân trên Web hoặc Mobile App: tiền sân tự giảm đúng % hạng hiện tại, tổng thanh toán trên UI khớp 100% với đơn tạo trong DB.
+  - [ ] Khách hoàn thành/check-in đủ số trận theo cấu hình: tự động thăng hạng và cập nhật real-time trên App & Web.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-18`, `ST-19`, `ST-20`, `ST-21`
+- **Out of scope:** Không áp dụng giảm giá hội viên cho đồ uống/dịch vụ quầy nước (chỉ áp dụng cho tiền thuê sân).
+- **Size:** `L` | **Status:** `PLANNED` | **Basis:** `STATED` + `PROPOSED`
+
+---
+
+### `ST-23` — QA / Data: Mở Rộng Bộ Dữ Liệu Kiểm Thử Quy Mô Lớn (`scripts/seed_demo_data.js`)
+- **Goal:** Bơm khối lượng dữ liệu kiểm thử phong phú vào MySQL (20 khách hàng đủ 4 bậc hội viên + tài khoản khóa + khách sát ngưỡng thăng hạng, 80+ đơn đặt sân trải 30 ngày nuôi biểu đồ doanh thu ngày/tuần/tháng, 40+ dịch vụ đi kèm, 16 đánh giá sân và 12 kèo ghép trận GPS) để test toàn diện Web & Mobile App.
+- **Traces to:** `FR-16`, `FR-18`
+- **Inputs / Preconditions:** `scripts/seed_demo_data.js` hiện chỉ có 10 khách hàng (chưa phân bổ 4 hạng hội viên / trạng thái khóa), 26 đơn trong 6 ngày, 8 đánh giá và 8 kèo ghép trận.
+- **Outputs / Deliverables:**
+  - Nâng cấp `scripts/seed_demo_data.js` hỗ trợ seed 20 khách hàng (đủ `standard`/`silver`/`gold`/`vip` + 2 khách khóa + khách đạt đúng 4 trận / 14 trận sát ngưỡng tự thăng hạng), 80+ đơn đặt sân trải đều 30 ngày trước $\rightarrow$ hôm nay $\rightarrow$ 4 ngày tới kèm dịch vụ quầy nước, 16 đánh giá và 12 kèo ghép trận GPS.
+  - Chạy thực tế `node scripts/seed_demo_data.js --clean` vào MySQL cục bộ.
+- **Acceptance Criteria:**
+  - [ ] `node scripts/seed_demo_data.js --clean` chạy hoàn tất (exit code 0) không lỗi SQL/FK.
+  - [ ] Web Admin hiển thị đủ 4 hạng hội viên, biểu đồ doanh thu 7 ngày/tháng có dữ liệu dày, và Mobile App hiển thị thanh tiến trình thăng hạng sinh động.
+- **Depends on:** `ST-22`
+- **Out of scope:** Không xóa dữ liệu thật do người dùng tự tạo (chỉ dọn bản ghi có đánh dấu `[DEMO]` khi truyền `--clean`).
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-24` — Mobile App: Khắc Phục Lỗi Tràn Viền Bảng Thông Số Kỹ Thuật Sân (`pitch_detail_screen.dart`)
+- **Goal:** Xóa hoàn toàn lỗi tràn viền ngang (`RenderFlex overflow`) ở bảng *Thông Số Kỹ Thuật Sân* (và dòng tên người đánh giá dài) trên màn hình Chi Tiết Sân Mobile App.
+- **Traces to:** `FR-15`
+- **Inputs / Preconditions:** `mobile_app/lib/screens/pitch_detail_screen.dart:364-389` (`_buildSpecRow`) đặt 2 widget `Text` trực tiếp trong `Row` không có `Expanded`/`Flexible`, làm các chuỗi dài như `"Dàn LED 500 Lux chống chói ban đêm"`, `"Lưới PE 4mm bao quanh toàn sân cao 8m"` tràn viền trên màn hình điện thoại hẹp.
+- **Outputs / Deliverables:**
+  - `_buildSpecRow`: Dùng `crossAxisAlignment: CrossAxisAlignment.start`, bọc nhãn bằng `Flexible(flex: 4)`, thêm `SizedBox(width: 12)` và bọc giá trị bằng `Expanded(flex: 6)` kèm `textAlign: TextAlign.right` tự xuống dòng gọn đẹp.
+  - `_buildReviewItem`: Bọc `review.reviewerName` trong `Expanded` (`TextOverflow.ellipsis`) để tránh tràn vào cụm 5 sao khi tên khách dài.
+- **Acceptance Criteria:**
+  - [ ] Mở màn hình Chi Tiết Sân trên điện thoại màn hình nhỏ: cả 4 dòng trong bảng *Thông Số Kỹ Thuật Sân* và danh sách đánh giá hiển thị ngay ngắn, tự xuống dòng đẹp, 0 lỗi tràn viền.
+- **Depends on:** None
+- **Out of scope:** Không thay đổi nội dung thông số sân hay logic đặt sân.
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-25` — Full-Stack: Cấu Hình Địa Chỉ Cụm Sân (Link Google Maps) & Thông Số Kỹ Thuật Từng Sân Trên Web Admin, Web Khách & Mobile App
+- **Goal:** Cho phép Admin nhập địa chỉ text + link Google Maps cụm sân và cấu hình thông số kỹ thuật riêng khi Thêm/Sửa từng sân, đồng thời hiển thị đầy đủ trên Web và Mobile App cho khách hàng.
+- **Traces to:** `FR-19`
+- **Inputs / Preconditions:** Hệ thống chưa có bảng lưu địa chỉ cụm sân & link Google Maps; bảng `pitches` chưa có cột thông số kỹ thuật (`spec_size`, `spec_grass`, `spec_lighting`, `spec_netting`); giao diện Chi tiết sân Web/App đang hiển thị thông số cố định.
+- **Outputs / Deliverables:**
+  - **Database (`backend/config/db.js`):** Tự tạo & seed bảng `venue_settings` (`venue_name`, `address`, `google_maps_url`) và tự động `ALTER TABLE pitches` thêm 4 cột `spec_size`, `spec_grass`, `spec_lighting`, `spec_netting`.
+  - **Backend (`pitchRoutes.js`, `pitchController.js`):** Thêm `GET /api/pitches/venue-info` (công khai), `PUT /api/pitches/venue-info` (Admin); mở rộng `getAllPitches`, `getPitchById`, `createPitch`, `updatePitch` trả về và lưu 4 trường thông số kỹ thuật + kèm `venue_address`, `venue_google_maps_url`.
+  - **Web Admin (`AdminDashboard.jsx`):** Trong Tab *Quản Lý Sân*, bổ sung Panel **📍 Địa Chỉ Cụm Sân & Link Google Maps** (ô Địa chỉ text + ô Link Google Maps + nút Lưu) và thêm 4 ô nhập **Thông số kỹ thuật sân** vào form Thêm/Sửa sân.
+  - **Web Khách (`HomePage.jsx`, `PitchDetailModal.jsx`):** Hiển thị thanh địa chỉ + nút mở Google Maps trên Trang chủ và Chi tiết sân; hiển thị bảng 4 thông số kỹ thuật động theo dữ liệu từng sân.
+  - **Mobile App (`pitch_model.dart`, `home_screen.dart`, `pitch_detail_screen.dart`):** Bổ sung các trường nullable `specSize`, `specGrass`, `specLighting`, `specNetting`, `venueAddress`, `venueGoogleMapsUrl` vào `PitchModel`; hiển thị thanh địa chỉ bấm mở Google Maps trên Trang chủ & Chi tiết sân, và render 4 thông số kỹ thuật động từ DB.
+- **Acceptance Criteria:**
+  - [ ] Admin cập nhật Địa chỉ text & Link Google Maps tại Tab *Quản Lý Sân* $\rightarrow$ Trang chủ & Chi tiết sân trên cả Web và Mobile App hiển thị đúng địa chỉ mới và bấm mở Google Maps được.
+  - [ ] Admin nhập/sửa 4 thông số kỹ thuật khi Thêm/Sửa sân $\rightarrow$ Chi tiết sân trên Web và Mobile App hiển thị đúng thông số vừa lưu.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-24`
+- **Out of scope:** Không tích hợp bản đồ nhúng vào trang chi tiết sân (mở link Google Maps trực tiếp).
+- **Size:** `L` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-26` — Backend & Mobile App: Ẩn Triệt Để Các Kèo Ghép Trận Đã Qua Thời Gian Đá
+- **Goal:** Đảm bảo tab Ghép Trận trên Mobile App (và nguồn dữ liệu public Web) không bao giờ hiển thị các bài đăng kèo đã qua ngày/giờ thi đấu (bao gồm cả kèo `open`, `matched`, `expired` và tránh lệch múi giờ MySQL).
+- **Traces to:** `FR-08`, `FR-09`
+- **Inputs / Preconditions:** `matchmakingController.js:33-65` chỉ expire `status = 'open'` theo `CURDATE()`/`CURTIME()` của MySQL và vẫn trả về các kèo `matched` cũ; `matchmaking_screen.dart` chưa có lớp lọc thời gian client-side theo `DateTime.now()`.
+- **Outputs / Deliverables:**
+  - `backend/controllers/matchmakingController.js`: Dùng ngày/giờ cục bộ từ Node server (`todayStr`, `nowTimeStr`) để tự động chuyển `expired` và lọc bỏ mọi kèo có `match_date` / `COALESCE(end_time, start_time)` đã qua trên luồng public (`status !== 'all'`), giữ nguyên toàn bộ lịch sử khi Admin gọi `status=all`.
+  - `mobile_app/lib/screens/matchmaking_screen.dart`: Bổ sung hàm `_isPostExpired(MatchPostModel)` lọc triệt để các kèo đã quá giờ so với `DateTime.now()` hoặc `status == 'expired'` trước khi hiển thị.
+- **Acceptance Criteria:**
+  - [ ] Mở tab Ghép Trận trên Mobile App: các kèo có ngày trước hôm nay hoặc khung giờ hôm nay đã trôi qua không còn xuất hiện.
+  - [ ] `node -c backend/controllers/matchmakingController.js` đạt 0 lỗi.
+- **Depends on:** `ST-09`, `ST-11`
+- **Out of scope:** Không xóa bản ghi kèo hết hạn khỏi CSDL (Admin vẫn xem được trong Tab CMS Ghép Trận).
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-27` — Web Frontend: Lọc Ẩn Triệt Để Các Kèo Đã Qua Thời Gian Trên Trang Ghép Trận (`MatchmakingPage.jsx`)
+- **Goal:** Bổ sung lớp lọc thời gian client-side `isPostExpired(post)` trên trang Ghép Trận Web (`MatchmakingPage.jsx`) đồng bộ hoàn toàn với Mobile App (`ST-26`), đảm bảo các kèo đã qua ngày/giờ thi đấu không hiển thị trên cả danh sách thẻ kèo lẫn bản đồ Leaflet.
+- **Traces to:** `FR-09`
+- **Inputs / Preconditions:** `frontend/src/pages/MatchmakingPage.jsx:89-92` nhận dữ liệu từ `/matchmaking` và đưa thẳng vào `setPosts` mà chưa kiểm tra quá giờ theo đồng hồ trình duyệt.
+- **Outputs / Deliverables:** Hàm `isPostExpired(post)` kiểm tra `status === 'expired'`, ngày `match_date` trước hôm nay, hoặc cùng ngày hôm nay nhưng `end_time`/`start_time` đã qua `new Date()`; lọc trực tiếp khi nạp danh sách (`!showClosed`).
+- **Acceptance Criteria:**
+  - [ ] Mở trang Ghép Trận trên Web: các kèo đã quá ngày/giờ đá biến mất hoàn toàn khỏi cả danh sách kèo và bản đồ.
+  - [ ] `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-26`
+- **Out of scope:** Không ảnh hưởng Tab CMS Ghép Trận trên Web Admin.
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-28` — Full-Stack Branding: Đồng Bộ Tên Sân & Tiêu Đề Toàn Hệ Thống Sang "Uniland Sport Park"
+- **Goal:** Thay thế đồng bộ mọi tiêu đề, logo text, tên ứng dụng, footer và giá trị mặc định CSDL từ tên cũ (*Sân Bóng Xanh*, *PitchFlow*, *Askaan*, *mobile_app*) sang **Uniland Sport Park**.
+- **Traces to:** `FR-20`
+- **Inputs / Preconditions:** Các tiêu đề đang dùng hỗn hợp *Sân Bóng Xanh*, *Sân Bóng Đá Askaan*, *PitchFlow*, *mobile_app*.
+- **Outputs / Deliverables:**
+  - **Web:** `index.html`, `Navbar.jsx`, `HomePage.jsx`, `LoginPage.jsx`, `AdminDashboard.jsx`, `VietQRModal.jsx`.
+  - **Mobile App:** `AndroidManifest.xml` (`android:label`), `main.dart`, `home_screen.dart`, `login_screen.dart`, `main_tab_screen.dart`, `ticket_detail_screen.dart`, `constants.dart`.
+  - **Backend:** `db.js`, `pitchController.js`, `paymentSettingsController.js`.
+- **Acceptance Criteria:**
+  - [ ] Tiêu đề tab trình duyệt, Navbar, trang Login, Footer Web và AppBar/Login/Android launcher Mobile App đều hiển thị thống nhất **Uniland Sport Park**.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** None
+- **Out of scope:** Không đổi tên repository Git hay tên thư mục dự án.
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-29` — Mobile App: Đổi Tên Hiển Thị Sang "Uniland Booking" & Cấu Hình Tự Động Sinh App Icon (`flutter_launcher_icons`)
+- **Goal:** Đổi tên hiển thị ứng dụng Flutter trên Android, iOS và `MaterialApp` sang `"Uniland Booking"` (giữ nguyên `name: mobile_app` trong `pubspec.yaml` để không hỏng import), tạo icon vuông chuẩn thương hiệu tại `assets/images/app_icon.png` và chạy `flutter_launcher_icons` tự động sinh toàn bộ bộ icon Android/iOS.
+- **Traces to:** `FR-20`
+- **Inputs / Preconditions:** `AndroidManifest.xml` đang để `"Uniland Sport Park"`, `Info.plist` đang để `"Mobile App"`/`"mobile_app"`, `main.dart` đang để `'Uniland Sport Park'`, `pubspec.yaml` chưa có `flutter_launcher_icons` và chưa có thư mục `assets/images/`.
+- **Outputs / Deliverables:**
+  - `mobile_app/android/app/src/main/AndroidManifest.xml`: `android:label="Uniland Booking"`.
+  - `mobile_app/ios/Runner/Info.plist`: `CFBundleDisplayName` và `CFBundleName` $\rightarrow$ `Uniland Booking`.
+  - `mobile_app/lib/main.dart`: `MaterialApp.title` $\rightarrow$ `'Uniland Booking'`.
+  - `mobile_app/pubspec.yaml`: Giữ nguyên `name: mobile_app`; thêm `flutter_launcher_icons: ^0.13.1` vào `dev_dependencies`, khai báo `assets/images/`, cấu hình `flutter_launcher_icons:` (`android: "launcher_icon"`, `ios: true`, `image_path: "assets/images/app_icon.png"`, `adaptive_icon_background: "#1B5E20"`, `adaptive_icon_foreground: "assets/images/app_icon.png"`).
+  - `mobile_app/assets/images/app_icon.png`: Ảnh icon vuông thiết kế riêng cho Uniland Booking + chạy `flutter pub get` & `dart run flutter_launcher_icons`.
+- **Acceptance Criteria:**
+  - [ ] `flutter pub get` và `dart run flutter_launcher_icons` chạy thành công (exit code 0), sinh đầy đủ `launcher_icon` cho Android và `AppIcon` cho iOS.
+  - [ ] Không thay đổi `name: mobile_app` trong `pubspec.yaml`; 0 lỗi import Dart.
+- **Depends on:** `ST-28`
+- **Out of scope:** Không đổi `applicationId` / package name native.
+- **Size:** `S` | **Status:** `PLANNED` | **Basis:** `STATED`
+
+---
+
+### `ST-30` — Web & Mobile App: Thiết Kế & Triển Khai Khu Vực Thống Kê Cá Nhân Khách Hàng (Số Trận Đã Đá, Tổng Tiền Đã Tiêu & Bộ Lọc Thời Gian)
+- **Goal:** Bổ sung khu vực thống kê cá nhân cho khách hàng trên Web (*Đơn Của Tôi*) và Mobile App (*Vé Của Tôi*) với bộ lọc thời gian linh hoạt giúp theo dõi số trận đã đá, tổng tiền đã tiêu (tách tiền sân/dịch vụ) và tổng giờ thi đấu.
+- **Traces to:** `FR-21`
+- **Inputs / Preconditions:** API `GET /api/bookings/my` đã trả về danh sách đơn kèm `pitch_price`, `total_service_price`, `total_price`, `status`, `booking_date`, `start_time`, `end_time`.
+- **Outputs / Deliverables:**
+  - **Web (`frontend/src/pages/CustomerHistoryPage.jsx`):** Bộ lọc thời gian (`Tất cả`, `Tuần này`, `Tháng này`, `Tháng trước`, `Năm nay`, `Từ ngày – Đến ngày`) + cụm KPI (*Số trận đã đá*, *Tổng tiền đã tiêu* tách tiền sân & dịch vụ, *Tổng giờ thi đấu*) lọc đồng bộ với danh sách đơn bên dưới.
+  - **Mobile App (`mobile_app/lib/screens/my_bookings_screen.dart` & `main_tab_screen.dart`):** Khối KPI Thống Kê Cá Nhân + thanh chip lọc thời gian & `DateRangePicker` ngay đầu tab *Vé Của Tôi* (kèm lối tắt xem nhanh từ tab *Tài Khoản*).
+- **Acceptance Criteria:**
+  - [ ] Chỉ tính trận `checked_in`/`completed` vào *Số trận đã đá* (khớp số trận xét thăng hạng hội viên); loại trừ đơn `cancelled` khỏi *Tổng tiền đã tiêu*.
+  - [ ] Khi thay đổi bộ lọc thời gian trên cả Web và Mobile App, các thẻ KPI và danh sách đơn bên dưới cập nhật tức thì, chính xác 100%.
+  - [ ] `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-22`
+- **Out of scope:** Không xuất file Excel/PDF ở giai đoạn này.
+- **Size:** `M` | **Status:** `PLANNED` | **Basis:** `STATED` + `PROPOSED`
+
+---
+
+### `ST-31` — Full-Stack: Nâng Cấp Hội Viên 4 Bậc Sang Tích Lũy Theo Chi Tiêu (VNĐ), Thời Hạn Hạng & Chỉ Tiêu Giữ Hạng
+- **Goal:** Triển khai mô hình Hội viên theo Tổng chi tiêu (Sân + Dịch vụ) có ngày hết hạn (`tier_expires_at`) và thanh tiến độ giữ hạng (`retain_spend`) cho cả 4 bậc, đồng bộ Backend, Web Admin, Web Khách và Mobile App.
+- **Traces to:** `FR-22`
+- **Inputs / Preconditions:** Bảng `membership_tiers` hiện mới có `min_matches` & `discount_percent`; bảng `customers` chưa có `tier_started_at` và `tier_expires_at`.
+- **Outputs / Deliverables:**
+  - `backend/config/db.js`: Tự bổ sung `min_spend`, `retain_spend`, `duration_days` vào `membership_tiers` (nạp mặc định `1.5M/1M`, `4M/2.5M`, `8M/5M`, `90 ngày`) và `tier_started_at`, `tier_expires_at` vào `customers`.
+  - `backend/services/membershipService.js`: Động cơ xét thăng hạng, gia hạn & hạ 1 bậc khi hết hạn (`evaluateCustomerMembership`, `checkAllExpiredMemberships`, `recalculateAllMemberships`).
+  - `backend/controllers/authController.js`, `bookingController.js`, `serviceController.js`, `server.js`: Gọi `evaluateCustomerMembership` sau check-in/hoàn thành/thanh toán/gọi dịch vụ/lấy hồ sơ, chạy quét hết hạn định kỳ trên server.
+  - `frontend/src/pages/AdminDashboard.jsx`: Panel cấu hình 4 bậc với `min_spend`, `retain_spend`, `duration_days`, `discount_percent` + hiển thị ngày hết hạn & tiến độ giữ hạng trong bảng khách hàng.
+  - `frontend/src/pages/CustomerHistoryPage.jsx` & `mobile_app/lib/models/user_model.dart`, `auth_provider.dart`, `main_tab_screen.dart`: Hiển thị ngày hết hạn hạng, thanh tiến độ giữ hạng (VNĐ), thanh tiến độ thăng hạng tiếp theo và bảng quyền lợi 4 bậc theo VNĐ.
+- **Acceptance Criteria:**
+  - [ ] Admin chỉnh `min_spend`, `retain_spend`, `duration_days`, `discount_percent` trên Web Admin $\rightarrow$ lưu DB và đồng bộ real-time xuống Web/App.
+  - [ ] Khách chi tiêu (tiền sân + dịch vụ) vượt `min_spend` $\rightarrow$ tự thăng hạng và gán `tier_expires_at = NOW + duration_days`.
+  - [ ] Khi quá `tier_expires_at`: đủ `retain_spend` $\rightarrow$ tự gia hạn chu kỳ mới; chưa đủ $\rightarrow$ tự hạ 1 bậc liền kề.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-22`, `ST-30`
+- **Out of scope:** Không tích điểm quy đổi voucher tiền mặt ngoài chiết khấu % tiền sân.
+- **Size:** `L` | **Status:** `IN_PROGRESS` | **Basis:** `STATED`
+
+---
+
+### `ST-32` — Full-Stack: Triển Khai Mô Hình Sân Gộp / Sân Liên Kết 2 Chiều (Composite Pitches)
+- **Goal:** Xây dựng hoàn chỉnh cơ chế Sân Gộp (VD: gộp 3 sân 5 thành 1 sân 7) với liên kết kiểm tra lịch trống, chống đặt trùng 2 chiều, giữ chỗ Real-time Socket.io và bảo trì lan truyền từ sân con lên sân gộp.
+- **Traces to:** `FR-23`
+- **Inputs / Preconditions:** Bảng `pitches` hiện độc lập từng sân, chưa có bảng `pitch_links`; `checkAvailability`, `validateBookingRules`, `createOnlineBooking`, `createDeskBooking`, `extendBooking` và `socket.js` chỉ kiểm tra xung đột trên 1 `pitch_id` đơn lẻ.
+- **Outputs / Deliverables:**
+  - `backend/config/db.js`: Tự tạo bảng `pitch_links(parent_pitch_id, child_pitch_id)` với `ON DELETE CASCADE`.
+  - `backend/services/pitchLinkService.js`: Module tính tập `conflictPitchIds` sắp xếp tăng dần chống deadlock + RAM cache đồng bộ cho Socket.io.
+  - `backend/controllers/pitchController.js`: Mở rộng `createPitch`, `updatePitch` nhận `linked_pitch_ids` (chống tự trỏ & chống lồng sân gộp); `getAllPitches` & `getPitchById` trả thêm `is_composite`, `linked_pitch_ids`, `linked_pitch_names`.
+  - `backend/controllers/bookingController.js` & `backend/socket.js`: Kiểm tra trùng lịch, khóa `FOR UPDATE` trên toàn bộ `conflictPitchIds`, lan truyền bảo trì từ sân con lên sân gộp, phát `slot_locked`/`slot_unlocked` và `affected_pitch_ids` cho toàn bộ sân liên kết.
+  - `frontend/src/pages/AdminDashboard.jsx`: Checkbox bật mô hình Sân Gộp + danh sách chọn các sân đơn khi Thêm/Sửa sân + badge `🔗 Sân gộp` trên thẻ sân.
+  - `frontend/src/pages/CustomerBookingPage.jsx`, `mobile_app/lib/models/pitch_model.dart`, `pitch_detail_screen.dart`: Hiển thị nhãn `🔗 Gộp từ: ...` và tự đồng bộ khóa giờ trống 2 chiều.
+- **Acceptance Criteria:**
+  - [ ] Admin tạo Sân 7 gộp từ 3 sân 5 (A, B, C) thành công, hiển thị badge liên kết và có thể sửa lại danh sách sân con.
+  - [ ] Đặt/giữ chỗ Sân 7 $\rightarrow$ khóa cả 3 sân 5; đặt/giữ chỗ Sân 5A $\rightarrow$ khóa Sân 7 trong khi Sân 5B & 5C vẫn trống.
+  - [ ] Bảo trì Sân 5A $\rightarrow$ Sân 7 tự khóa; bảo trì riêng Sân 7 $\rightarrow$ Sân 5A/5B/5C vẫn đặt được.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** None
+- **Out of scope:** Không cho phép sân gộp lồng thêm 1 sân gộp khác.
+- **Size:** `L` | **Status:** `IN_PROGRESS` | **Basis:** `STATED`
+
+---
+
+### `ST-33` — Backend & Web Admin: Khắc Phục Triệt Để Lỗi `read ECONNRESET` Khi Tạo/Sửa Sân Kèm Ảnh
+- **Goal:** Triệt tiêu lỗi `Lỗi khi tạo sân bóng: read ECONNRESET` do MySQL XAMPP cắt kết nối khi upload ảnh Base64 vượt `max_allowed_packet` (1MB) hoặc kết nối pool nhàn rỗi bị đóng ngầm.
+- **Traces to:** `FR-23`
+- **Inputs / Preconditions:** `db.js` chưa bật `enableKeepAlive` và chưa nâng `max_allowed_packet`; `pitchController.js` chuyển thô mọi file upload sang Base64 không giới hạn dung lượng; `AdminDashboard.jsx` gửi ảnh gốc chưa nén.
+- **Outputs / Deliverables:**
+  - `backend/config/db.js`: Bật `enableKeepAlive: true, keepAliveInitialDelay: 10000` trên pool và tự chạy `SET GLOBAL max_allowed_packet = 67108864` (64MB) khi khởi động.
+  - `backend/controllers/pitchController.js`: Trong `createPitch` & `updatePitch`, chỉ mã hóa Base64 nếu file `<= 500KB`, ngược lại lưu đường dẫn tĩnh `/uploads/pitches/<filename>`; bọc `try/catch` an toàn cho `conn.rollback()`.
+  - `frontend/src/pages/AdminDashboard.jsx`: Tự động nén ảnh đại diện sân bằng HTML5 Canvas (`maxWidth: 1200px`, JPEG `0.82`) ngay khi chọn file.
+- **Acceptance Criteria:**
+  - [ ] Admin tạo/sửa Sân Gộp kèm ảnh dung lượng lớn (2–5MB) thành công tức thì, 0 lỗi `read ECONNRESET`.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-32`
+- **Out of scope:** Không thay đổi cấu trúc cột `avatar_url`.
+- **Size:** `S` | **Status:** `COMPLETED` | **Basis:** `STATED`
+
+---
+
+### `ST-34` — Full-Stack: Admin Chuyển Đổi Giờ/Sân Đã Đặt Kèm Ưu Đãi Đền Bù & Thông Báo Khách Hàng
+- **Goal:** Xây dựng hoàn chỉnh luồng Admin/Staff chuyển lịch đơn `pending`/`confirmed` sang khung giờ trống khác (tính lại giá theo bảng giá mới + giảm hội viên + ưu đãi đền bù `%`/`VNĐ`), giữ nguyên QR & dịch vụ đi kèm, xử lý chênh lệch thanh toán, lưu bảng `notifications` và đồng bộ Real-time Socket.io xuống Web Khách & Mobile App.
+- **Traces to:** `FR-24`
+- **Inputs / Preconditions:** Bảng `bookings` chưa có endpoint đổi lịch; `notifications` chưa có API đọc/đánh dấu đã đọc cho khách; Web Admin chưa có modal chuyển giờ; Web Khách & Mobile App chưa có banner nhận thông báo đổi lịch.
+- **Outputs / Deliverables:**
+  - `backend/config/db.js`: Đảm bảo `CREATE TABLE IF NOT EXISTS notifications`.
+  - `backend/socket.js`: Thêm & export `broadcastBookingRescheduled(payload)`.
+  - `backend/routes/bookingRoutes.js` & `backend/controllers/bookingController.js`: Thêm `PATCH /api/bookings/:id/reschedule` (`admin`, `staff`), `GET /api/bookings/notifications/my` và `PATCH /api/bookings/notifications/read-all` (`customer`).
+  - `frontend/src/pages/AdminDashboard.jsx`: Nút `🔄 Đổi Giờ` cho đơn `pending`/`confirmed` + Modal chọn ngày/sân/khung giờ trống thực tế, xem trước giá sân mới + giảm hội viên + ưu đãi đền bù + chênh lệch thanh toán + lời nhắn gửi khách.
+  - `frontend/src/pages/CustomerHistoryPage.jsx` & `mobile_app/lib/core/api_endpoints.dart`, `mobile_app/lib/screens/my_bookings_screen.dart`: Tải thông báo chưa đọc, lắng nghe `booking:rescheduled`, hiện Banner thông báo đổi lịch & ưu đãi nổi bật kèm nút `Đã hiểu` và tự làm mới danh sách vé.
+- **Acceptance Criteria:**
+  - [ ] Admin đổi lịch đơn `pending`/`confirmed` sang khung giờ trống mới (kể cả dời 30p trên cùng sân) thành công; đơn `checked_in`/`completed`/`cancelled` bị chặn.
+  - [ ] Slot cũ tự mở trống, slot mới tự khóa (đồng bộ cả Sân Gộp/Sân Con); Mã đơn, Mã QR và `booking_services` giữ nguyên 100%; `payment_status` và `note` ghi nhận đúng chênh lệch.
+  - [ ] Web Khách & Mobile App hiện Banner thông báo đổi lịch & ưu đãi (cả real-time lẫn khi mở lại app), bấm `Đã hiểu` đánh dấu đã đọc.
+  - [ ] `node -c` Backend & `npm --prefix frontend run build` đạt 0 lỗi.
+- **Depends on:** `ST-31`, `ST-32`
+- **Out of scope:** Không tự động gửi SMS/Email ngoài hệ thống.
+- **Size:** `L` | **Status:** `COMPLETED` | **Basis:** `STATED`
 
 ---
 

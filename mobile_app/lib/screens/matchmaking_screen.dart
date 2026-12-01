@@ -83,7 +83,10 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
       if (response.data != null && response.data['data'] != null) {
         final List list = response.data['data'];
         setState(() {
-          _posts = list.map((item) => MatchPostModel.fromJson(item)).toList();
+          _posts = list
+              .map((item) => MatchPostModel.fromJson(item))
+              .where((post) => !_isPostExpired(post))
+              .toList();
         });
       }
     } catch (e) {
@@ -91,6 +94,43 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     } finally {
       setState(() => _isLoading = false);
     }
+  }
+
+  /// Kiểm tra bài đăng kèo đã qua thời gian đá chưa (lớp bảo vệ client-side ST-26)
+  bool _isPostExpired(MatchPostModel post) {
+    if (post.status.toLowerCase() == 'expired') return true;
+    final rawDate = post.matchDate.trim();
+    if (rawDate.isEmpty) return false;
+
+    final dateMatch = RegExp(r'(\d{4})-(\d{2})-(\d{2})').firstMatch(rawDate);
+    if (dateMatch == null) return false;
+
+    final year = int.tryParse(dateMatch.group(1)!);
+    final month = int.tryParse(dateMatch.group(2)!);
+    final day = int.tryParse(dateMatch.group(3)!);
+    if (year == null || month == null || day == null) return false;
+
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final postDay = DateTime(year, month, day);
+
+    if (postDay.isBefore(todayStart)) return true;
+    if (postDay.isAfter(todayStart)) return false;
+
+    // Cùng ngày hôm nay: kiểm tra khung giờ (ưu tiên endTime, nếu không có dùng startTime)
+    final timeRef = (post.endTime != null && post.endTime!.trim().isNotEmpty)
+        ? post.endTime!.trim()
+        : post.startTime.trim();
+    if (timeRef.isEmpty) return false;
+
+    final parts = timeRef.split(':');
+    if (parts.length < 2) return false;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return false;
+
+    final cutoff = DateTime(year, month, day, h, m);
+    return cutoff.isBefore(now);
   }
 
   // 1-Chạm: Mở cuộc gọi điện thoại

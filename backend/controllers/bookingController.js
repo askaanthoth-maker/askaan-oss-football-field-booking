@@ -1,5 +1,17 @@
 const pool = require('../config/db');
-const { broadcastBookingCreated, broadcastBookingCancelled, broadcastBookingExtended, broadcastCheckInSuccess, getHeldSlotsForDate } = require('../socket');
+const { broadcastBookingCreated, broadcastBookingCancelled, broadcastBookingExtended, broadcastBookingRescheduled, broadcastCheckInSuccess, getHeldSlotsForDate } = require('../socket');
+const { evaluateCustomerMembership } = require('../services/membershipService');
+const { getPitchLinksMap, getConflictPitchIds, getConflictPitchIdsFromMaps, getChildPitchIds } = require('../services/pitchLinkService');
+
+// Hàm bổ trợ: Đánh giá tự động thăng hạng / gia hạn / giữ hạng theo tổng chi tiêu (Sân + Dịch vụ) (ST-31)
+async function syncCustomerMembershipTier(customerId) {
+  if (!customerId) return;
+  try {
+    await evaluateCustomerMembership(customerId, { emitSocket: true });
+  } catch (err) {
+    console.warn('⚠️ [MEMBERSHIP] Không thể đồng bộ hạng tự động:', err.message);
+  }
+}
 
 // Hàm bổ trợ: Chuyển đổi chuỗi "HH:mm" thành số phút trong ngày
 function timeToMinutes(timeStr) {
@@ -119,25 +131,30 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
     };
   }
 
-  // BR-BOOKING-04: Không cho phép booking trùng thời gian với booking đã tồn tại
-  // Khóa bản ghi xung đột và khoảng thời gian (Gap Lock qua Composite Index idx_pitch_date_status) bằng FOR UPDATE
+  // BR-BOOKING-04: Không cho phép booking trùng thời gian với booking đã tồn tại (kể cả Sân Gộp / Sân Con liên kết — ST-32)
+  const conflictPitchIds = await getConflictPitchIds(pitch_id, connection);
   const [conflict] = await connection.query(
-    `SELECT id FROM bookings 
-     WHERE pitch_id = ? 
-       AND booking_date = ? 
-       AND status != 'cancelled'
-       AND start_time < ? 
-       AND end_time > ? 
+    `SELECT b.id, b.pitch_id, p.name AS pitch_name
+     FROM bookings b
+     LEFT JOIN pitches p ON p.id = b.pitch_id
+     WHERE b.pitch_id IN (?) 
+       AND b.booking_date = ? 
+       AND b.status != 'cancelled'
+       AND b.start_time < ? 
+       AND b.end_time > ? 
      LIMIT 1 FOR UPDATE`,
-    [pitch_id, booking_date, end_time, start_time]
+    [conflictPitchIds, booking_date, end_time, start_time]
   );
 
   if (conflict.length > 0) {
+    const isLinkedConflict = Number(conflict[0].pitch_id) !== Number(pitch_id);
     return {
       isValid: false,
       status: 409,
       code: 'BR-BOOKING-04',
-      message: '[BR-BOOKING-04] Khung giờ này vừa có khách hàng khác nhanh tay đặt trước. Vui lòng chọn khung giờ khác!'
+      message: isLinkedConflict
+        ? `[BR-BOOKING-04] Khung giờ này bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" đã có lịch đặt. Vui lòng chọn khung giờ khác!`
+        : '[BR-BOOKING-04] Khung giờ này vừa có khách hàng khác nhanh tay đặt trước. Vui lòng chọn khung giờ khác!'
     };
   }
 
@@ -198,19 +215,26 @@ async function checkAvailability(req, res) {
     const [bYear, bMonth, bDay] = date.split('-').map(Number);
     const now = new Date();
     const heldSlotsList = getHeldSlotsForDate(date);
+    const { childrenByParent, parentsByChild } = await getPitchLinksMap(pool);
+    const pitchById = new Map(pitches.map(p => [Number(p.id), p]));
 
     const matrix = pitches.map(pitch => {
-      const isPitchMaintenance = pitch.status === 'maintenance';
+      const pid = Number(pitch.id);
+      const childIds = childrenByParent.get(pid) || [];
+      const childNames = childIds.map(cid => pitchById.get(cid)?.name).filter(Boolean);
+      const conflictIds = getConflictPitchIdsFromMaps(pid, childrenByParent, parentsByChild);
+      const hasChildMaintenance = childIds.some(cid => pitchById.get(cid)?.status === 'maintenance');
+      const isPitchMaintenance = pitch.status === 'maintenance' || hasChildMaintenance;
 
       const pitchSlots = timePoints.map(tp => {
         const occupied = bookings.find(b => {
-          return b.pitch_id === pitch.id &&
+          return conflictIds.includes(Number(b.pitch_id)) &&
                  b.start_time <= tp.start_time &&
                  b.end_time >= tp.end_time;
         });
 
         const held = heldSlotsList.find(h => {
-          return h.pitch_id === pitch.id &&
+          return conflictIds.includes(Number(h.pitch_id)) &&
                  h.start_time < tp.end_time &&
                  h.end_time > tp.start_time;
         });
@@ -220,6 +244,9 @@ async function checkAvailability(req, res) {
         const isPast = slotDateTime < now;
         const isLocked = !occupied && !isPast && !isPitchMaintenance && !!held;
         const isAvailable = !isPast && !occupied && !isPitchMaintenance && !isLocked;
+        const blockedByPitchName = occupied && Number(occupied.pitch_id) !== pid
+          ? (pitchById.get(Number(occupied.pitch_id))?.name || null)
+          : null;
 
         return {
           start_time: tp.start_time,
@@ -236,6 +263,7 @@ async function checkAvailability(req, res) {
           payment_status: occupied ? occupied.payment_status : null,
           total_price: occupied ? occupied.total_price : null,
           customer_name: occupied ? occupied.customer_name : null,
+          blocked_by_pitch_name: blockedByPitchName,
           is_maintenance: isPitchMaintenance
         };
       });
@@ -244,7 +272,10 @@ async function checkAvailability(req, res) {
         pitch_id: pitch.id,
         pitch_name: pitch.name,
         pitch_type: pitch.type,
-        pitch_status: pitch.status,
+        pitch_status: isPitchMaintenance ? 'maintenance' : pitch.status,
+        is_composite: childIds.length > 0,
+        linked_pitch_ids: childIds,
+        linked_pitch_names: childNames,
         price_default: pitch.price_default,
         slots: pitchSlots
       };
@@ -300,17 +331,28 @@ async function createOnlineBooking(req, res) {
   try {
     await conn.beginTransaction();
 
-    // 1. Khóa hàng của sân bóng trong thời gian transaction để tuần tự hóa các request đặt cùng lúc
-    const [pitchCheck] = await conn.query('SELECT id, status FROM pitches WHERE id = ? FOR UPDATE', [pitch_id]);
-    if (pitchCheck.length === 0) {
+    // 1. Khóa đồng thời tất cả sân liên quan (sắp xếp ID tăng dần) để tuần tự hóa & triệt tiêu Deadlock (ST-32)
+    const lockIdsOnline = await getConflictPitchIds(pitch_id, conn);
+    const childIdsOnline = await getChildPitchIds(pitch_id, conn);
+    const [pitchChecks] = await conn.query(
+      'SELECT id, name, status FROM pitches WHERE id IN (?) ORDER BY id ASC FOR UPDATE',
+      [lockIdsOnline]
+    );
+    const targetPitch = pitchChecks.find(p => Number(p.id) === Number(pitch_id));
+    if (!targetPitch) {
       await conn.rollback();
       return res.status(404).json({ success: false, message: 'Sân bóng không tồn tại.' });
     }
-    if (pitchCheck[0].status === 'maintenance') {
+    const maintChildOnline = pitchChecks.find(
+      p => childIdsOnline.includes(Number(p.id)) && p.status === 'maintenance'
+    );
+    if (targetPitch.status === 'maintenance' || maintChildOnline) {
       await conn.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Sân này đang trong thời gian bảo trì, không thể nhận lịch đặt!'
+        message: maintChildOnline
+          ? `Sân thành phần "${maintChildOnline.name}" đang bảo trì, tạm ngưng nhận lịch cho sân gộp này!`
+          : 'Sân này đang trong thời gian bảo trì, không thể nhận lịch đặt!'
       });
     }
 
@@ -377,12 +419,37 @@ async function createOnlineBooking(req, res) {
       }
     }
 
+    // 3.8 Áp dụng % giảm giá hội viên (ST-22: đọc động từ bảng membership_tiers)
+    const originalPitchPrice = Number(totalPrice || 0);
+    let discountPercent = 0;
+    let discountAmount = 0;
+    let finalPitchPrice = originalPitchPrice;
+
+    if (customerId) {
+      try {
+        const [tierRows] = await conn.query(
+          `SELECT COALESCE(mt.discount_percent, 0) AS discount_percent
+           FROM customers c
+           LEFT JOIN membership_tiers mt ON mt.tier_key = COALESCE(c.membership_tier, 'standard')
+           WHERE c.id = ?`,
+          [customerId]
+        );
+        if (tierRows.length > 0) {
+          discountPercent = Number(tierRows[0].discount_percent || 0);
+          if (discountPercent > 0 && discountPercent <= 100) {
+            discountAmount = Math.round((originalPitchPrice * discountPercent) / 100);
+            finalPitchPrice = Math.max(0, originalPitchPrice - discountAmount);
+          }
+        }
+      } catch (_) {}
+    }
+
     // 4. Thực thi chèn đơn đặt sân an toàn 100% không bao giờ trùng lặp
     const [result] = await conn.query(
       `INSERT INTO bookings 
        (customer_id, pitch_id, start_time, end_time, booking_date, customer_name, customer_phone, total_price, status, payment_status, note) 
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'unpaid', ?)`,
-      [customerId, pitch_id, start_time, end_time, booking_date, customer_name.trim(), customer_phone.trim(), totalPrice, note || null]
+      [customerId, pitch_id, start_time, end_time, booking_date, customer_name.trim(), customer_phone.trim(), finalPitchPrice, note || null]
     );
 
     const bookingId = result.insertId;
@@ -397,7 +464,7 @@ async function createOnlineBooking(req, res) {
 
     await conn.commit();
 
-    const grandTotal = totalPrice + totalServicePrice;
+    const grandTotal = finalPitchPrice + totalServicePrice;
 
     // Phát broadcast real-time cho kênh ngày tương ứng
     broadcastBookingCreated({
@@ -408,7 +475,10 @@ async function createOnlineBooking(req, res) {
       end_time,
       customer_name: customer_name.trim(),
       status: 'pending',
-      pitch_price: totalPrice,
+      original_pitch_price: originalPitchPrice,
+      discount_percent: discountPercent,
+      discount_amount: discountAmount,
+      pitch_price: finalPitchPrice,
       total_service_price: totalServicePrice,
       total_price: grandTotal,
       service_count: servicesToInsert.length
@@ -416,10 +486,15 @@ async function createOnlineBooking(req, res) {
 
     return res.status(201).json({
       success: true,
-      message: 'Đặt sân thành công! Vui lòng chờ nhân viên trực ban duyệt đơn.',
+      message: discountAmount > 0
+        ? `Đặt sân thành công! Đã áp dụng ưu đãi hội viên -${discountPercent}% (-${discountAmount.toLocaleString('vi-VN')}đ).`
+        : 'Đặt sân thành công! Vui lòng chờ nhân viên trực ban duyệt đơn.',
       data: {
         booking_id: bookingId,
-        pitch_price: totalPrice,
+        original_pitch_price: originalPitchPrice,
+        discount_percent: discountPercent,
+        discount_amount: discountAmount,
+        pitch_price: finalPitchPrice,
         total_service_price: totalServicePrice,
         total_price: grandTotal,
         services: servicesToInsert,
@@ -453,17 +528,28 @@ async function createDeskBooking(req, res) {
   try {
     await conn.beginTransaction();
 
-    // 1. Khóa hàng của sân bóng trong transaction
-    const [pitchCheck] = await conn.query('SELECT id, status FROM pitches WHERE id = ? FOR UPDATE', [pitch_id]);
-    if (pitchCheck.length === 0) {
+    // 1. Khóa đồng thời các sân liên quan theo thứ tự ID tăng dần (ST-32)
+    const lockIdsDesk = await getConflictPitchIds(pitch_id, conn);
+    const childIdsDesk = await getChildPitchIds(pitch_id, conn);
+    const [pitchChecksDesk] = await conn.query(
+      'SELECT id, name, status FROM pitches WHERE id IN (?) ORDER BY id ASC FOR UPDATE',
+      [lockIdsDesk]
+    );
+    const targetPitchDesk = pitchChecksDesk.find(p => Number(p.id) === Number(pitch_id));
+    if (!targetPitchDesk) {
       await conn.rollback();
       return res.status(404).json({ success: false, message: 'Sân bóng không tồn tại.' });
     }
-    if (pitchCheck[0].status === 'maintenance') {
+    const maintChildDesk = pitchChecksDesk.find(
+      p => childIdsDesk.includes(Number(p.id)) && p.status === 'maintenance'
+    );
+    if (targetPitchDesk.status === 'maintenance' || maintChildDesk) {
       await conn.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Sân đang bảo trì, không thể tạo đơn đặt tại quầy!'
+        message: maintChildDesk
+          ? `Sân thành phần "${maintChildDesk.name}" đang bảo trì, không thể tạo đơn cho sân gộp này!`
+          : 'Sân đang bảo trì, không thể tạo đơn đặt tại quầy!'
       });
     }
 
@@ -599,6 +685,7 @@ async function getAllBookings(req, res) {
         b.customer_id,
         b.customer_name,
         b.customer_phone,
+        b.pitch_id,
         DATE_FORMAT(b.booking_date, '%Y-%m-%d') AS booking_date,
         b.start_time,
         b.end_time,
@@ -630,6 +717,27 @@ async function getAllBookings(req, res) {
     query += ' ORDER BY b.id DESC';
 
     const [rows] = await pool.query(query, params);
+
+    if (rows.length > 0) {
+      const bookingIds = rows.map(r => r.id);
+      const [svcRows] = await pool.query(
+        `SELECT bs.booking_id, bs.service_id, s.name AS service_name, s.unit, bs.quantity, bs.unit_price,
+                (bs.quantity * bs.unit_price) AS total_item_price
+         FROM booking_services bs
+         JOIN services s ON s.id = bs.service_id
+         WHERE bs.booking_id IN (?)`,
+        [bookingIds]
+      );
+      const svcMap = new Map();
+      for (const s of svcRows) {
+        if (!svcMap.has(s.booking_id)) svcMap.set(s.booking_id, []);
+        svcMap.get(s.booking_id).push(s);
+      }
+      for (const r of rows) {
+        r.services = svcMap.get(r.id) || [];
+      }
+    }
+
     return res.status(200).json({
       success: true,
       total: rows.length,
@@ -654,7 +762,7 @@ async function updateBookingStatus(req, res) {
     }
 
     const [existing] = await pool.query(
-      'SELECT id, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time FROM bookings WHERE id = ?',
+      'SELECT id, customer_id, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time FROM bookings WHERE id = ?',
       [bookingId]
     );
 
@@ -663,6 +771,11 @@ async function updateBookingStatus(req, res) {
     }
 
     await pool.query('UPDATE bookings SET status = ? WHERE id = ?', [status, bookingId]);
+
+    // Tự động kiểm tra thăng hạng hội viên khi đơn check-in hoặc hoàn thành
+    if ((status === 'checked_in' || status === 'completed') && existing[0].customer_id) {
+      await syncCustomerMembershipTier(existing[0].customer_id);
+    }
 
     // Phát socket broadcast tương ứng
     if (status === 'cancelled') {
@@ -699,7 +812,7 @@ async function checkinBooking(req, res) {
     const bookingId = req.params.id;
 
     const [rows] = await pool.query(
-      'SELECT id, status, customer_name, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date FROM bookings WHERE id = ?',
+      'SELECT id, customer_id, status, customer_name, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date FROM bookings WHERE id = ?',
       [bookingId]
     );
     if (rows.length === 0) {
@@ -711,6 +824,11 @@ async function checkinBooking(req, res) {
     }
 
     await pool.query('UPDATE bookings SET status = "checked_in" WHERE id = ?', [bookingId]);
+
+    // Tự động kiểm tra thăng hạng hội viên sau khi khách check-in
+    if (rows[0].customer_id) {
+      await syncCustomerMembershipTier(rows[0].customer_id);
+    }
 
     // Phát broadcast check-in real-time
     broadcastCheckInSuccess({
@@ -742,6 +860,13 @@ async function updatePaymentStatus(req, res) {
     }
 
     await pool.query('UPDATE bookings SET payment_status = ? WHERE id = ?', [payment_status, bookingId]);
+
+    if (payment_status === 'paid') {
+      const [bRows] = await pool.query('SELECT customer_id FROM bookings WHERE id = ? LIMIT 1', [bookingId]);
+      if (bRows.length > 0 && bRows[0].customer_id) {
+        await syncCustomerMembershipTier(bRows[0].customer_id);
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -787,6 +912,26 @@ async function getMyBookings(req, res) {
       [customerId]
     );
 
+    if (rows.length > 0) {
+      const bookingIds = rows.map(r => r.id);
+      const [svcRows] = await pool.query(
+        `SELECT bs.booking_id, bs.service_id, s.name AS service_name, s.unit, bs.quantity, bs.unit_price,
+                (bs.quantity * bs.unit_price) AS total_item_price
+         FROM booking_services bs
+         JOIN services s ON s.id = bs.service_id
+         WHERE bs.booking_id IN (?)`,
+        [bookingIds]
+      );
+      const svcMap = new Map();
+      for (const s of svcRows) {
+        if (!svcMap.has(s.booking_id)) svcMap.set(s.booking_id, []);
+        svcMap.get(s.booking_id).push(s);
+      }
+      for (const r of rows) {
+        r.services = svcMap.get(r.id) || [];
+      }
+    }
+
     return res.status(200).json({
       success: true,
       total: rows.length,
@@ -812,7 +957,7 @@ async function getBookingDetail(req, res) {
         b.customer_name,
         b.customer_phone,
         b.pitch_id,
-        b.booking_date,
+        DATE_FORMAT(b.booking_date, '%Y-%m-%d') AS booking_date,
         b.start_time,
         b.end_time,
         b.total_price,
@@ -862,6 +1007,7 @@ async function getBookingDetail(req, res) {
       success: true,
       data: {
         ...booking,
+        pitch_price: Number(booking.total_price || 0),
         services: serviceRows,
         total_service_amount: totalServiceAmount,
         final_total_amount: finalAmount
@@ -1023,20 +1169,21 @@ async function extendBooking(req, res) {
     const newEndTimeFormatted = `${newEndH}:${newEndM}:00`;
     const oldEndTimeFormatted = String(booking.end_time).length === 5 ? `${booking.end_time}:00` : String(booking.end_time);
 
-    // 2. Kiểm tra xung đột trên cùng sân trong khoảng [oldEndTime, newEndTime]
+    // 2. Kiểm tra xung đột trên cùng sân & các sân gộp/sân con liên kết trong khoảng [oldEndTime, newEndTime] (ST-32)
+    const extendConflictIds = await getConflictPitchIds(booking.pitch_id, connection);
     const [conflictBookings] = await connection.query(
       `SELECT id, start_time, end_time, customer_name, customer_phone FROM bookings
-       WHERE pitch_id = ? AND booking_date = ? AND id != ?
+       WHERE pitch_id IN (?) AND booking_date = ? AND id != ?
          AND status IN ('confirmed', 'checked_in', 'pending')
          AND start_time < ? AND end_time > ?
        FOR UPDATE`,
-      [booking.pitch_id, bookingDateStr, booking.id, newEndTimeFormatted, oldEndTimeFormatted]
+      [extendConflictIds, bookingDateStr, booking.id, newEndTimeFormatted, oldEndTimeFormatted]
     );
 
     // Kiểm tra trong In-Memory Hold Slots
     const heldSlotsList = getHeldSlotsForDate ? getHeldSlotsForDate(bookingDateStr) : [];
     const isHeldByOther = heldSlotsList.some(h =>
-      Number(h.pitch_id) === Number(booking.pitch_id) &&
+      extendConflictIds.includes(Number(h.pitch_id)) &&
       h.date === bookingDateStr &&
       h.start_time < newEndTimeFormatted &&
       h.end_time > oldEndTimeFormatted
@@ -1125,6 +1272,432 @@ async function extendBooking(req, res) {
   }
 }
 
+// 12. Admin / Staff chuyển đổi giờ/sân đã đặt kèm ưu đãi đền bù & thông báo khách hàng (ST-34)
+async function rescheduleBooking(req, res) {
+  const { id } = req.params;
+  const {
+    pitch_id,
+    booking_date,
+    start_time,
+    end_time,
+    discount_percent = 0,
+    discount_amount = 0,
+    promo_note = '',
+    reason = ''
+  } = req.body || {};
+
+  if (!pitch_id || !booking_date || !start_time || !end_time) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng chọn đầy đủ Sân mới, Ngày mới, Giờ bắt đầu và Giờ kết thúc.'
+    });
+  }
+
+  const normStart = String(start_time).slice(0, 5);
+  const normEnd = String(end_time).slice(0, 5);
+  const normStartSql = `${normStart}:00`;
+  const normEndSql = `${normEnd}:00`;
+  const newPitchId = Number(pitch_id);
+
+  // Kiểm tra quy tắc thời gian cơ bản (BR-BOOKING-01, 02, 03, 05)
+  const [startH, startM] = normStart.split(':').map(Number);
+  const [bYear, bMonth, bDay] = String(booking_date).split('-').map(Number);
+  const bookingDateTime = new Date(bYear, bMonth - 1, bDay, startH, startM, 0);
+  if (Number.isNaN(bookingDateTime.getTime())) {
+    return res.status(400).json({ success: false, message: 'Định dạng ngày hoặc giờ mới không hợp lệ.' });
+  }
+  if (bookingDateTime < new Date()) {
+    return res.status(400).json({
+      success: false,
+      message: '[BR-BOOKING-01] Không thể chuyển lịch sang thời điểm trong quá khứ.'
+    });
+  }
+
+  const startMin = timeToMinutes(normStart);
+  const endMin = timeToMinutes(normEnd);
+  if (startMin >= endMin) {
+    return res.status(400).json({ success: false, message: '[BR-BOOKING-02] Giờ bắt đầu phải nhỏ hơn giờ kết thúc.' });
+  }
+  if (endMin - startMin < 60) {
+    return res.status(400).json({ success: false, message: '[BR-BOOKING-05] Thời lượng đặt sân tối thiểu là 60 phút.' });
+  }
+  if (startMin % 30 !== 0 || endMin % 30 !== 0) {
+    return res.status(400).json({ success: false, message: 'Giờ bắt đầu và kết thúc phải là mốc chẵn 30 phút.' });
+  }
+
+  const openTime = timeToMinutes('05:00');
+  const closeTime = timeToMinutes('23:00');
+  const lunchStart = timeToMinutes('11:00');
+  const lunchEnd = timeToMinutes('14:00');
+  if (startMin < openTime || endMin > closeTime || (startMin < lunchEnd && endMin > lunchStart)) {
+    return res.status(400).json({
+      success: false,
+      message: '[BR-BOOKING-03] Khung giờ mới phải nằm trong giờ hoạt động (05:00-11:00 hoặc 14:00-23:00).'
+    });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    // 1. Khóa đơn hiện tại & kiểm tra trạng thái hợp lệ (chỉ cho phép pending / confirmed)
+    const [bookingRows] = await conn.query(
+      `SELECT b.*, p.name AS pitch_name
+       FROM bookings b
+       LEFT JOIN pitches p ON p.id = b.pitch_id
+       WHERE b.id = ? FOR UPDATE`,
+      [id]
+    );
+    if (bookingRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn đặt sân.' });
+    }
+
+    const booking = bookingRows[0];
+    if (!['pending', 'confirmed'].includes(booking.status)) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: `Chỉ có thể chuyển lịch cho đơn đang Chờ duyệt hoặc Đã xác nhận (trạng thái hiện tại: ${booking.status}).`
+      });
+    }
+
+    // Chuẩn hóa ngày cũ
+    let oldDateStr = '';
+    if (booking.booking_date instanceof Date) {
+      const y = booking.booking_date.getFullYear();
+      const m = String(booking.booking_date.getMonth() + 1).padStart(2, '0');
+      const d = String(booking.booking_date.getDate()).padStart(2, '0');
+      oldDateStr = `${y}-${m}-${d}`;
+    } else {
+      oldDateStr = String(booking.booking_date).slice(0, 10);
+    }
+    const oldStartShort = String(booking.start_time).slice(0, 5);
+    const oldEndShort = String(booking.end_time).slice(0, 5);
+    const oldPitchId = Number(booking.pitch_id);
+    const oldPitchName = booking.pitch_name || `Sân #${oldPitchId}`;
+
+    // 2. Kiểm tra sân mới hoạt động & không có sân con bảo trì (ST-32)
+    const [newPitchRows] = await conn.query('SELECT id, name, status, price_default FROM pitches WHERE id = ?', [newPitchId]);
+    if (newPitchRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sân mới được chọn.' });
+    }
+    const newPitch = newPitchRows[0];
+    if (newPitch.status === 'maintenance') {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: `Sân "${newPitch.name}" hiện đang bảo trì, không thể chuyển lịch sang sân này.`
+      });
+    }
+    const childIds = await getChildPitchIds(newPitchId, conn);
+    if (childIds.length > 0) {
+      const [maintChildren] = await conn.query(
+        `SELECT name FROM pitches WHERE id IN (?) AND status = 'maintenance' LIMIT 1`,
+        [childIds]
+      );
+      if (maintChildren.length > 0) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `Sân gộp "${newPitch.name}" không khả dụng vì sân thành phần "${maintChildren[0].name}" đang bảo trì.`
+        });
+      }
+    }
+
+    // Kiểm tra xem có thực sự đổi lịch hay ưu đãi không
+    const isSameSlot = (oldPitchId === newPitchId && oldDateStr === booking_date && oldStartShort === normStart && oldEndShort === normEnd);
+    const parsedPct = Math.min(100, Math.max(0, Number(discount_percent) || 0));
+    const parsedAmt = Math.max(0, Math.round(Number(discount_amount) || 0));
+    if (isSameSlot && parsedPct === 0 && parsedAmt === 0 && !String(promo_note || '').trim()) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Khung giờ mới đang trùng hoàn toàn với lịch hiện tại của đơn.'
+      });
+    }
+
+    // 3. Khóa bi quan FOR UPDATE trên toàn bộ conflictPitchIds (Sân Gộp / Sân Con), loại trừ chính đơn này (b.id != id)
+    const newConflictIds = await getConflictPitchIds(newPitchId, conn);
+    const [conflict] = await conn.query(
+      `SELECT b.id, b.pitch_id, p.name AS pitch_name
+       FROM bookings b
+       LEFT JOIN pitches p ON p.id = b.pitch_id
+       WHERE b.pitch_id IN (?)
+         AND b.booking_date = ?
+         AND b.status != 'cancelled'
+         AND b.id != ?
+         AND b.start_time < ?
+         AND b.end_time > ?
+       LIMIT 1 FOR UPDATE`,
+      [newConflictIds, booking_date, booking.id, normEndSql, normStartSql]
+    );
+    if (conflict.length > 0) {
+      await conn.rollback();
+      const isLinked = Number(conflict[0].pitch_id) !== newPitchId;
+      return res.status(409).json({
+        success: false,
+        message: isLinked
+          ? `[BR-BOOKING-04] Khung giờ mới bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" (Đơn #${conflict[0].id}).`
+          : `[BR-BOOKING-04] Khung giờ mới đã có đơn khác đặt trước (Đơn #${conflict[0].id}). Vui lòng chọn khung giờ trống khác!`
+      });
+    }
+
+    // 4. Tính lại giá sân theo bảng giá khung giờ mới -> trừ % hội viên (nếu có) -> trừ ưu đãi đền bù
+    const baseNewPrice = await calculateBookingPrice(newPitchId, normStart, normEnd, booking_date, conn);
+    if (baseNewPrice === null) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Không thể tính giá cho khung giờ mới.' });
+    }
+
+    let memberDiscountPercent = 0;
+    let memberDiscountAmount = 0;
+    let priceAfterMember = Number(baseNewPrice);
+
+    if (booking.customer_id) {
+      try {
+        const [tierRows] = await conn.query(
+          `SELECT COALESCE(mt.discount_percent, 0) AS discount_percent
+           FROM customers c
+           LEFT JOIN membership_tiers mt ON mt.tier_key = COALESCE(c.membership_tier, 'standard')
+           WHERE c.id = ?`,
+          [booking.customer_id]
+        );
+        if (tierRows.length > 0) {
+          memberDiscountPercent = Number(tierRows[0].discount_percent || 0);
+          if (memberDiscountPercent > 0 && memberDiscountPercent <= 100) {
+            memberDiscountAmount = Math.round((priceAfterMember * memberDiscountPercent) / 100);
+            priceAfterMember = Math.max(0, priceAfterMember - memberDiscountAmount);
+          }
+        }
+      } catch (_) {}
+    }
+
+    let promoDiscountAmount = 0;
+    let promoSummaryParts = [];
+    if (parsedPct > 0) {
+      promoDiscountAmount = Math.round((priceAfterMember * parsedPct) / 100);
+      promoSummaryParts.push(`Giảm đền bù ${parsedPct}% (-${promoDiscountAmount.toLocaleString('vi-VN')}đ)`);
+    } else if (parsedAmt > 0) {
+      promoDiscountAmount = Math.min(priceAfterMember, parsedAmt);
+      promoSummaryParts.push(`Giảm đền bù -${promoDiscountAmount.toLocaleString('vi-VN')}đ`);
+    }
+
+    const cleanPromoNote = String(promo_note || '').trim();
+    if (cleanPromoNote) {
+      promoSummaryParts.push(cleanPromoNote);
+    }
+
+    const finalPitchPrice = Math.max(0, priceAfterMember - promoDiscountAmount);
+    const oldPrice = Number(booking.total_price || 0);
+    const priceDiff = finalPitchPrice - oldPrice;
+
+    // 5. Xử lý trạng thái thanh toán (payment_status) khi có chênh lệch giá
+    let newPaymentStatus = booking.payment_status;
+    let paymentAdjustmentText = '';
+    if (booking.payment_status === 'paid') {
+      if (priceDiff < 0) {
+        paymentAdjustmentText = `Hoàn lại / trừ tại quầy ${Math.abs(priceDiff).toLocaleString('vi-VN')}đ`;
+      } else if (priceDiff > 0) {
+        newPaymentStatus = 'deposited';
+        paymentAdjustmentText = `Đã thanh toán ${oldPrice.toLocaleString('vi-VN')}đ, phụ thu chênh lệch ${priceDiff.toLocaleString('vi-VN')}đ tại quầy`;
+      }
+    }
+
+    // 6. Nối lịch sử đổi lịch vào bookings.note (không ghi đè ghi chú cũ của khách)
+    const now = new Date();
+    const stamp = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const cleanReason = String(reason || '').trim();
+    const promoLabel = promoSummaryParts.length > 0 ? promoSummaryParts.join(' • ') : 'Không';
+    const noteLine = `[ĐỔI LỊCH ${stamp}] ${oldPitchName} ${oldDateStr} ${oldStartShort}-${oldEndShort} → ${newPitch.name} ${booking_date} ${normStart}-${normEnd} | Giá sân: ${oldPrice.toLocaleString('vi-VN')}đ → ${finalPitchPrice.toLocaleString('vi-VN')}đ | Ưu đãi: ${promoLabel}${paymentAdjustmentText ? ` | Thanh toán: ${paymentAdjustmentText}` : ''}${cleanReason ? ` | Lý do: ${cleanReason}` : ''}`;
+    const updatedNote = booking.note ? `${booking.note}\n${noteLine}` : noteLine;
+
+    await conn.query(
+      `UPDATE bookings
+       SET pitch_id = ?, booking_date = ?, start_time = ?, end_time = ?, total_price = ?, payment_status = ?, note = ?
+       WHERE id = ?`,
+      [newPitchId, booking_date, normStartSql, normEndSql, finalPitchPrice, newPaymentStatus, updatedNote, booking.id]
+    );
+
+    // 7. Lưu thông báo chi tiết vào bảng notifications cho khách hàng
+    const notifTitle = `🔄 Đơn #${booking.id} đã được chuyển lịch sang ${newPitch.name}`;
+    const notifLines = [
+      `Lịch cũ: ${oldPitchName} • ${oldDateStr} (${oldStartShort} - ${oldEndShort})`,
+      `Lịch mới: ${newPitch.name} • ${booking_date} (${normStart} - ${normEnd})`,
+      `Giá sân mới: ${finalPitchPrice.toLocaleString('vi-VN')}đ${oldPrice !== finalPitchPrice ? ` (trước đó: ${oldPrice.toLocaleString('vi-VN')}đ)` : ''}`
+    ];
+    if (promoSummaryParts.length > 0) {
+      notifLines.push(`🎁 Ưu đãi đền bù: ${promoSummaryParts.join(' • ')}`);
+    }
+    if (paymentAdjustmentText) {
+      notifLines.push(`💳 Thanh toán: ${paymentAdjustmentText}`);
+    }
+    if (cleanReason) {
+      notifLines.push(`💬 Lời nhắn từ Uniland Sport Park: ${cleanReason}`);
+    }
+    const notifMessage = notifLines.join('\n');
+
+    let notificationId = null;
+    if (booking.customer_phone) {
+      const [notifRes] = await conn.query(
+        `INSERT INTO notifications (recipient_type, phone_number, title, message, type, reference_id, is_read)
+         VALUES ('customer', ?, ?, ?, 'booking_rescheduled', ?, 0)`,
+        [booking.customer_phone, notifTitle, notifMessage, booking.id]
+      );
+      notificationId = notifRes.insertId;
+    }
+
+    const oldConflictIds = await getConflictPitchIds(oldPitchId, conn);
+
+    await conn.commit();
+
+    // 8. Đồng bộ hạng hội viên nếu đơn có thanh toán & gắn tài khoản khách
+    if (booking.customer_id && (booking.payment_status === 'paid' || newPaymentStatus === 'paid')) {
+      syncCustomerMembershipTier(booking.customer_id);
+    }
+
+    // 9. Phát 3 sự kiện Socket.io thời gian thực: nhả slot cũ, khóa slot mới, gửi thông báo cho khách
+    broadcastBookingCancelled({
+      booking_id: booking.id,
+      pitch_id: oldPitchId,
+      affected_pitch_ids: oldConflictIds,
+      date: oldDateStr,
+      start_time: oldStartShort,
+      end_time: oldEndShort
+    });
+
+    broadcastBookingCreated({
+      booking_id: booking.id,
+      pitch_id: newPitchId,
+      affected_pitch_ids: newConflictIds,
+      date: booking_date,
+      start_time: normStart,
+      end_time: normEnd,
+      customer_name: booking.customer_name,
+      status: booking.status
+    });
+
+    const reschedulePayload = {
+      notification_id: notificationId,
+      booking_id: booking.id,
+      customer_id: booking.customer_id || null,
+      customer_phone: booking.customer_phone,
+      customer_name: booking.customer_name,
+      old_pitch_id: oldPitchId,
+      old_pitch_name: oldPitchName,
+      old_date: oldDateStr,
+      old_start_time: oldStartShort,
+      old_end_time: oldEndShort,
+      new_pitch_id: newPitchId,
+      new_pitch_name: newPitch.name,
+      new_date: booking_date,
+      new_start_time: normStart,
+      new_end_time: normEnd,
+      old_price: oldPrice,
+      base_new_price: Number(baseNewPrice),
+      member_discount_percent: memberDiscountPercent,
+      member_discount_amount: memberDiscountAmount,
+      promo_discount_percent: parsedPct,
+      promo_discount_amount: promoDiscountAmount,
+      final_pitch_price: finalPitchPrice,
+      price_diff: priceDiff,
+      payment_status: newPaymentStatus,
+      payment_adjustment_text: paymentAdjustmentText,
+      promo_note: cleanPromoNote,
+      reason: cleanReason,
+      title: notifTitle,
+      message: notifMessage
+    };
+
+    broadcastBookingRescheduled(reschedulePayload);
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã chuyển lịch đơn #${booking.id} sang ${newPitch.name} (${booking_date} ${normStart}-${normEnd}) và gửi thông báo tới khách hàng!`,
+      data: reschedulePayload
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch (_) {}
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi chuyển lịch đặt sân: ' + err.message
+    });
+  } finally {
+    conn.release();
+  }
+}
+
+// 13. Khách hàng lấy danh sách thông báo chưa đọc (đổi lịch, ưu đãi...) (ST-34)
+async function getMyNotifications(req, res) {
+  try {
+    let phone = req.user?.phone_number || null;
+    if (!phone && req.user?.id) {
+      const [custRows] = await pool.query('SELECT phone_number FROM customers WHERE id = ? LIMIT 1', [req.user.id]);
+      if (custRows.length > 0) phone = custRows[0].phone_number;
+    }
+
+    if (!phone) {
+      return res.status(200).json({ success: true, unread_count: 0, data: [] });
+    }
+
+    const [rows] = await pool.query(
+      `SELECT id, title, message, type, reference_id, is_read, created_at
+       FROM notifications
+       WHERE recipient_type = 'customer' AND phone_number = ? AND is_read = 0
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [phone]
+    );
+
+    return res.status(200).json({
+      success: true,
+      unread_count: rows.length,
+      data: rows
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi tải thông báo khách hàng: ' + err.message
+    });
+  }
+}
+
+// 14. Khách hàng đánh dấu đã đọc thông báo (tất cả hoặc 1 thông báo cụ thể) (ST-34)
+async function markMyNotificationsRead(req, res) {
+  try {
+    let phone = req.user?.phone_number || null;
+    if (!phone && req.user?.id) {
+      const [custRows] = await pool.query('SELECT phone_number FROM customers WHERE id = ? LIMIT 1', [req.user.id]);
+      if (custRows.length > 0) phone = custRows[0].phone_number;
+    }
+
+    if (!phone) {
+      return res.status(200).json({ success: true, message: 'Đã cập nhật trạng thái thông báo.' });
+    }
+
+    const notifId = req.body?.notification_id ? Number(req.body.notification_id) : null;
+    if (notifId) {
+      await pool.query(
+        `UPDATE notifications SET is_read = 1 WHERE id = ? AND recipient_type = 'customer' AND phone_number = ?`,
+        [notifId, phone]
+      );
+    } else {
+      await pool.query(
+        `UPDATE notifications SET is_read = 1 WHERE recipient_type = 'customer' AND phone_number = ? AND is_read = 0`,
+        [phone]
+      );
+    }
+
+    return res.status(200).json({ success: true, message: 'Đã đánh dấu đã đọc thông báo.' });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi cập nhật trạng thái thông báo: ' + err.message
+    });
+  }
+}
+
 module.exports = {
   checkAvailability,
   createOnlineBooking,
@@ -1136,5 +1709,8 @@ module.exports = {
   getMyBookings,
   getBookingDetail,
   cancelMyBooking,
-  extendBooking
+  extendBooking,
+  rescheduleBooking,
+  getMyNotifications,
+  markMyNotificationsRead
 };

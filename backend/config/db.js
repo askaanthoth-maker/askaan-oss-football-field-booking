@@ -13,13 +13,20 @@ const pool = mysql.createPool({
   port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
+  queueLimit: 0,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000
 });
 
 async function checkConnection() {
   try {
     const connection = await pool.getConnection();
     console.log('=> [DATABASE] Kết nối thành công tới MySQL Server (XAMPP)!');
+
+    // Tự động nâng giới hạn max_allowed_packet lên 64MB cho XAMPP MySQL (tránh lỗi read ECONNRESET khi lưu ảnh Base64 — ST-33)
+    try {
+      await connection.query('SET GLOBAL max_allowed_packet = 67108864');
+    } catch (e) {}
 
     // Tự động đồng bộ chuỗi hash bcrypt của mật khẩu "123456" cho các tài khoản mặc định
     const salt = await bcrypt.genSalt(10);
@@ -94,7 +101,7 @@ async function checkConnection() {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS payment_settings (
         id INT(11) NOT NULL AUTO_INCREMENT,
-        account_name VARCHAR(150) NOT NULL DEFAULT 'SAN BONG DA ASKAAN',
+        account_name VARCHAR(150) NOT NULL DEFAULT 'UNILAND SPORT PARK',
         account_number VARCHAR(50) NOT NULL DEFAULT '0987654321',
         bank_code VARCHAR(20) DEFAULT 'MB',
         qr_image_url LONGTEXT DEFAULT NULL,
@@ -113,17 +120,127 @@ async function checkConnection() {
       await connection.query('ALTER TABLE payment_settings ADD COLUMN content_template VARCHAR(100) DEFAULT "BOOKING {id}" AFTER instructions');
     } catch (e) {}
 
-    // Đồng bộ cột loại hội viên (membership_tier) cho bảng customers
+    // Đồng bộ cột loại hội viên (membership_tier) & chu kỳ hiệu lực (ST-31) cho bảng customers
     try {
       await connection.query('ALTER TABLE customers ADD COLUMN membership_tier VARCHAR(30) NOT NULL DEFAULT "standard" AFTER is_active');
     } catch (e) {}
+    try {
+      await connection.query('ALTER TABLE customers ADD COLUMN tier_started_at DATETIME DEFAULT NULL AFTER membership_tier');
+    } catch (e) {}
+    try {
+      await connection.query('ALTER TABLE customers ADD COLUMN tier_expires_at DATETIME DEFAULT NULL AFTER tier_started_at');
+    } catch (e) {}
+
+    // Khởi tạo bảng quy tắc Hội viên 4 bậc (membership_tiers) cho phép Admin tự cấu hình
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS membership_tiers (
+        tier_key VARCHAR(30) NOT NULL PRIMARY KEY,
+        display_name VARCHAR(100) NOT NULL,
+        min_matches INT(11) NOT NULL DEFAULT 0,
+        min_spend DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        retain_spend DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        duration_days INT(11) NOT NULL DEFAULT 90,
+        discount_percent DECIMAL(5, 2) NOT NULL DEFAULT 0.00,
+        sort_order INT(11) NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    // Auto-migrate các cột mới cho bảng membership_tiers cũ (ST-31)
+    try { await connection.query('ALTER TABLE membership_tiers ADD COLUMN min_spend DECIMAL(12, 2) NOT NULL DEFAULT 0.00 AFTER min_matches'); } catch (e) {}
+    try { await connection.query('ALTER TABLE membership_tiers ADD COLUMN retain_spend DECIMAL(12, 2) NOT NULL DEFAULT 0.00 AFTER min_spend'); } catch (e) {}
+    try { await connection.query('ALTER TABLE membership_tiers ADD COLUMN duration_days INT(11) NOT NULL DEFAULT 90 AFTER retain_spend'); } catch (e) {}
+
+    const [tierRows] = await connection.query('SELECT tier_key, min_spend FROM membership_tiers');
+    if (tierRows.length === 0) {
+      await connection.query(`
+        INSERT INTO membership_tiers (tier_key, display_name, min_matches, min_spend, retain_spend, duration_days, discount_percent, sort_order) VALUES
+        ('standard', 'Thành viên Thường', 0, 0.00, 0.00, 0, 0.00, 1),
+        ('silver', 'Hội viên Bạc', 5, 1500000.00, 1000000.00, 90, 5.00, 2),
+        ('gold', 'Hội viên Vàng', 15, 4000000.00, 2500000.00, 90, 10.00, 3),
+        ('vip', 'Hội viên VIP', 30, 8000000.00, 5000000.00, 90, 15.00, 4)
+      `);
+    } else {
+      // Nếu bảng cũ vừa migrate cột min_spend (tất cả đang là 0), nạp mốc VNĐ mặc định một lần duy nhất
+      const allZeroSpend = tierRows.every(r => Number(r.min_spend || 0) === 0);
+      if (allZeroSpend) {
+        await connection.query("UPDATE membership_tiers SET min_spend = 0, retain_spend = 0, duration_days = 0 WHERE tier_key = 'standard'");
+        await connection.query("UPDATE membership_tiers SET min_spend = 1500000, retain_spend = 1000000, duration_days = 90 WHERE tier_key = 'silver'");
+        await connection.query("UPDATE membership_tiers SET min_spend = 4000000, retain_spend = 2500000, duration_days = 90 WHERE tier_key = 'gold'");
+        await connection.query("UPDATE membership_tiers SET min_spend = 8000000, retain_spend = 5000000, duration_days = 90 WHERE tier_key = 'vip'");
+      }
+    }
+
+    // Khởi tạo ngày bắt đầu & hết hạn mặc định cho khách hạng Bạc/Vàng/VIP cũ chưa có hạn
+    try {
+      await connection.query(`
+        UPDATE customers c
+        JOIN membership_tiers mt ON mt.tier_key = c.membership_tier
+        SET c.tier_started_at = NOW(),
+            c.tier_expires_at = DATE_ADD(NOW(), INTERVAL GREATEST(mt.duration_days, 1) DAY)
+        WHERE c.membership_tier IN ('silver', 'gold', 'vip') AND c.tier_expires_at IS NULL
+      `);
+    } catch (e) {}
+
+    // Khởi tạo bảng venue_settings lưu địa chỉ cụm sân & link Google Maps (ST-25)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS venue_settings (
+        id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        venue_name VARCHAR(150) NOT NULL DEFAULT 'Uniland Sport Park',
+        address VARCHAR(300) NOT NULL DEFAULT '98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng',
+        google_maps_url VARCHAR(500) DEFAULT 'https://www.google.com/maps?q=16.0185,108.2104',
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    const [venueRows] = await connection.query('SELECT id FROM venue_settings LIMIT 1');
+    if (venueRows.length === 0) {
+      await connection.query(`
+        INSERT INTO venue_settings (venue_name, address, google_maps_url)
+        VALUES ('Uniland Sport Park', '98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng', 'https://www.google.com/maps?q=16.0185,108.2104')
+      `);
+    }
+
+    // Bổ sung 4 cột thông số kỹ thuật riêng cho từng sân trên bảng pitches (ST-25)
+    try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_size VARCHAR(100) DEFAULT NULL'); } catch (e) {}
+    try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_grass VARCHAR(150) DEFAULT NULL'); } catch (e) {}
+    try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_lighting VARCHAR(150) DEFAULT NULL'); } catch (e) {}
+    try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_netting VARCHAR(150) DEFAULT NULL'); } catch (e) {}
+
+    // Khởi tạo bảng pitch_links cho mô hình Sân Gộp / Sân Liên Kết 2 chiều (ST-32)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS pitch_links (
+        parent_pitch_id INT(11) NOT NULL,
+        child_pitch_id INT(11) NOT NULL,
+        PRIMARY KEY (parent_pitch_id, child_pitch_id),
+        CONSTRAINT fk_pitch_links_parent FOREIGN KEY (parent_pitch_id) REFERENCES pitches(id) ON DELETE CASCADE,
+        CONSTRAINT fk_pitch_links_child FOREIGN KEY (child_pitch_id) REFERENCES pitches(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    // Đảm bảo bảng notifications luôn tồn tại cho thông báo đổi lịch & ưu đãi (ST-34)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id INT(11) NOT NULL AUTO_INCREMENT,
+        recipient_type ENUM('customer', 'admin_staff') NOT NULL DEFAULT 'customer',
+        phone_number VARCHAR(15) DEFAULT NULL,
+        title VARCHAR(150) NOT NULL,
+        message TEXT NOT NULL,
+        type VARCHAR(50) NOT NULL DEFAULT 'booking_rescheduled',
+        reference_id INT(11) DEFAULT NULL,
+        is_read TINYINT(1) NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_notif_phone_read (phone_number, is_read),
+        KEY idx_notif_ref (reference_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
 
     // Chèn bản ghi cấu hình mặc định nếu bảng đang trống
     const [settingRows] = await connection.query('SELECT id FROM payment_settings LIMIT 1');
     if (settingRows.length === 0) {
       await connection.query(`
         INSERT INTO payment_settings (account_name, account_number, bank_code, instructions, content_template)
-        VALUES ('SAN BONG DA ASKAAN', '0987654321', 'MB', 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.', 'BOOKING {id}')
+        VALUES ('UNILAND SPORT PARK', '0987654321', 'MB', 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.', 'BOOKING {id}')
       `);
     }
 
