@@ -327,8 +327,22 @@ module.exports = {
   broadcastMatchmakingCreated,
   broadcastMatchmakingUpdated,
   broadcastCustomerMembershipUpdated,
-  broadcastMembershipTiersUpdated
+  broadcastMembershipTiersUpdated,
+  broadcastEventsUpdated,
+  broadcastOperatingHoursUpdated
 };
+
+function broadcastOperatingHoursUpdated(payload = {}) {
+  if (!io) return;
+  io.emit('operating_hours:updated', { ...payload, timestamp: Date.now() });
+  console.log(`📡 [BROADCAST] operating_hours:updated (${payload.open_time} -> ${payload.close_time})`);
+}
+
+function broadcastEventsUpdated(payload = {}) {
+  if (!io) return;
+  io.emit('events:updated', { ...payload, timestamp: Date.now() });
+  console.log(`📡 [BROADCAST] events:updated (${payload.action || 'refresh'})`);
+}
 
 function broadcastBookingRescheduled(payload) {
   if (!io) return;

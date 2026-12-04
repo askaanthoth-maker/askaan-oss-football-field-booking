@@ -65,6 +65,7 @@ class _BookingScreenState extends State<BookingScreen>
     SocketService().on('booking_created', _onRealtimeSlotChanged);
     SocketService().on('booking_cancelled', _onRealtimeSlotChanged);
     SocketService().on('pitch_status_changed', _onRealtimeSlotChanged);
+    SocketService().on('operating_hours:updated', _onRealtimeSlotChanged);
     SocketService().on('slot_locked', _onRealtimeSlotLocked);
     SocketService().on('slot_unlocked', _onRealtimeSlotUnlocked);
   }
@@ -744,25 +745,12 @@ class _BookingScreenState extends State<BookingScreen>
         _selectedDate.weekday == DateTime.saturday ||
         _selectedDate.weekday == DateTime.sunday;
 
-    // Nhóm các slot theo 4 ca trong ngày
-    final Map<String, List<dynamic>> groupedSlots = {
-      'Ca Sáng (05:00 - 11:00)': [],
-      'Ca Chiều (14:00 - 18:00)': [],
-      'Ca Tối - Giờ Vàng (18:00 - 22:00)': [],
-      'Ca Đêm (22:00 - 23:00)': [],
-    };
-
+    // Nhóm các slot động theo ca trả về từ Backend (tự hỗ trợ mọi giờ mở/đóng cửa & không nghỉ trưa — ST-39)
+    final Map<String, List<dynamic>> groupedSlots = {};
     for (var slot in _availableSlots) {
-      final shift = slot['shift']?.toString() ?? '';
-      if (shift.contains('Sáng')) {
-        groupedSlots['Ca Sáng (05:00 - 11:00)']!.add(slot);
-      } else if (shift.contains('Chiều')) {
-        groupedSlots['Ca Chiều (14:00 - 18:00)']!.add(slot);
-      } else if (shift.contains('Tối') || shift.contains('Vàng')) {
-        groupedSlots['Ca Tối - Giờ Vàng (18:00 - 22:00)']!.add(slot);
-      } else {
-        groupedSlots['Ca Đêm (22:00 - 23:00)']!.add(slot);
-      }
+      final rawShift = slot['shift']?.toString().trim() ?? '';
+      final groupKey = rawShift.isNotEmpty ? rawShift : 'Khung Giờ Hoạt Động';
+      groupedSlots.putIfAbsent(groupKey, () => []).add(slot);
     }
 
     return Scaffold(

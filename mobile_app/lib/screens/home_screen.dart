@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_colors.dart';
+import '../core/api_client.dart';
+import '../core/api_endpoints.dart';
+import '../core/socket_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/pitch_provider.dart';
 import '../models/pitch_model.dart';
@@ -23,13 +26,31 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String _selectedFilter = 'all'; // 'all', '5', '7'
+  List<Map<String, dynamic>> _events = [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPitches();
+      _fetchEvents();
     });
+    SocketService().initSocket();
+    SocketService().on('events:updated', (_) {
+      if (mounted) _fetchEvents();
+    });
+  }
+
+  Future<void> _fetchEvents() async {
+    try {
+      final res = await ApiClient().dio.get(ApiEndpoints.events);
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        final raw = res.data['data'] as List? ?? [];
+        setState(() {
+          _events = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   void _loadPitches() {
@@ -173,7 +194,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => _loadPitches(),
+        onRefresh: () async {
+          _loadPitches();
+          await _fetchEvents();
+        },
         color: AppColors.primary,
         child: Column(
           children: [
@@ -249,6 +273,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+
+            // ── 1C. DẢI SỰ KIỆN & THÔNG BÁO TỪ ADMIN (ST-38) ───────────────
+            if (_events.isNotEmpty) _buildEventsStrip(),
 
             // ── 2. THANH LỌC LOẠI SÂN THỤY SĨ (TABS 1PX) ───────────────────
             Container(
@@ -584,6 +611,275 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Map<String, dynamic> _eventTypeMeta(String? type) {
+    switch (type) {
+      case 'tournament':
+        return {'label': '🏆 GIẢI ĐẤU', 'bg': const Color(0xFFFEF3C7), 'fg': const Color(0xFFB45309)};
+      case 'promotion':
+        return {'label': '🎁 KHUYẾN MÃI', 'bg': const Color(0xFFECFDF5), 'fg': const Color(0xFF047857)};
+      case 'maintenance':
+        return {'label': '🔧 BẢO TRÌ', 'bg': const Color(0xFFFEF2F2), 'fg': const Color(0xFFB91C1C)};
+      case 'notice':
+        return {'label': '📢 THÔNG BÁO', 'bg': const Color(0xFFF1F5F9), 'fg': const Color(0xFF334155)};
+      default:
+        return {'label': '🎉 SỰ KIỆN', 'bg': const Color(0xFFEFF6FF), 'fg': const Color(0xFF1D4ED8)};
+    }
+  }
+
+  Widget _buildEventsStrip() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFFBEB),
+        border: Border(bottom: BorderSide(color: Color(0xFFFDE68A), width: 1.0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFB45309)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'SỰ KIỆN & THÔNG BÁO (${_events.length})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF92400E),
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 84,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: _events.length,
+              itemBuilder: (ctx, i) {
+                final ev = _events[i];
+                final meta = _eventTypeMeta(ev['event_type']?.toString());
+                final isPinned = ev['is_pinned'] == 1 || ev['is_pinned'] == true;
+                final imgUrl = ev['image_url']?.toString();
+                return Container(
+                  width: 265,
+                  margin: const EdgeInsets.only(right: 10),
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => _openEventDetailSheet(ev),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: isPinned ? const Color(0xFFF59E0B) : AppColors.border,
+                            width: isPinned ? 1.4 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            if (imgUrl != null && imgUrl.trim().isNotEmpty) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: AppImage(
+                                  imageUrl: imgUrl,
+                                  width: 64,
+                                  height: 64,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: meta['bg'] as Color,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                    child: Text(
+                                      '${isPinned ? "📌 " : ""}${meta['label']}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: meta['fg'] as Color,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${ev['title'] ?? ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.pitchBlack,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${ev['content'] ?? ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openEventDetailSheet(Map<String, dynamic> ev) {
+    final meta = _eventTypeMeta(ev['event_type']?.toString());
+    final isPinned = ev['is_pinned'] == 1 || ev['is_pinned'] == true;
+    final imgUrl = ev['image_url']?.toString();
+    final startDate = ev['start_date']?.toString() ?? '';
+    final endDate = ev['end_date']?.toString() ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (_, scrollController) => SingleChildScrollView(
+            controller: scrollController,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: meta['bg'] as Color,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${isPinned ? "📌 " : ""}${meta['label']}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: meta['fg'] as Color,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                if (imgUrl != null && imgUrl.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: AppImage(
+                      imageUrl: imgUrl,
+                      width: double.infinity,
+                      height: 180,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  '${ev['title'] ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.pitchBlack,
+                    height: 1.3,
+                  ),
+                ),
+                if (startDate.isNotEmpty || endDate.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '📅 Thời gian: ${startDate.isNotEmpty ? startDate : "..."} → ${endDate.isNotEmpty ? endDate : "Không giới hạn"}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.canvas,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    '${ev['content'] ?? ''}',
+                    style: const TextStyle(fontSize: 13.5, color: AppColors.pitchBlack, height: 1.55),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: SwissButton(
+                    text: 'Đóng thông báo',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    variant: SwissButtonVariant.primary,
+                    height: 42,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

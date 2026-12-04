@@ -8,9 +8,10 @@ const upload = require('../middlewares/uploadMiddleware');
 router.get('/reviews', verifyToken, requireRole(['admin', 'staff']), pitchController.getAllPitchReviews);
 router.delete('/reviews/:reviewId', verifyToken, requireRole(['admin']), pitchController.deletePitchReview);
 
-// Địa chỉ cụm sân & Link Google Maps (ST-25 — đặt trước /:id)
+// Địa chỉ cụm sân, Link Google Maps & Giờ hoạt động (ST-25, ST-39 — đặt trước /:id)
 router.get('/venue-info', pitchController.getVenueInfo);
 router.put('/venue-info', verifyToken, requireRole(['admin']), pitchController.updateVenueInfo);
+router.put('/operating-hours', verifyToken, requireRole(['admin']), pitchController.updateOperatingHours);
 
 // Công khai (Khách hàng & Quản trị đều xem được)
 router.get('/', pitchController.getAllPitches);

@@ -19,6 +19,27 @@ function timeToMinutes(timeStr) {
   return hours * 60 + minutes;
 }
 
+// Hàm bổ trợ: Đọc giờ mở cửa / đóng cửa động từ bảng venue_settings (ST-39 — xuyên suốt, không nghỉ trưa)
+async function getOperatingHours(connection = pool) {
+  try {
+    const [rows] = await connection.query('SELECT open_time, close_time FROM venue_settings ORDER BY id ASC LIMIT 1');
+    if (rows.length > 0 && rows[0].open_time && rows[0].close_time) {
+      return {
+        open_time: String(rows[0].open_time).slice(0, 5),
+        close_time: String(rows[0].close_time).slice(0, 5)
+      };
+    }
+  } catch (_) {}
+  return { open_time: '05:00', close_time: '23:00' };
+}
+
+function getShiftLabelForMinutes(minutes) {
+  if (minutes < 12 * 60) return 'Ca Sáng';
+  if (minutes < 18 * 60) return 'Ca Trưa & Chiều';
+  if (minutes < 22 * 60) return 'Ca Tối (Giờ Vàng)';
+  return 'Ca Đêm Muộn';
+}
+
 // Hàm bổ trợ: Tính toán giá tiền theo từng block 30 phút dựa vào hệ số ca thực tế (áp dụng weekend_multiplier nếu rơi vào T7 hoặc Chủ Nhật)
 async function calculateBookingPrice(pitchId, startTimeStr, endTimeStr, bookingDateStr, connection = pool) {
   const startMin = timeToMinutes(startTimeStr);
@@ -79,7 +100,7 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
       isValid: false,
       status: 400,
       code: 'BR-BOOKING-01',
-      message: '[BR-BOOKING-01] Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
+      message: 'Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
     };
   }
 
@@ -91,7 +112,7 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
       isValid: false,
       status: 400,
       code: 'BR-BOOKING-02',
-      message: '[BR-BOOKING-02] Giờ bắt đầu (start_time) phải nhỏ hơn giờ kết thúc (end_time).'
+      message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.'
     };
   }
 
@@ -101,7 +122,7 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
       isValid: false,
       status: 400,
       code: 'BR-BOOKING-05',
-      message: '[BR-BOOKING-05] Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
+      message: 'Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
     };
   }
 
@@ -115,19 +136,17 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
     };
   }
 
-  // BR-BOOKING-03: Booking phải nằm trong giờ hoạt động của sân
-  // Giờ mở cửa: 05:00 - 23:00, giờ nghỉ trưa: 11:00 - 14:00
-  const openTime = timeToMinutes('05:00'); // 300 phút
-  const closeTime = timeToMinutes('23:00'); // 1380 phút
-  const lunchStart = timeToMinutes('11:00'); // 660 phút
-  const lunchEnd = timeToMinutes('14:00'); // 840 phút
+  // BR-BOOKING-03: Booking phải nằm trong giờ hoạt động động của sân (open_time -> close_time, không nghỉ trưa — ST-39)
+  const { open_time, close_time } = await getOperatingHours(connection);
+  const openTime = timeToMinutes(open_time);
+  const closeTime = timeToMinutes(close_time);
 
-  if (startMin < openTime || endMin > closeTime || (startMin < lunchEnd && endMin > lunchStart)) {
+  if (startMin < openTime || endMin > closeTime) {
     return {
       isValid: false,
       status: 400,
       code: 'BR-BOOKING-03',
-      message: '[BR-BOOKING-03] Booking phải nằm trong giờ hoạt động của sân (Ca sáng: 05:00 - 11:00, Ca chiều & tối: 14:00 - 23:00).'
+      message: `Khung giờ đặt phải nằm trong giờ hoạt động của sân (${open_time} - ${close_time}).`
     };
   }
 
@@ -153,8 +172,8 @@ async function validateBookingRules({ pitch_id, booking_date, start_time, end_ti
       status: 409,
       code: 'BR-BOOKING-04',
       message: isLinkedConflict
-        ? `[BR-BOOKING-04] Khung giờ này bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" đã có lịch đặt. Vui lòng chọn khung giờ khác!`
-        : '[BR-BOOKING-04] Khung giờ này vừa có khách hàng khác nhanh tay đặt trước. Vui lòng chọn khung giờ khác!'
+        ? `Khung giờ này bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" đã có lịch đặt. Vui lòng chọn khung giờ khác!`
+        : 'Khung giờ này vừa có khách hàng khác nhanh tay đặt trước. Vui lòng chọn khung giờ khác!'
     };
   }
 
@@ -183,34 +202,27 @@ async function checkAvailability(req, res) {
     );
 
     const [rules] = await pool.query('SELECT shift_name, start_time, end_time, price_multiplier, weekend_multiplier, note FROM time_slot_rules ORDER BY start_time ASC');
+    const operatingHours = await getOperatingHours(pool);
 
-    const validIntervals = [
-      { start: '05:00', end: '11:00', shift: 'Ca Sáng' },
-      { start: '14:00', end: '18:00', shift: 'Ca Chiều' },
-      { start: '18:00', end: '22:00', shift: 'Ca Tối (Giờ Vàng)' },
-      { start: '22:00', end: '23:00', shift: 'Ca Đêm Muộn' }
-    ];
-
+    // Sinh liên tục các mốc 30 phút từ open_time đến close_time (không nghỉ trưa — ST-39)
     const timePoints = [];
-    validIntervals.forEach(interval => {
-      let cur = timeToMinutes(interval.start);
-      const end = timeToMinutes(interval.end);
-      while (cur < end) {
-        const h = String(Math.floor(cur / 60)).padStart(2, '0');
-        const m = String(cur % 60).padStart(2, '0');
-        const nextCur = cur + 30;
-        const nextH = String(Math.floor(nextCur / 60)).padStart(2, '0');
-        const nextM = String(nextCur % 60).padStart(2, '0');
+    let cur = timeToMinutes(operatingHours.open_time);
+    const endLimit = timeToMinutes(operatingHours.close_time);
+    while (cur < endLimit) {
+      const h = String(Math.floor(cur / 60)).padStart(2, '0');
+      const m = String(cur % 60).padStart(2, '0');
+      const nextCur = cur + 30;
+      const nextH = String(Math.floor(nextCur / 60)).padStart(2, '0');
+      const nextM = String(nextCur % 60).padStart(2, '0');
 
-        timePoints.push({
-          start_time: `${h}:${m}:00`,
-          end_time: `${nextH}:${nextM}:00`,
-          label: `${h}:${m} - ${nextH}:${nextM}`,
-          shift: interval.shift
-        });
-        cur += 30;
-      }
-    });
+      timePoints.push({
+        start_time: `${h}:${m}:00`,
+        end_time: `${nextH}:${nextM}:00`,
+        label: `${h}:${m} - ${nextH}:${nextM}`,
+        shift: getShiftLabelForMinutes(cur)
+      });
+      cur += 30;
+    }
 
     const [bYear, bMonth, bDay] = date.split('-').map(Number);
     const now = new Date();
@@ -284,6 +296,7 @@ async function checkAvailability(req, res) {
     return res.status(200).json({
       success: true,
       date,
+      operating_hours: operatingHours,
       rules,
       held_slots: heldSlotsList,
       data: matrix,
@@ -1156,11 +1169,13 @@ async function extendBooking(req, res) {
     const oldEndMin = timeToMinutes(oldEndStr);
     const newEndMin = oldEndMin + additionalMinutes;
 
-    if (newEndMin > 24 * 60) {
+    const { open_time: extOpen, close_time: extClose } = await getOperatingHours(connection);
+    const closeLimitMin = timeToMinutes(extClose);
+    if (newEndMin > closeLimitMin) {
       await connection.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Không thể gia hạn vượt quá thời gian đóng cửa trong ngày (24:00)!'
+        message: `Không thể gia hạn vượt quá giờ đóng cửa của sân (${extClose})!`
       });
     }
 
@@ -1309,30 +1324,29 @@ async function rescheduleBooking(req, res) {
   if (bookingDateTime < new Date()) {
     return res.status(400).json({
       success: false,
-      message: '[BR-BOOKING-01] Không thể chuyển lịch sang thời điểm trong quá khứ.'
+      message: 'Không thể chuyển lịch sang thời điểm trong quá khứ.'
     });
   }
 
   const startMin = timeToMinutes(normStart);
   const endMin = timeToMinutes(normEnd);
   if (startMin >= endMin) {
-    return res.status(400).json({ success: false, message: '[BR-BOOKING-02] Giờ bắt đầu phải nhỏ hơn giờ kết thúc.' });
+    return res.status(400).json({ success: false, message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.' });
   }
   if (endMin - startMin < 60) {
-    return res.status(400).json({ success: false, message: '[BR-BOOKING-05] Thời lượng đặt sân tối thiểu là 60 phút.' });
+    return res.status(400).json({ success: false, message: 'Thời lượng đặt sân tối thiểu là 60 phút.' });
   }
   if (startMin % 30 !== 0 || endMin % 30 !== 0) {
     return res.status(400).json({ success: false, message: 'Giờ bắt đầu và kết thúc phải là mốc chẵn 30 phút.' });
   }
 
-  const openTime = timeToMinutes('05:00');
-  const closeTime = timeToMinutes('23:00');
-  const lunchStart = timeToMinutes('11:00');
-  const lunchEnd = timeToMinutes('14:00');
-  if (startMin < openTime || endMin > closeTime || (startMin < lunchEnd && endMin > lunchStart)) {
+  const { open_time: reschOpen, close_time: reschClose } = await getOperatingHours(pool);
+  const openTime = timeToMinutes(reschOpen);
+  const closeTime = timeToMinutes(reschClose);
+  if (startMin < openTime || endMin > closeTime) {
     return res.status(400).json({
       success: false,
-      message: '[BR-BOOKING-03] Khung giờ mới phải nằm trong giờ hoạt động (05:00-11:00 hoặc 14:00-23:00).'
+      message: `Khung giờ mới phải nằm trong giờ hoạt động của sân (${reschOpen} - ${reschClose}).`
     });
   }
 
@@ -1439,8 +1453,8 @@ async function rescheduleBooking(req, res) {
       return res.status(409).json({
         success: false,
         message: isLinked
-          ? `[BR-BOOKING-04] Khung giờ mới bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" (Đơn #${conflict[0].id}).`
-          : `[BR-BOOKING-04] Khung giờ mới đã có đơn khác đặt trước (Đơn #${conflict[0].id}). Vui lòng chọn khung giờ trống khác!`
+          ? `Khung giờ mới bị trùng với sân liên kết "${conflict[0].pitch_name || `#${conflict[0].pitch_id}`}" (Đơn #${conflict[0].id}).`
+          : `Khung giờ mới đã có đơn khác đặt trước (Đơn #${conflict[0].id}). Vui lòng chọn khung giờ trống khác!`
       });
     }
 

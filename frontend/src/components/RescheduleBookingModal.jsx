@@ -268,8 +268,8 @@ function RescheduleBookingModal({ isOpen, booking, onClose, onSuccess }) {
   ];
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 1100 }}>
-      <div className="modal-box" style={{ maxWidth: '680px', maxHeight: '92vh', overflowY: 'auto' }}>
+    <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={onClose}>
+      <div className="modal-box modal-box--wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3 style={{ margin: 0, color: '#0f172a' }}>
             🔄 Chuyển Đổi Giờ / Sân &amp; Thông Báo Khách (#{booking.id})
@@ -303,247 +303,252 @@ function RescheduleBookingModal({ isOpen, booking, onClose, onSuccess }) {
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* Bước 1: Chọn Ngày mới, Sân mới, Thời lượng */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr 0.8fr', gap: '10px', marginBottom: '14px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
-                Ngày đá mới
-              </label>
-              <input
-                type="date"
-                value={newDate}
-                min={new Date().toISOString().split('T')[0]}
-                onChange={(e) => setNewDate(e.target.value)}
-                required
-                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
-                Chọn Sân mới
-              </label>
-              <select
-                value={newPitchId}
-                onChange={(e) => setNewPitchId(e.target.value)}
-                required
-                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-              >
-                {availabilityMatrix.map(p => (
-                  <option key={p.pitch_id} value={p.pitch_id} disabled={p.pitch_status === 'maintenance'}>
-                    {p.pitch_name} ({p.pitch_type}) — {Number(p.price_default).toLocaleString('vi-VN')}đ/h
-                    {p.is_composite ? ' [Sân gộp]' : ''}
-                    {p.pitch_status === 'maintenance' ? ' [Đang bảo trì]' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
-                Thời lượng
-              </label>
-              <select
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-              >
-                <option value={60}>60 phút</option>
-                <option value={90}>90 phút</option>
-                <option value={120}>120 phút</option>
-                <option value={150}>150 phút</option>
-                <option value={180}>180 phút</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Bước 2: Danh sách khung giờ trống */}
-          <div style={{ marginBottom: '14px' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>
-              ⏰ Chọn Khung Giờ Trống ({availableWindows.length} khung khả dụng):
-            </label>
-            {loadingSlots ? (
-              <div style={{ padding: '14px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
-                Đang tải lịch trống thực tế...
+          <div className="modal-two-col">
+            {/* CỘT TRÁI: CHỌN LỊCH MỚI & KHUNG GIỜ TRỐNG */}
+            <div className="modal-section-card">
+              <div style={{ fontWeight: 800, fontSize: '12px', color: '#334155', marginBottom: '10px', textTransform: 'uppercase' }}>
+                📅 1. Chọn Sân &amp; Khung Giờ Trống Mới
               </div>
-            ) : availableWindows.length === 0 ? (
-              <div style={{ padding: '14px', background: '#fef2f2', color: '#b91c1c', borderRadius: '6px', fontSize: '13px' }}>
-                Không có khung giờ trống nào cho sân và ngày đã chọn. Hãy chọn sân khác hoặc ngày khác.
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.9fr', gap: '10px', marginBottom: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                    Ngày đá mới
+                  </label>
+                  <input
+                    type="date"
+                    value={newDate}
+                    min={new Date().toISOString().split('T')[0]}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                    Thời lượng
+                  </label>
+                  <select
+                    value={durationMinutes}
+                    onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                    style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value={60}>60 phút</option>
+                    <option value={90}>90 phút</option>
+                    <option value={120}>120 phút</option>
+                    <option value={150}>150 phút</option>
+                    <option value={180}>180 phút</option>
+                  </select>
+                </div>
               </div>
-            ) : (
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
-                gap: '6px',
-                maxHeight: '165px',
-                overflowY: 'auto',
-                padding: '8px',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px'
-              }}>
-                {availableWindows.map((w) => {
-                  const isSelected = selectedSlot && selectedSlot.start_time === w.start_time && selectedSlot.end_time === w.end_time;
-                  return (
-                    <button
-                      key={`${w.start_time}-${w.end_time}`}
-                      type="button"
-                      onClick={() => setSelectedSlot({ start_time: w.start_time, end_time: w.end_time })}
-                      style={{
-                        padding: '7px 6px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                        background: isSelected ? '#059669' : (w.isCurrentSlot ? '#eff6ff' : '#ffffff'),
-                        color: isSelected ? '#ffffff' : (w.isCurrentSlot ? '#1d4ed8' : '#0f172a')
-                      }}
-                    >
-                      {w.start_time} – {w.end_time}
-                      {w.isCurrentSlot && <div style={{ fontSize: '9px', fontWeight: 600 }}>(Giờ cũ)</div>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
-          {/* Bước 3: Ưu đãi đền bù & Thông báo khách */}
-          <div style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '8px',
-            padding: '12px 14px',
-            marginBottom: '14px'
-          }}>
-            <div style={{ fontWeight: 700, fontSize: '13px', color: '#92400e', marginBottom: '8px' }}>
-              🎁 Ưu Đãi Đền Bù &amp; Thông Báo Gửi Khách Hàng
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Loại giảm giá đền bù (tùy chọn)
+              <div style={{ marginBottom: '10px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                  Chọn Sân mới
                 </label>
                 <select
-                  value={promoType}
-                  onChange={(e) => { setPromoType(e.target.value); setPromoValue(''); }}
-                  style={{ width: '100%', padding: '7px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                  value={newPitchId}
+                  onChange={(e) => setNewPitchId(e.target.value)}
+                  required
+                  style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
                 >
-                  <option value="none">Không giảm thêm (tính đúng bảng giá mới)</option>
-                  <option value="percent">Giảm theo phần trăm (%)</option>
-                  <option value="amount">Giảm tiền mặt trực tiếp (VNĐ)</option>
+                  {availabilityMatrix.map(p => (
+                    <option key={p.pitch_id} value={p.pitch_id} disabled={p.pitch_status === 'maintenance'}>
+                      {p.pitch_name} ({p.pitch_type}) — {Number(p.price_default).toLocaleString('vi-VN')}đ/h
+                      {p.is_composite ? ' [Sân gộp]' : ''}
+                      {p.pitch_status === 'maintenance' ? ' [Đang bảo trì]' : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  {promoType === 'percent' ? 'Mức giảm (%)' : promoType === 'amount' ? 'Số tiền giảm (VNĐ)' : 'Giá trị ưu đãi'}
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>
+                  ⏰ Khung Giờ Trống ({availableWindows.length} khung khả dụng):
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={promoType === 'percent' ? '100' : undefined}
-                  step={promoType === 'amount' ? '10000' : '1'}
-                  disabled={promoType === 'none'}
-                  value={promoValue}
-                  onChange={(e) => setPromoValue(e.target.value)}
-                  placeholder={promoType === 'percent' ? 'VD: 10, 20...' : promoType === 'amount' ? 'VD: 50000' : '—'}
-                  style={{
-                    width: '100%',
-                    padding: '7px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '13px',
-                    background: promoType === 'none' ? '#f1f5f9' : '#fff'
-                  }}
-                />
+                {loadingSlots ? (
+                  <div style={{ padding: '14px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                    Đang tải lịch trống thực tế...
+                  </div>
+                ) : availableWindows.length === 0 ? (
+                  <div style={{ padding: '12px', background: '#fef2f2', color: '#b91c1c', borderRadius: '6px', fontSize: '12.5px' }}>
+                    Không có khung giờ trống nào cho sân và ngày đã chọn.
+                  </div>
+                ) : (
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '6px',
+                    maxHeight: '210px',
+                    overflowY: 'auto',
+                    padding: '6px',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px'
+                  }}>
+                    {availableWindows.map((w) => {
+                      const isSelected = selectedSlot && selectedSlot.start_time === w.start_time && selectedSlot.end_time === w.end_time;
+                      return (
+                        <button
+                          key={`${w.start_time}-${w.end_time}`}
+                          type="button"
+                          onClick={() => setSelectedSlot({ start_time: w.start_time, end_time: w.end_time })}
+                          style={{
+                            padding: '7px 4px',
+                            borderRadius: '6px',
+                            fontSize: '11.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                            background: isSelected ? '#059669' : (w.isCurrentSlot ? '#eff6ff' : '#ffffff'),
+                            color: isSelected ? '#ffffff' : (w.isCurrentSlot ? '#1d4ed8' : '#0f172a')
+                          }}
+                        >
+                          {w.start_time} – {w.end_time}
+                          {w.isCurrentSlot && <div style={{ fontSize: '9px', fontWeight: 600 }}>(Giờ cũ)</div>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div style={{ marginBottom: '8px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                Quà tặng kèm / Ghi chú ưu đãi (tùy chọn)
-              </label>
-              <input
-                type="text"
-                value={promoNote}
-                onChange={(e) => setPromoNote(e.target.value)}
-                placeholder="VD: Tặng 2 chai nước Revive miễn phí tại quầy..."
-                style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
-              />
-            </div>
-
+            {/* CỘT PHẢI: ƯU ĐÃI ĐỀN BÙ, THÔNG BÁO & TẠM TÍNH */}
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                Lý do &amp; Lời nhắn thông báo gửi khách
-              </label>
-              <textarea
-                rows={2}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Nhập lý do đổi giờ để gửi thông báo ngay tới App/Web của khách..."
-                style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', resize: 'vertical' }}
-              />
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
-                {quickTemplates.map((tpl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => { setReason(tpl.reason); if (tpl.promoNote) setPromoNote(tpl.promoNote); }}
-                    style={{
-                      fontSize: '11px',
-                      padding: '3px 8px',
-                      borderRadius: '999px',
-                      border: '1px solid #f59e0b',
-                      background: '#fff',
-                      color: '#b45309',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    + {tpl.label}
-                  </button>
-                ))}
+              <div style={{
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                marginBottom: '12px'
+              }}>
+                <div style={{ fontWeight: 800, fontSize: '12px', color: '#92400e', marginBottom: '8px', textTransform: 'uppercase' }}>
+                  🎁 2. Ưu Đãi Đền Bù &amp; Thông Báo Khách
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr', gap: '8px', marginBottom: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, marginBottom: '4px' }}>
+                      Loại giảm giá
+                    </label>
+                    <select
+                      value={promoType}
+                      onChange={(e) => { setPromoType(e.target.value); setPromoValue(''); }}
+                      style={{ width: '100%', padding: '7px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff' }}
+                    >
+                      <option value="none">Không giảm thêm</option>
+                      <option value="percent">Giảm theo %</option>
+                      <option value="amount">Giảm tiền mặt (VNĐ)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, marginBottom: '4px' }}>
+                      {promoType === 'percent' ? 'Mức giảm (%)' : promoType === 'amount' ? 'Số tiền (VNĐ)' : 'Giá trị'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={promoType === 'percent' ? '100' : undefined}
+                      step={promoType === 'amount' ? '10000' : '1'}
+                      disabled={promoType === 'none'}
+                      value={promoValue}
+                      onChange={(e) => setPromoValue(e.target.value)}
+                      placeholder={promoType === 'percent' ? '10, 20...' : promoType === 'amount' ? '50000' : '—'}
+                      style={{
+                        width: '100%',
+                        padding: '7px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '12.5px',
+                        background: promoType === 'none' ? '#f1f5f9' : '#fff'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '8px' }}>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, marginBottom: '4px' }}>
+                    Quà tặng kèm / Ghi chú ưu đãi
+                  </label>
+                  <input
+                    type="text"
+                    value={promoNote}
+                    onChange={(e) => setPromoNote(e.target.value)}
+                    placeholder="VD: Tặng 2 chai nước Revive miễn phí..."
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, marginBottom: '4px' }}>
+                    Lý do &amp; Lời nhắn gửi khách
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Nhập lý do đổi giờ gửi ngay tới App/Web của khách..."
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff', resize: 'vertical' }}
+                  />
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    {quickTemplates.map((tpl, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => { setReason(tpl.reason); if (tpl.promoNote) setPromoNote(tpl.promoNote); }}
+                        style={{
+                          fontSize: '10.5px',
+                          padding: '3px 7px',
+                          borderRadius: '999px',
+                          border: '1px solid #f59e0b',
+                          background: '#fff',
+                          color: '#b45309',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        + {tpl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
+
+              {pricePreview && (
+                <div style={{
+                  background: '#ecfdf5',
+                  border: '1px solid #a7f3d0',
+                  borderRadius: '8px',
+                  padding: '10px 14px',
+                  fontSize: '12.5px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span>Giá khung giờ mới {pricePreview.isWeekend ? '(Cuối tuần)' : ''}:</span>
+                    <b>{pricePreview.baseNewPrice.toLocaleString('vi-VN')} đ</b>
+                  </div>
+                  {pricePreview.promoDiscount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', marginBottom: '4px' }}>
+                      <span>Ưu đãi đền bù Admin:</span>
+                      <b>-{pricePreview.promoDiscount.toLocaleString('vi-VN')} đ</b>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14.5px', fontWeight: 800, color: '#065f46', borderTop: '1px dashed #6ee7b7', paddingTop: '6px' }}>
+                    <span>Giá sân mới tạm tính:</span>
+                    <span>{pricePreview.finalEstimated.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  {booking.payment_status === 'paid' && pricePreview.diff !== 0 && (
+                    <div style={{ marginTop: '6px', fontSize: '11.5px', color: pricePreview.diff < 0 ? '#047857' : '#b45309', fontWeight: 600 }}>
+                      {pricePreview.diff < 0
+                        ? `💡 Đã trả đủ: hoàn lại / trừ tại quầy ${Math.abs(pricePreview.diff).toLocaleString('vi-VN')} đ.`
+                        : `⚠️ Đã trả đủ: chuyển "Đã cọc", phụ thu ${pricePreview.diff.toLocaleString('vi-VN')} đ tại quầy.`}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Bảng tạm tính giá mới & chênh lệch */}
-          {pricePreview && (
-            <div style={{
-              background: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              borderRadius: '8px',
-              padding: '10px 14px',
-              marginBottom: '14px',
-              fontSize: '13px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span>Giá gốc khung giờ mới {pricePreview.isWeekend ? '(Cuối tuần)' : ''}:</span>
-                <b>{pricePreview.baseNewPrice.toLocaleString('vi-VN')} đ</b>
-              </div>
-              {pricePreview.promoDiscount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', marginBottom: '4px' }}>
-                  <span>Ưu đãi đền bù Admin:</span>
-                  <b>-{pricePreview.promoDiscount.toLocaleString('vi-VN')} đ</b>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', fontWeight: 800, color: '#065f46', borderTop: '1px dashed #6ee7b7', paddingTop: '6px' }}>
-                <span>Giá sân mới tạm tính (trước giảm Hội viên nếu có):</span>
-                <span>{pricePreview.finalEstimated.toLocaleString('vi-VN')} đ</span>
-              </div>
-              {booking.payment_status === 'paid' && pricePreview.diff !== 0 && (
-                <div style={{ marginTop: '6px', fontSize: '12px', color: pricePreview.diff < 0 ? '#047857' : '#b45309', fontWeight: 600 }}>
-                  {pricePreview.diff < 0
-                    ? `💡 Đơn đã thanh toán đủ: dự kiến hoàn lại / trừ tại quầy ${Math.abs(pricePreview.diff).toLocaleString('vi-VN')} đ.`
-                    : `⚠️ Đơn đã thanh toán đủ: hệ thống sẽ chuyển về "Đã cọc" và ghi nhận phụ thu chênh lệch ${pricePreview.diff.toLocaleString('vi-VN')} đ tại quầy.`}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
             <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
               Hủy
             </button>

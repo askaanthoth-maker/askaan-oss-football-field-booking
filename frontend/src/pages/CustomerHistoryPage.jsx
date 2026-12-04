@@ -1054,29 +1054,9 @@ function CustomerHistoryPage() {
       {detailModal.isOpen && (
         <div
           className="modal-overlay booking-detail-modal"
-          style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '20px'
-          }}
+          onClick={() => setDetailModal({ isOpen: false, loading: false, data: null })}
         >
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '4px',
-            border: '1px solid #CBD5E1',
-            borderTop: '4px solid #059669',
-            maxWidth: '640px',
-            width: '100%',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '24px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
-          }}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',

@@ -2,8 +2,8 @@
 
 > **Tên dự án:** Hệ Thống Quản Lý & Đặt Sân Bóng Đá Đa Nền Tảng (`football-field-booking`)  
 > **Loại dự án:** Full-Stack Multi-Platform Software (Node.js/Express + MySQL + Socket.io, React/Vite Web SPA, Flutter Mobile App)  
-> **Ngày cập nhật gần nhất:** 2026-12-01  
-> **KB Version:** `1.36` (UPDATE SCAN)
+> **Ngày cập nhật gần nhất:** 2026-12-04  
+> **KB Version:** `1.39` (UPDATE SCAN)
 
 ---
 
@@ -48,7 +48,16 @@ Thư mục `project-knowledge/` là **Single-Source-of-Truth** (nguồn sự th�
 
 ---
 
-## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.36)
+## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.39)
+- **2026-12-04 (v1.39 — UPDATE SCAN):**
+  - Bổ sung `TASK-127` (`ST-40` Web UI `COMPLETED`): nâng cấp đồng bộ toàn bộ Biểu Mẫu (Modal) trên Web với lớp phủ tối + `backdrop-filter: blur(6px)`, đổ bóng 3 lớp tách nền và bố cục 2 cột rộng (`920px`) không thanh kéo.
+  - Tổng Backlog: **127** (`100 COMPLETED`, `25 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-04 (v1.38 — UPDATE SCAN):**
+  - Bổ sung `TASK-126` (`ST-39` Full-Stack `NEEDS_VERIFICATION`): cấu hình động **Giờ hoạt động của sân (`open_time` → `close_time`, xuyên suốt không nghỉ trưa)** tại Tab `⏰ Hệ Số Khung Giờ` trên Web Admin, tự đồng bộ Backend, Web Đặt Sân, Lễ Tân và Mobile App.
+  - Tổng Backlog: **126** (`99 COMPLETED`, `25 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
+- **2026-12-04 (v1.37 — UPDATE SCAN):**
+  - Bổ sung `TASK-125` (`ST-38` Full-Stack `NEEDS_VERIFICATION`): tính năng **Admin Thông Báo Sự Kiện Lên Web & Mobile App** (`events` MySQL, `/api/events`, Socket.io `events:updated`, Tab `📢 Sự Kiện` trên Web Admin, Banner + Modal/BottomSheet chi tiết trên Web `HomePage` & Mobile `HomeScreen`).
+  - Tổng Backlog: **125** (`99 COMPLETED`, `24 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
 - **2026-12-01 (v1.36 — UPDATE SCAN):**
   - Bổ sung `TASK-124` (`ST-37` Backend + Web Admin `COMPLETED`): thêm Tab riêng **`💰 Doanh Thu`** (`AdminRevenueDetailPanel.jsx`) trên Web Admin kèm tách Tiền sân vs Dịch vụ, đối chiếu Đã thu/Cọc/Chưa thu/Hủy, bảng doanh thu theo sân & theo dịch vụ bán ra, tổng hợp Ngày/Tháng và Xuất Excel (CSV).
   - Tổng Backlog: **124** (`99 COMPLETED`, `23 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).

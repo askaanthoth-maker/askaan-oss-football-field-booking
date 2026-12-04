@@ -6,6 +6,7 @@ import WeekStrip from '../components/WeekStrip';
 import ExtendBookingModal from '../components/ExtendBookingModal';
 import RescheduleBookingModal from '../components/RescheduleBookingModal';
 import AdminRevenueDetailPanel from '../components/AdminRevenueDetailPanel';
+import AdminEventsPanel from '../components/AdminEventsPanel';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -74,13 +75,25 @@ function AdminDashboard() {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
 
-  // Địa chỉ cụm sân & Link Google Maps (ST-25)
+  // Địa chỉ cụm sân, Link Google Maps (ST-25) & Giờ hoạt động (ST-39)
   const [venueForm, setVenueForm] = useState({
     venue_name: 'Uniland Sport Park',
     address: '',
     google_maps_url: ''
   });
   const [venueSaving, setVenueSaving] = useState(false);
+  const [operatingHoursForm, setOperatingHoursForm] = useState({ open_time: '05:00', close_time: '23:00' });
+  const [operatingHoursSaving, setOperatingHoursSaving] = useState(false);
+
+  const halfHourOptions = React.useMemo(() => {
+    const list = [];
+    for (let m = 0; m <= 24 * 60; m += 30) {
+      const h = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      list.push(`${h}:${mm}`);
+    }
+    return list;
+  }, []);
 
   const fetchVenueInfo = async () => {
     try {
@@ -91,9 +104,32 @@ function AdminDashboard() {
           address: res.data.data.address || '',
           google_maps_url: res.data.data.google_maps_url || ''
         });
+        setOperatingHoursForm({
+          open_time: res.data.data.open_time || '05:00',
+          close_time: res.data.data.close_time || '23:00'
+        });
       }
     } catch (err) {
       console.error('Lỗi tải địa chỉ cụm sân:', err);
+    }
+  };
+
+  const handleSaveOperatingHours = async (e) => {
+    e.preventDefault();
+    try {
+      setOperatingHoursSaving(true);
+      const res = await axiosClient.put('/pitches/operating-hours', operatingHoursForm);
+      if (res.data?.success) {
+        await showAlert({ title: 'Đã lưu giờ hoạt động', message: res.data.message, type: 'success' });
+      }
+    } catch (err) {
+      await showAlert({
+        title: 'Không thể lưu giờ hoạt động',
+        message: err.response?.data?.message || 'Lỗi khi cập nhật giờ hoạt động.',
+        type: 'danger'
+      });
+    } finally {
+      setOperatingHoursSaving(false);
     }
   };
 
@@ -1507,10 +1543,13 @@ function AdminDashboard() {
           <button className={`tab-btn ${activeTab === 'revenue' ? 'active' : ''}`} onClick={() => setActiveTab('revenue')}>
             💰 Doanh Thu
           </button>
+          <button className={`tab-btn ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>
+            📢 Sự Kiện
+          </button>
           <button className={`tab-btn ${activeTab === 'pitches' ? 'active' : ''}`} onClick={() => { setActiveTab('pitches'); fetchVenueInfo(); }}>
             ⚽ Quản Lý Sân ({pitches.length})
           </button>
-          <button className={`tab-btn ${activeTab === 'timerules' ? 'active' : ''}`} onClick={() => setActiveTab('timerules')}>
+          <button className={`tab-btn ${activeTab === 'timerules' ? 'active' : ''}`} onClick={() => { setActiveTab('timerules'); fetchVenueInfo(); }}>
             ⏰ Hệ Số Khung Giờ ({timeRules.length})
           </button>
           <button className={`tab-btn ${activeTab === 'staff' ? 'active' : ''}`} onClick={() => setActiveTab('staff')}>
@@ -2246,6 +2285,11 @@ function AdminDashboard() {
           <AdminRevenueDetailPanel allBookings={allBookings} pitches={pitches} />
         )}
 
+        {/* TAB 1C: THÔNG BÁO SỰ KIỆN LÊN WEB & APP (ST-38) */}
+        {activeTab === 'events' && (
+          <AdminEventsPanel />
+        )}
+
         {/* TAB 2: PITCHES (CÓ CHỨC NĂNG UPLOAD ẢNH TỪ MÁY TÍNH + ĐỊA CHỈ SÂN & THÔNG SỐ KỸ THUẬT ST-25) */}
         {activeTab === 'pitches' && (
           <div>
@@ -2669,9 +2713,54 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 3: TIME RULES */}
+        {/* TAB 3: TIME RULES & OPERATING HOURS (ST-39) */}
         {activeTab === 'timerules' && (
           <div>
+            {/* KHỐI CẤU HÌNH GIỜ HOẠT ĐỘNG ĐỘNG (MỞ CỬA -> ĐÓNG CỬA, KHÔNG NGHỈ TRƯA) */}
+            <div className="panel-card" style={{ marginBottom: '20px', borderLeft: '4px solid #059669' }}>
+              <h3 className="panel-title" style={{ marginBottom: '6px' }}>🕒 Cấu Hình Giờ Hoạt Động Của Sân (Xuyên Suốt, Không Nghỉ Trưa)</h3>
+              <p className="panel-subtitle" style={{ marginBottom: '14px' }}>
+                Chọn giờ mở cửa và giờ đóng cửa. Toàn bộ lịch khung giờ 30 phút trên Web Đặt Sân, Bàn Lễ Tân và Mobile App sẽ tự động đồng bộ theo khoảng giờ này.
+              </p>
+              <form onSubmit={handleSaveOperatingHours} style={{ display: 'flex', gap: '14px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#334155' }}>
+                    Giờ mở cửa (Bắt đầu)
+                  </label>
+                  <select
+                    value={operatingHoursForm.open_time}
+                    onChange={(e) => setOperatingHoursForm(prev => ({ ...prev, open_time: e.target.value }))}
+                    style={{ padding: '8px 12px', borderRadius: '6px', border: '1.5px solid #059669', fontSize: '14px', fontWeight: 700, minWidth: '130px', background: '#fff' }}
+                  >
+                    {halfHourOptions.filter(t => t !== '24:00').map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ paddingBottom: '8px', fontWeight: 800, color: '#64748b' }}>&rarr;</div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#334155' }}>
+                    Giờ đóng cửa (Kết thúc)
+                  </label>
+                  <select
+                    value={operatingHoursForm.close_time}
+                    onChange={(e) => setOperatingHoursForm(prev => ({ ...prev, close_time: e.target.value }))}
+                    style={{ padding: '8px 12px', borderRadius: '6px', border: '1.5px solid #059669', fontSize: '14px', fontWeight: 700, minWidth: '130px', background: '#fff' }}
+                  >
+                    {halfHourOptions.filter(t => t !== '00:00').map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <button type="submit" className="btn-action-primary" disabled={operatingHoursSaving} style={{ padding: '9px 18px' }}>
+                  {operatingHoursSaving ? 'Đang lưu...' : '💾 Lưu Giờ Hoạt Động'}
+                </button>
+              </form>
+            </div>
+
             <div className="panel-card">
               <h3 className="panel-title" style={{ marginBottom: '6px' }}>⏰ Cấu Hình Hệ Số Giá Theo Khung Giờ</h3>
               <p className="panel-subtitle" style={{ marginBottom: '16px' }}>
@@ -4753,138 +4842,156 @@ function AdminDashboard() {
 
       {/* MODAL CHI TIẾT ĐƠN CHO ADMIN */}
       {detailModal.isOpen && detailModal.bookingData && (
-        <div className="modal-overlay">
-          <div className="modal-box" style={{ maxWidth: '600px' }}>
+        <div className="modal-overlay" onClick={() => setDetailModal({ ...detailModal, isOpen: false })}>
+          <div className="modal-box modal-box--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 style={{ margin: 0 }}>Chi Tiết Đơn Đặt Sân #{detailModal.bookingId}</h3>
+              <h3 style={{ margin: 0 }}>📋 Chi Tiết Đơn Đặt Sân #{detailModal.bookingId}</h3>
               <button className="btn-close" onClick={() => setDetailModal({ ...detailModal, isOpen: false })}>&times;</button>
             </div>
 
-            <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-              <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.8' }}>
-                <div>Khách hàng: <b>{detailModal.bookingData.customer_name}</b> ({detailModal.bookingData.customer_phone})</div>
-                <div>Sân: <b>{detailModal.bookingData.pitch_name}</b> ({detailModal.bookingData.pitch_type})</div>
-                <div>Ngày đá: <b>{detailModal.bookingData.booking_date}</b></div>
-                <div>Khung giờ: <b>{detailModal.bookingData.start_time?.slice(0, 5)} &rarr; {detailModal.bookingData.end_time?.slice(0, 5)}</b></div>
-                <div>Tiền sân: <b style={{ color: '#059669' }}>{Number(detailModal.bookingData.total_price).toLocaleString('vi-VN')} đ</b></div>
-                <div>Trạng thái: <b style={{ textTransform: 'uppercase' }}>{detailModal.bookingData.status}</b></div>
-                <div>Thanh toán: <b style={{ textTransform: 'uppercase' }}>{detailModal.bookingData.payment_status}</b></div>
-                {detailModal.bookingData.note && (
-                  <div>Ghi chú: <i>{detailModal.bookingData.note}</i></div>
+            <div className="modal-two-col">
+              {/* CỘT TRÁI: THÔNG TIN ĐƠN & MÃ QR */}
+              <div>
+                <div className="modal-section-card" style={{ fontSize: '13px', lineHeight: '1.85' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    📋 Thông Tin Đơn Đặt Sân
+                  </div>
+                  <div>Khách hàng: <b>{detailModal.bookingData.customer_name}</b> ({detailModal.bookingData.customer_phone})</div>
+                  <div>Sân: <b>{detailModal.bookingData.pitch_name}</b> ({detailModal.bookingData.pitch_type})</div>
+                  <div>Ngày đá: <b>{detailModal.bookingData.booking_date}</b></div>
+                  <div>Khung giờ: <b style={{ color: '#059669' }}>{detailModal.bookingData.start_time?.slice(0, 5)} &rarr; {detailModal.bookingData.end_time?.slice(0, 5)}</b></div>
+                  <div>Tiền sân: <b style={{ color: '#059669' }}>{Number(detailModal.bookingData.total_price).toLocaleString('vi-VN')} đ</b></div>
+                  <div>Trạng thái: <b style={{ textTransform: 'uppercase' }}>{detailModal.bookingData.status}</b></div>
+                  <div>Thanh toán: <b style={{ textTransform: 'uppercase' }}>{detailModal.bookingData.payment_status}</b></div>
+                  {detailModal.bookingData.note && (
+                    <div style={{ whiteSpace: 'pre-line', color: '#475569', marginTop: '4px' }}>Ghi chú: <i>{detailModal.bookingData.note}</i></div>
+                  )}
+                </div>
+
+                {detailModal.bookingData.status === 'confirmed' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '12px', background: '#ffffff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                    <QRCodeSVG value={`BOOKING_${detailModal.bookingData.id}`} size={76} />
+                    <div>
+                      <div style={{ fontSize: '12px', color: '#0f172a', fontWeight: 800 }}>MÃ QR CHECK-IN #{detailModal.bookingData.id}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>BOOKING_{detailModal.bookingData.id} • Quét tại quầy Lễ tân để nhận sân.</div>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              {detailModal.bookingData.status === 'confirmed' && (
-                <div style={{ textAlign: 'center', background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                  <QRCodeSVG value={`BOOKING_${detailModal.bookingData.id}`} size={100} />
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontWeight: 'bold' }}>MÃ CHECK-IN</div>
-                </div>
-              )}
-            </div>
+              {/* CỘT PHẢI: TIỆN ÍCH ĐI KÈM & THAO TÁC NHANH */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="modal-section-card">
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    🥤 Tiện Ích &amp; Nước Uống Đi Kèm
+                  </div>
+                  {detailModal.servicesOrder.length === 0 ? (
+                    <div style={{ fontSize: '12.5px', color: '#64748b', padding: '6px 0' }}>Không có tiện ích đi kèm.</div>
+                  ) : (
+                    <div style={{ fontSize: '12.5px' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <tbody>
+                          {detailModal.servicesOrder.map(item => (
+                            <tr key={item.id} style={{ borderBottom: '1px dashed #e2e8f0' }}>
+                              <td style={{ padding: '4px 0' }}>{item.service_name}</td>
+                              <td style={{ textAlign: 'center' }}>x{item.quantity}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 'bold' }}>{Number(item.total_item_price).toLocaleString('vi-VN')} đ</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <div style={{ textAlign: 'right', marginTop: '6px', fontWeight: 'bold', color: '#059669' }}>
+                        Tiền tiện ích: {Number(detailModal.totalServiceAmount).toLocaleString('vi-VN')} đ
+                      </div>
+                    </div>
+                  )}
 
-            {detailModal.servicesOrder.length > 0 && (
-              <div style={{ marginTop: '16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>🥤 Tiện ích & Nước uống đi kèm:</div>
-                <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <tbody>
-                      {detailModal.servicesOrder.map(item => (
-                        <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                          <td style={{ padding: '4px 0' }}>{item.service_name}</td>
-                          <td style={{ textAlign: 'center' }}>x{item.quantity}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 'bold' }}>{Number(item.total_item_price).toLocaleString('vi-VN')} đ</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div style={{ textAlign: 'right', marginTop: '6px', fontWeight: 'bold', color: '#059669' }}>
-                    Tiền tiện ích: {Number(detailModal.totalServiceAmount).toLocaleString('vi-VN')} đ
+                  <div style={{ marginTop: '10px', padding: '9px 12px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '12.5px', color: '#065f46' }}>TỔNG CỘNG HÓA ĐƠN:</span>
+                    <span style={{ fontSize: '16px', fontWeight: '900', color: '#047857' }}>
+                      {(Number(detailModal.bookingData.total_price) + Number(detailModal.totalServiceAmount)).toLocaleString('vi-VN')} đ
+                    </span>
                   </div>
                 </div>
 
-                <div style={{ marginTop: '10px', padding: '8px 12px', background: '#ecfdf5', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 'bold', fontSize: '13px' }}>TỔNG CỘNG HÓA ĐƠN:</span>
-                  <span style={{ fontSize: '16px', fontWeight: '800', color: '#064e3b' }}>
-                    {(Number(detailModal.bookingData.total_price) + Number(detailModal.totalServiceAmount)).toLocaleString('vi-VN')} đ
-                  </span>
+                <div className="modal-section-card">
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    ⚡ Thao Tác Nhanh Cho Admin
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {detailModal.bookingData.status === 'pending' && (
+                      <button className="btn-success" onClick={() => handleQuickStatus(detailModal.bookingId, 'confirmed')}>
+                        ✓ Duyệt Đơn
+                      </button>
+                    )}
+                    {detailModal.bookingData.status === 'confirmed' && (
+                      <button className="btn-info" onClick={() => handleQuickCheckin(detailModal.bookingId)}>
+                        🏃 Check-in Vào Sân
+                      </button>
+                    )}
+                    {(detailModal.bookingData.status === 'pending' || detailModal.bookingData.status === 'confirmed') && (
+                      <button
+                        style={{
+                          backgroundColor: '#2563eb',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '8px 14px',
+                          fontWeight: 'bold',
+                          cursor: 'pointer'
+                        }}
+                        onClick={() => setRescheduleModal({ isOpen: true, booking: detailModal.bookingData })}
+                      >
+                        🔄 Đổi Giờ / Sân
+                      </button>
+                    )}
+                    {detailModal.bookingData.status === 'checked_in' && (
+                      <>
+                        <button
+                          style={{
+                            backgroundColor: '#f59e0b',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '8px 14px',
+                            fontWeight: 'bold',
+                            cursor: 'pointer'
+                          }}
+                          onClick={() => setExtendModal({ isOpen: true, booking: detailModal.bookingData })}
+                        >
+                          ⏱️ Gia Hạn Trận Đấu
+                        </button>
+                        <button className="btn-action-primary" onClick={() => handleQuickStatus(detailModal.bookingId, 'completed')}>
+                          🏁 Hoàn Tất Ca Đá
+                        </button>
+                      </>
+                    )}
+                    {detailModal.bookingData.status !== 'cancelled' && detailModal.bookingData.status !== 'completed' && (
+                      <button className="btn-danger" onClick={() => handleQuickStatus(detailModal.bookingId, 'cancelled')}>
+                        ✕ Hủy Đơn
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', margin: '12px 0 8px 0' }}>
+                    💳 Cập Nhật Thanh Toán
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button className="btn-secondary" onClick={() => handleQuickPayment(detailModal.bookingId, 'unpaid')}>
+                      Chưa thu
+                    </button>
+                    <button className="btn-secondary" onClick={() => handleQuickPayment(detailModal.bookingId, 'deposited')}>
+                      Đã cọc
+                    </button>
+                    <button className="btn-action-primary" onClick={() => handleQuickPayment(detailModal.bookingId, 'paid')}>
+                      ✓ Đã trả 100%
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-
-            <hr style={{ margin: '14px 0', border: 'none', borderTop: '1px solid var(--border)' }} />
-
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Thao tác nhanh cho Admin:</div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {detailModal.bookingData.status === 'pending' && (
-                  <button className="btn-success" onClick={() => handleQuickStatus(detailModal.bookingId, 'confirmed')}>
-                    ✓ Duyệt Đơn
-                  </button>
-                )}
-                {detailModal.bookingData.status === 'confirmed' && (
-                  <button className="btn-info" onClick={() => handleQuickCheckin(detailModal.bookingId)}>
-                    🏃 Check-in Vào Sân
-                  </button>
-                )}
-                {(detailModal.bookingData.status === 'pending' || detailModal.bookingData.status === 'confirmed') && (
-                  <button
-                    style={{
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '8px 14px',
-                      fontWeight: 'bold',
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => setRescheduleModal({ isOpen: true, booking: detailModal.bookingData })}
-                  >
-                    🔄 Đổi Giờ / Sân
-                  </button>
-                )}
-                {detailModal.bookingData.status === 'checked_in' && (
-                  <>
-                    <button
-                      style={{
-                        backgroundColor: '#f59e0b',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '8px 14px',
-                        fontWeight: 'bold',
-                        cursor: 'pointer'
-                      }}
-                      onClick={() => setExtendModal({ isOpen: true, booking: detailModal.bookingData })}
-                    >
-                      ⏱️ Gia Hạn Trận Đấu
-                    </button>
-                    <button className="btn-action-primary" onClick={() => handleQuickStatus(detailModal.bookingId, 'completed')}>
-                      🏁 Hoàn Tất Ca Đá
-                    </button>
-                  </>
-                )}
-                {detailModal.bookingData.status !== 'cancelled' && detailModal.bookingData.status !== 'completed' && (
-                  <button className="btn-danger" onClick={() => handleQuickStatus(detailModal.bookingId, 'cancelled')}>
-                    ✕ Hủy Đơn
-                  </button>
-                )}
-              </div>
-
-              <div style={{ fontSize: '13px', fontWeight: '700', margin: '12px 0 6px 0' }}>Cập nhật thanh toán:</div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button className="btn-secondary" onClick={() => handleQuickPayment(detailModal.bookingId, 'unpaid')}>
-                  Chưa thu
-                </button>
-                <button className="btn-secondary" onClick={() => handleQuickPayment(detailModal.bookingId, 'deposited')}>
-                  Đã cọc
-                </button>
-                <button className="btn-action-primary" onClick={() => handleQuickPayment(detailModal.bookingId, 'paid')}>
-                  Đã trả 100%
-                </button>
               </div>
             </div>
 
-            <div className="modal-actions" style={{ marginTop: '18px' }}>
+            <div className="modal-actions" style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
               <button className="btn-secondary" onClick={() => setDetailModal({ ...detailModal, isOpen: false })}>
                 Đóng
               </button>

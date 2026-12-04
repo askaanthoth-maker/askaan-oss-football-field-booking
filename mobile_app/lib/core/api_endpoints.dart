@@ -37,6 +37,9 @@ class ApiEndpoints {
   // Cấu hình thanh toán & Mã QR (Phase 21B)
   static const String paymentSettings = '/payment-settings';
 
+  // Thông báo sự kiện từ Admin (ST-38)
+  static const String events = '/events';
+
   // Tuyến đường Quản trị viên & Chủ sân (Admin Mobile Dashboard)
   static const String allBookings = '/bookings';
   static String updateBookingStatus(int id) => '/bookings/$id/status';

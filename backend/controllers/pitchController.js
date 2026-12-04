@@ -1,7 +1,7 @@
 const pool = require('../config/db');
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
-const { broadcastPitchStatusChanged } = require('../socket');
+const { broadcastPitchStatusChanged, broadcastOperatingHoursUpdated } = require('../socket');
 const { getPitchLinksMap, refreshPitchLinksCache } = require('../services/pitchLinkService');
 
 function parseLinkedPitchIds(raw) {
@@ -742,16 +742,22 @@ async function deletePitchReview(req, res) {
   }
 }
 
-// 14. Lấy & Cập nhật địa chỉ cụm sân + link Google Maps (ST-25)
+// 14. Lấy & Cập nhật địa chỉ cụm sân + link Google Maps + giờ hoạt động (ST-25, ST-39)
 async function getVenueInfo(req, res) {
   try {
     const [rows] = await pool.query(
-      'SELECT id, venue_name, address, google_maps_url, updated_at FROM venue_settings ORDER BY id ASC LIMIT 1'
+      'SELECT id, venue_name, address, google_maps_url, open_time, close_time, updated_at FROM venue_settings ORDER BY id ASC LIMIT 1'
     );
-    const info = rows[0] || {
+    const info = rows[0] ? {
+      ...rows[0],
+      open_time: rows[0].open_time || '05:00',
+      close_time: rows[0].close_time || '23:00'
+    } : {
       venue_name: 'Uniland Sport Park',
       address: '98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng',
-      google_maps_url: 'https://www.google.com/maps?q=16.0185,108.2104'
+      google_maps_url: 'https://www.google.com/maps?q=16.0185,108.2104',
+      open_time: '05:00',
+      close_time: '23:00'
     };
     return res.status(200).json({ success: true, data: info });
   } catch (error) {
@@ -806,6 +812,70 @@ async function updateVenueInfo(req, res) {
   }
 }
 
+// 15. Admin cập nhật Giờ mở cửa & Giờ đóng cửa của cụm sân (xuyên suốt, không nghỉ trưa — ST-39)
+async function updateOperatingHours(req, res) {
+  try {
+    const { open_time, close_time } = req.body || {};
+    const timeRegex = /^([01]\d|2[0-4]):(00|30)$/;
+    const cleanOpen = String(open_time || '').trim();
+    const cleanClose = String(close_time || '').trim();
+
+    if (!timeRegex.test(cleanOpen) || !timeRegex.test(cleanClose)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Giờ mở cửa và giờ đóng cửa phải đúng định dạng HH:00 hoặc HH:30.'
+      });
+    }
+
+    const toMin = (t) => {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    };
+    const openMin = toMin(cleanOpen);
+    const closeMin = toMin(cleanClose);
+
+    if (openMin >= closeMin || closeMin > 24 * 60) {
+      return res.status(400).json({
+        success: false,
+        message: 'Giờ đóng cửa phải lớn hơn giờ mở cửa và không vượt quá 24:00.'
+      });
+    }
+    if (closeMin - openMin < 60) {
+      return res.status(400).json({
+        success: false,
+        message: 'Khoảng thời gian hoạt động tối thiểu phải từ 60 phút trở lên.'
+      });
+    }
+
+    const [rows] = await pool.query('SELECT id FROM venue_settings ORDER BY id ASC LIMIT 1');
+    if (rows.length > 0) {
+      await pool.query(
+        'UPDATE venue_settings SET open_time = ?, close_time = ? WHERE id = ?',
+        [cleanOpen, cleanClose, rows[0].id]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO venue_settings (venue_name, address, google_maps_url, open_time, close_time)
+         VALUES ('Uniland Sport Park', '98 Cách Mạng Tháng 8, Cẩm Lệ, Đà Nẵng', 'https://www.google.com/maps?q=16.0185,108.2104', ?, ?)`,
+        [cleanOpen, cleanClose]
+      );
+    }
+
+    broadcastOperatingHoursUpdated({ open_time: cleanOpen, close_time: cleanClose });
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã lưu giờ hoạt động của sân: ${cleanOpen} – ${cleanClose} (xuyên suốt không nghỉ trưa)!`,
+      data: { open_time: cleanOpen, close_time: cleanClose }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi lưu giờ hoạt động: ' + error.message
+    });
+  }
+}
+
 module.exports = {
   getAllPitches,
   getPitchById,
@@ -822,5 +892,6 @@ module.exports = {
   getAllPitchReviews,
   deletePitchReview,
   getVenueInfo,
-  updateVenueInfo
+  updateVenueInfo,
+  updateOperatingHours
 };

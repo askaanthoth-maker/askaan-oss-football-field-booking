@@ -1,7 +1,7 @@
 # PROJECT PROGRESS — Báo Cáo Tiến Độ Thực Tế
 
-> **Ngày cập nhật:** 2026-12-01 | **Phiên bản KB:** 1.36  
-> **Cơ sở tính toán:** Đếm trực tiếp từ bảng 124 đầu việc hợp nhất trong `project-knowledge/PROJECT_BACKLOG.md`.
+> **Ngày cập nhật:** 2026-12-04 | **Phiên bản KB:** 1.39  
+> **Cơ sở tính toán:** Đếm trực tiếp từ bảng 127 đầu việc hợp nhất trong `project-knowledge/PROJECT_BACKLOG.md`.
 
 ---
 
@@ -9,8 +9,8 @@
 
 | Status | Count | Ghi chú |
 | :--- | :---: | :--- |
-| `COMPLETED` | **99** | 99/99 `CONFIRMED` (Phase 1–21B, UI 3.0 Web/Mobile, `TASK-074` Demo Script & 14/37 Pre-Release Backend/Web/QA Fixes đã kiểm chứng PASS) |
-| `NEEDS_VERIFICATION` | **23** | `TASK-092`, `TASK-094`, `TASK-095`, `TASK-096`, `TASK-098`, `TASK-099`, `TASK-101`, `TASK-103`, `TASK-104`, `TASK-106`, `TASK-107`, `TASK-108`, `TASK-109`, `TASK-111`, `TASK-112`, `TASK-113`, `TASK-115`, `TASK-116`, `TASK-117`, `TASK-118`, `TASK-119`, `TASK-121`, `TASK-123` (các hạng mục có phần Mobile chờ test trên máy thật) |
+| `COMPLETED` | **100** | 100/100 `CONFIRMED` (Phase 1–21B, UI 3.0 Web/Mobile, `TASK-074` Demo Script & 15/40 Pre-Release Backend/Web/QA Fixes đã kiểm chứng PASS) |
+| `NEEDS_VERIFICATION` | **25** | `TASK-092`, `TASK-094`, `TASK-095`, `TASK-096`, `TASK-098`, `TASK-099`, `TASK-101`, `TASK-103`, `TASK-104`, `TASK-106`, `TASK-107`, `TASK-108`, `TASK-109`, `TASK-111`, `TASK-112`, `TASK-113`, `TASK-115`, `TASK-116`, `TASK-117`, `TASK-118`, `TASK-119`, `TASK-121`, `TASK-123`, `TASK-125`, `TASK-126` (các hạng mục có phần Mobile chờ test trên máy thật) |
 | `PLANNED` | **2** | `TASK-072`, `TASK-073` (Phase 22 / Sprint 5 — Docker Compose & Android Release APK, tạm hoãn chờ chốt kiểm thử) |
 | `PARTIAL` | **0** | — |
 | `NOT_STARTED` | **0** | — |
@@ -18,11 +18,11 @@
 | `BLOCKED` | **0** | — |
 | `UNKNOWN` | **0** | — |
 | `CANCELLED` | **0** | — |
-| **Tổng cộng** | **124** | **Khớp 100% bảng `PROJECT_BACKLOG.md`** |
+| **Tổng cộng** | **127** | **Khớp 100% bảng `PROJECT_BACKLOG.md`** |
 
 ### Công thức tỷ lệ hoàn thành
-- **Theo trạng thái `COMPLETED` trên tổng Backlog hợp nhất:** `99 / 124 = 79.8%` (`CONFIRMED`).
-- **Riêng đợt Pre-Release Fixes & Mở Rộng (`TASK-088`..`TASK-124`, 37 tasks):** `14 / 37` đã `COMPLETED`, `23 / 37` có thành phần Mobile App đã hoàn tất code và đang ở trạng thái `NEEDS_VERIFICATION` chờ test trên thiết bị thật.
+- **Theo trạng thái `COMPLETED` trên tổng Backlog hợp nhất:** `100 / 127 = 78.7%` (`CONFIRMED`).
+- **Riêng đợt Pre-Release Fixes & Mở Rộng (`TASK-088`..`TASK-127`, 40 tasks):** `15 / 40` đã `COMPLETED`, `25 / 40` có thành phần Mobile App đã hoàn tất code và đang ở trạng thái `NEEDS_VERIFICATION` chờ test trên thiết bị thật.
 - **Riêng theo `docs/TASKS.md` (Phase 1 – Phase 22, 74 tasks):** `71 / 74 = 95.9%` hoàn tất; 3 task Phase 22 đang ở trạng thái `PLANNED` (tạm hoãn theo yêu cầu chủ dự án).
 
 ---

@@ -142,14 +142,21 @@ function StaffDashboard() {
   const [bookingFilterStatus, setBookingFilterStatus] = useState('all');
   const [bookingSearch, setBookingSearch] = useState('');
 
-  const startOptions = [
-    // Ca Sáng: 05:00 - 10:00
-    '05:00', '05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00',
-    // Ca Chiều: 14:00 - 17:00
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00',
-    // Ca Tối & Đêm: 18:00 - 22:00
-    '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'
-  ];
+  const [operatingHours, setOperatingHours] = useState({ open_time: '05:00', close_time: '23:00' });
+
+  const startOptions = React.useMemo(() => {
+    const [oH, oM] = String(operatingHours.open_time || '05:00').split(':').map(Number);
+    const [cH, cM] = String(operatingHours.close_time || '23:00').split(':').map(Number);
+    const startMin = oH * 60 + (oM || 0);
+    const lastStartMin = (cH * 60 + (cM || 0)) - 60;
+    const list = [];
+    for (let m = startMin; m <= lastStartMin; m += 30) {
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      list.push(`${hh}:${mm}`);
+    }
+    return list;
+  }, [operatingHours]);
 
   const { socket, isConnected, subscribeDate, leaveDate, holdSlot, releaseSlot, on, off } = useSocket();
 
@@ -273,6 +280,7 @@ function StaffDashboard() {
       if (resMatrix.data.success) {
         setMatrixData(resMatrix.data.data);
         setRules(resMatrix.data.rules || []);
+        if (resMatrix.data.operating_hours) setOperatingHours(resMatrix.data.operating_hours);
       }
       if (resBookings.data.success) {
         setDayBookings(resBookings.data.data);
@@ -672,7 +680,7 @@ function StaffDashboard() {
       return {
         isValid: false,
         code: 'BR-BOOKING-01',
-        message: '[BR-BOOKING-01] Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
+        message: 'Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
       };
     }
 
@@ -681,7 +689,7 @@ function StaffDashboard() {
       return {
         isValid: false,
         code: 'BR-BOOKING-02',
-        message: '[BR-BOOKING-02] Giờ bắt đầu (start_time) phải nhỏ hơn giờ kết thúc (end_time).'
+        message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.'
       };
     }
 
@@ -690,21 +698,21 @@ function StaffDashboard() {
       return {
         isValid: false,
         code: 'BR-BOOKING-05',
-        message: '[BR-BOOKING-05] Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
+        message: 'Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
       };
     }
 
-    // BR-BOOKING-03: Booking phải nằm trong giờ hoạt động của sân
-    const openTime = 5 * 60;   // 05:00
-    const closeTime = 23 * 60; // 23:00
-    const lunchStart = 11 * 60; // 11:00
-    const lunchEnd = 14 * 60;   // 14:00
+    // BR-BOOKING-03: Booking phải nằm trong giờ hoạt động của sân (open_time -> close_time, không nghỉ trưa — ST-39)
+    const [oH, oM] = String(operatingHours.open_time || '05:00').split(':').map(Number);
+    const [cH, cM] = String(operatingHours.close_time || '23:00').split(':').map(Number);
+    const openTime = oH * 60 + (oM || 0);
+    const closeTime = cH * 60 + (cM || 0);
 
-    if (startMin < openTime || endMin > closeTime || (startMin < lunchEnd && endMin > lunchStart)) {
+    if (startMin < openTime || endMin > closeTime) {
       return {
         isValid: false,
         code: 'BR-BOOKING-03',
-        message: '[BR-BOOKING-03] Booking phải nằm trong giờ hoạt động của sân (Ca sáng: 05:00 - 11:00, Ca chiều & tối: 14:00 - 23:00; không vượt quá 23:00 hoặc rơi vào giờ nghỉ trưa 11:00 - 14:00).'
+        message: `Khung giờ đặt phải nằm trong giờ hoạt động của sân (${operatingHours.open_time} - ${operatingHours.close_time}).`
       };
     }
 
@@ -721,7 +729,7 @@ function StaffDashboard() {
           return {
             isValid: false,
             code: 'BR-BOOKING-04',
-            message: `[BR-BOOKING-04] Trùng thời gian với booking đã có trên sân (${slot.start_time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}). Vui lòng chọn khung giờ khác.`
+            message: `Trùng thời gian với đơn đã có trên sân (${slot.start_time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}). Vui lòng chọn khung giờ khác.`
           };
         }
       }
@@ -2335,17 +2343,20 @@ function StaffDashboard() {
         )}
       </main>
 
-      {/* MODAL ĐẶT SÂN TẠI QUẦY (DESK BOOKING): TÍNH SẴN GIÁ TIỀN */}
+      {/* MODAL ĐẶT SÂN TẠI QUẦY (DESK BOOKING): TÍNH SẴN GIÁ TIỀN — BỐ CỤC 2 CỘT RỘNG */}
       {deskModal.isOpen && (
-        <div className="modal-overlay">
-          <div className="modal-box">
+        <div className="modal-overlay" onClick={handleCloseDeskBooking}>
+          <div className="modal-box modal-box--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>⚡ Đặt Sân Tại Quầy: {deskModal.pitchName}</h3>
               <button className="btn-close" onClick={handleCloseDeskBooking}>&times;</button>
             </div>
 
             <form onSubmit={handleSubmitDeskBooking}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+              <div className="modal-two-col">
+                {/* CỘT TRÁI: THÔNG TIN GIỜ, KHÁCH HÀNG & THU TIỀN */}
+                <div className="modal-section-card">
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
                 <div className="form-group">
                   <label>Giờ bắt đầu:</label>
                   <select
@@ -2446,7 +2457,7 @@ function StaffDashboard() {
                 </select>
               </div>
 
-              <div className="form-group">
+              <div className="form-group" style={{ marginBottom: 0 }}>
                 <label>Ghi chú:</label>
                 <input
                   type="text"
@@ -2455,9 +2466,10 @@ function StaffDashboard() {
                   onChange={(e) => setDeskForm({ ...deskForm, note: e.target.value })}
                 />
               </div>
+                </div>
 
-              {/* CHỌN DỊCH VỤ & TIỆN ÍCH ĐI KÈM (GIỐNG KHÁCH ĐẶT SÂN ONLINE) */}
-              <div style={{ marginTop: '14px', marginBottom: '14px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '4px' }}>
+                {/* CỘT PHẢI: CHỌN DỊCH VỤ & TIỆN ÍCH ĐI KÈM */}
+                <div className="modal-section-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
                     🛒 Dịch vụ & Tiện ích đi kèm {deskSelectedCount > 0 ? `(${deskSelectedCount} món)` : ''}
@@ -2595,6 +2607,7 @@ function StaffDashboard() {
                   </div>
                 )}
               </div>
+              </div>
 
               {/* CẢNH BÁO NẾU VI PHẠM QUY TẮC NGHIỆP VỤ BR-BOOKING-01 -> BR-BOOKING-05 */}
               {!deskValidation.isValid && (
@@ -2637,193 +2650,204 @@ function StaffDashboard() {
 
       {/* MODAL CHI TIẾT ĐƠN */}
       {actionModal.isOpen && actionModal.bookingData && (
-        <div className="modal-overlay">
-          <div className="modal-box" style={{ maxWidth: '600px' }}>
+        <div className="modal-overlay" onClick={() => setActionModal({ ...actionModal, isOpen: false })}>
+          <div className="modal-box modal-box--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 style={{ margin: 0 }}>Chi Tiết Đơn #{actionModal.bookingId}</h3>
+              <h3 style={{ margin: 0 }}>📋 Chi Tiết Đơn #{actionModal.bookingId}</h3>
               <button className="btn-close" onClick={() => setActionModal({ ...actionModal, isOpen: false })}>&times;</button>
             </div>
 
-            <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-              <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.8' }}>
-                <div>Khách: <b>{actionModal.bookingData.customer_name}</b> ({actionModal.bookingData.customer_phone})</div>
-                <div>Sân: <b>{actionModal.bookingData.pitch_name}</b></div>
-                <div>Thời gian: <b>{actionModal.bookingData.start_time.slice(0, 5)} - {actionModal.bookingData.end_time.slice(0, 5)}</b> (Ngày {actionModal.bookingData.booking_date})</div>
-                <div>Tiền sân: <b style={{ color: '#059669' }}>{Number(actionModal.bookingData.total_price).toLocaleString('vi-VN')} đ</b></div>
-                <div>Trạng thái: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.status}</b></div>
-                <div>Thanh toán: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.payment_status}</b></div>
-                {actionModal.bookingData.note && (
-                  <div style={{ whiteSpace: 'pre-line', color: '#475569' }}>Ghi chú: <i>{actionModal.bookingData.note}</i></div>
+            <div className="modal-two-col">
+              {/* CỘT TRÁI: THÔNG TIN ĐƠN & MÃ QR */}
+              <div>
+                <div className="modal-section-card" style={{ fontSize: '13px', lineHeight: '1.85' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    📋 Thông Tin Đơn Đặt Sân
+                  </div>
+                  <div>Khách: <b>{actionModal.bookingData.customer_name}</b> ({actionModal.bookingData.customer_phone})</div>
+                  <div>Sân: <b>{actionModal.bookingData.pitch_name}</b></div>
+                  <div>Thời gian: <b style={{ color: '#059669' }}>{actionModal.bookingData.start_time.slice(0, 5)} - {actionModal.bookingData.end_time.slice(0, 5)}</b> (Ngày {actionModal.bookingData.booking_date})</div>
+                  <div>Tiền sân: <b style={{ color: '#059669' }}>{Number(actionModal.bookingData.total_price).toLocaleString('vi-VN')} đ</b></div>
+                  <div>Trạng thái: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.status}</b></div>
+                  <div>Thanh toán: <b style={{ textTransform: 'uppercase' }}>{actionModal.bookingData.payment_status}</b></div>
+                  {actionModal.bookingData.note && (
+                    <div style={{ whiteSpace: 'pre-line', color: '#475569', marginTop: '4px' }}>Ghi chú: <i>{actionModal.bookingData.note}</i></div>
+                  )}
+                </div>
+
+                {actionModal.bookingData.status === 'confirmed' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '12px', background: '#ffffff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                    <QRCodeSVG value={`BOOKING_${actionModal.bookingData.id}`} size={76} />
+                    <div>
+                      <div style={{ fontSize: '12px', color: '#0f172a', fontWeight: 800 }}>MÃ QR CHECK-IN #{actionModal.bookingData.id}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>BOOKING_{actionModal.bookingData.id} • Quét tại quầy Lễ tân để nhận sân.</div>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              {actionModal.bookingData.status === 'confirmed' && (
-                <div style={{ textAlign: 'center', background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                  <QRCodeSVG value={`BOOKING_${actionModal.bookingData.id}`} size={100} />
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontWeight: 'bold' }}>MÃ CHECK-IN</div>
-                </div>
-              )}
-            </div>
+              {/* CỘT PHẢI: QUẦY NƯỚC + THÊM TIỆN ÍCH + THAO TÁC */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="modal-section-card">
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    🥤 Quầy Nước &amp; Thêm Tiện Ích Vào Đơn
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                    <select
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={selectedServiceId}
+                      onChange={(e) => setSelectedServiceId(e.target.value)}
+                    >
+                      <optgroup label="🎽 DỤNG CỤ CHO THUÊ">
+                        {servicesList.filter(s => s.category === 'rental').map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="🥤 ĂN UỐNG & GIẢI KHÁT">
+                        {servicesList.filter(s => s.category === 'fnb' || s.category === 'drink' || s.category === 'snack').map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="🩹 Y TẾ & PHỤC HỒI">
+                        {servicesList.filter(s => s.category === 'medical').map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="🏆 NHÂN SỰ & GIẢI ĐẤU">
+                        {servicesList.filter(s => s.category === 'event').map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {servicesList.some(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)) && (
+                        <optgroup label="✨ DỊCH VỤ KHÁC">
+                          {servicesList.filter(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)).map(s => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
 
-            <hr style={{ margin: '14px 0', border: 'none', borderTop: '1px solid var(--border)' }} />
+                    <input
+                      type="number"
+                      min="1"
+                      style={{ width: '60px', textAlign: 'center' }}
+                      value={serviceQty}
+                      onChange={(e) => setServiceQty(e.target.value)}
+                    />
 
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>🥤 Quầy Nước & Dịch Vụ Đi Kèm:</div>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                <select
-                  style={{ flex: 1 }}
-                  value={selectedServiceId}
-                  onChange={(e) => setSelectedServiceId(e.target.value)}
-                >
-                  <optgroup label="🎽 DỤNG CỤ CHO THUÊ">
-                    {servicesList.filter(s => s.category === 'rental').map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🥤 ĂN UỐNG & GIẢI KHÁT">
-                    {servicesList.filter(s => s.category === 'fnb' || s.category === 'drink' || s.category === 'snack').map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🩹 Y TẾ & PHỤC HỒI">
-                    {servicesList.filter(s => s.category === 'medical').map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🏆 NHÂN SỰ & GIẢI ĐẤU">
-                    {servicesList.filter(s => s.category === 'event').map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                      </option>
-                    ))}
-                  </optgroup>
-                  {servicesList.some(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)) && (
-                    <optgroup label="✨ DỊCH VỤ KHÁC">
-                      {servicesList.filter(s => !['rental', 'fnb', 'drink', 'snack', 'medical', 'event'].includes(s.category)).map(s => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} - {Number(s.price).toLocaleString('vi-VN')} đ / {s.unit}
-                        </option>
-                      ))}
-                    </optgroup>
+                    <button type="button" className="btn-success" style={{ whiteSpace: 'nowrap' }} onClick={handleAddServiceToOrder}>
+                      + Thêm
+                    </button>
+                  </div>
+
+                  {actionModal.servicesOrder.length > 0 && (
+                    <div style={{ background: '#ffffff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <tbody>
+                          {actionModal.servicesOrder.map(item => (
+                            <tr key={item.id} style={{ borderBottom: '1px dashed #e2e8f0' }}>
+                              <td style={{ padding: '4px 0' }}>{item.service_name}</td>
+                              <td style={{ textAlign: 'center' }}>x{item.quantity}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 'bold' }}>{Number(item.total_item_price).toLocaleString('vi-VN')} đ</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <div style={{ textAlign: 'right', marginTop: '6px', fontWeight: 'bold', color: '#059669' }}>
+                        Tiền tiện ích: {Number(actionModal.totalServiceAmount).toLocaleString('vi-VN')} đ
+                      </div>
+                    </div>
                   )}
-                </select>
 
-                <input
-                  type="number"
-                  min="1"
-                  style={{ width: '70px' }}
-                  value={serviceQty}
-                  onChange={(e) => setServiceQty(e.target.value)}
-                />
-
-                <button type="button" className="btn-success" onClick={handleAddServiceToOrder}>
-                  + Thêm
-                </button>
-              </div>
-
-              {actionModal.servicesOrder.length > 0 && (
-                <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '12px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <tbody>
-                      {actionModal.servicesOrder.map(item => (
-                        <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                          <td style={{ padding: '4px 0' }}>{item.service_name}</td>
-                          <td style={{ textAlign: 'center' }}>x{item.quantity}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 'bold' }}>{Number(item.total_item_price).toLocaleString('vi-VN')} đ</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div style={{ textAlign: 'right', marginTop: '6px', fontWeight: 'bold', color: '#059669' }}>
-                    Tiền tiện ích: {Number(actionModal.totalServiceAmount).toLocaleString('vi-VN')} đ
+                  <div style={{ marginTop: '10px', padding: '9px 12px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '12.5px', color: '#065f46' }}>TỔNG THANH TOÁN (Sân + Nước):</span>
+                    <span style={{ fontSize: '16px', fontWeight: '900', color: '#047857' }}>
+                      {(Number(actionModal.bookingData.total_price) + Number(actionModal.totalServiceAmount)).toLocaleString('vi-VN')} đ
+                    </span>
                   </div>
                 </div>
-              )}
 
-              <div style={{ marginTop: '10px', padding: '8px 12px', background: '#ecfdf5', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'bold', fontSize: '13px' }}>TỔNG THANH TOÁN (Sân + Nước):</span>
-                <span style={{ fontSize: '16px', fontWeight: '800', color: '#064e3b' }}>
-                  {(Number(actionModal.bookingData.total_price) + Number(actionModal.totalServiceAmount)).toLocaleString('vi-VN')} đ
-                </span>
+                <div className="modal-section-card">
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    ⚡ Xử Lý Trạng Thái &amp; Thanh Toán
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                    {actionModal.bookingData.status === 'pending' && (
+                      <button className="btn-success" onClick={() => handleUpdateStatus('confirmed')}>✓ Duyệt Đơn</button>
+                    )}
+                    {actionModal.bookingData.status === 'confirmed' && (
+                      <button className="btn-info" onClick={handleCheckin}>🏃 Check-in Vào Sân</button>
+                    )}
+                    {actionModal.bookingData.status === 'checked_in' && (
+                      <button className="btn-action-primary" onClick={() => handleUpdateStatus('completed')}>🏁 Hoàn Tất Ca Đá</button>
+                    )}
+                    {(actionModal.bookingData.status === 'pending' || actionModal.bookingData.status === 'confirmed') && (
+                      <button
+                        type="button"
+                        style={{ backgroundColor: '#2563eb', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                        onClick={() => setRescheduleModal({ isOpen: true, booking: actionModal.bookingData })}
+                      >
+                        🔄 Đổi Giờ / Sân
+                      </button>
+                    )}
+                    {['confirmed', 'checked_in'].includes(actionModal.bookingData.status) && (
+                      <button
+                        type="button"
+                        style={{ backgroundColor: '#f59e0b', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                        onClick={() => handleOpenExtendModal(actionModal.bookingData)}
+                      >
+                        ⏱️ Gia Hạn Trận Đấu
+                      </button>
+                    )}
+                    {actionModal.bookingData.status !== 'cancelled' && actionModal.bookingData.status !== 'completed' && (
+                      <button className="btn-danger" onClick={() => handleUpdateStatus('cancelled')}>✕ Hủy Đơn</button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button className="btn-secondary" onClick={() => handleUpdatePayment('unpaid')}>Chưa thu</button>
+                    <button className="btn-secondary" onClick={() => handleUpdatePayment('deposited')}>Đã Cọc</button>
+                    <button className="btn-action-primary" onClick={() => handleUpdatePayment('paid')}>✓ Đã trả 100%</button>
+                    <button
+                      type="button"
+                      style={{
+                        backgroundColor: '#047857',
+                        color: '#fff',
+                        border: 'none',
+                        fontWeight: 'bold',
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                      onClick={() => setVietQrModal({
+                        isOpen: true,
+                        booking: {
+                          ...actionModal.bookingData,
+                          final_total_amount: Number(actionModal.bookingData.total_price) + Number(actionModal.totalServiceAmount)
+                        }
+                      })}
+                    >
+                      💳 Mã VietQR
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <hr style={{ margin: '14px 0', border: 'none', borderTop: '1px solid var(--border)' }} />
-
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Xử lý trạng thái ca đá:</div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {actionModal.bookingData.status === 'pending' && (
-                  <button className="btn-success" onClick={() => handleUpdateStatus('confirmed')}>✓ Duyệt Đơn</button>
-                )}
-                {actionModal.bookingData.status === 'confirmed' && (
-                  <button className="btn-info" onClick={handleCheckin}>🏃 Check-in Vào Sân</button>
-                )}
-                {actionModal.bookingData.status === 'checked_in' && (
-                  <button className="btn-action-primary" onClick={() => handleUpdateStatus('completed')}>🏁 Hoàn Tất Ca Đá</button>
-                )}
-                {(actionModal.bookingData.status === 'pending' || actionModal.bookingData.status === 'confirmed') && (
-                  <button
-                    type="button"
-                    style={{ backgroundColor: '#2563eb', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
-                    onClick={() => setRescheduleModal({ isOpen: true, booking: actionModal.bookingData })}
-                  >
-                    🔄 Đổi Giờ / Sân
-                  </button>
-                )}
-                {['confirmed', 'checked_in'].includes(actionModal.bookingData.status) && (
-                  <button
-                    type="button"
-                    style={{ backgroundColor: '#f59e0b', color: '#fff', border: 'none', fontWeight: 'bold', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
-                    onClick={() => handleOpenExtendModal(actionModal.bookingData)}
-                  >
-                    ⏱️ Gia Hạn Trận Đấu
-                  </button>
-                )}
-                {actionModal.bookingData.status !== 'cancelled' && actionModal.bookingData.status !== 'completed' && (
-                  <button className="btn-danger" onClick={() => handleUpdateStatus('cancelled')}>✕ Hủy Đơn</button>
-                )}
-              </div>
-
-              <div style={{ fontSize: '13px', fontWeight: '700', margin: '12px 0 6px 0' }}>Cập nhật thanh toán:</div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <button className="btn-secondary" onClick={() => handleUpdatePayment('unpaid')}>Chưa thu</button>
-                <button className="btn-secondary" onClick={() => handleUpdatePayment('deposited')}>Đã Cọc</button>
-                <button className="btn-action-primary" onClick={() => handleUpdatePayment('paid')}>✓ Xác Nhận Đã Thanh Toán 100%</button>
-                <button
-                  type="button"
-                  style={{
-                    backgroundColor: '#047857',
-                    color: '#fff',
-                    border: 'none',
-                    fontWeight: 'bold',
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                  onClick={() => setVietQrModal({
-                    isOpen: true,
-                    booking: {
-                      ...actionModal.bookingData,
-                      final_total_amount: Number(actionModal.bookingData.total_price) + Number(actionModal.totalServiceAmount)
-                    }
-                  })}
-                >
-                  💳 Mã QR Chuyển Khoản
-                </button>
-              </div>
-            </div>
-
-            <div className="modal-actions" style={{ marginTop: '18px' }}>
+            <div className="modal-actions" style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
               <button className="btn-secondary" onClick={() => setActionModal({ ...actionModal, isOpen: false })}>Đóng</button>
             </div>
           </div>

@@ -200,6 +200,10 @@ async function checkConnection() {
       `);
     }
 
+    // Bổ sung 2 cột giờ hoạt động của cụm sân (open_time, close_time — ST-39)
+    try { await connection.query("ALTER TABLE venue_settings ADD COLUMN open_time VARCHAR(5) NOT NULL DEFAULT '05:00'"); } catch (e) {}
+    try { await connection.query("ALTER TABLE venue_settings ADD COLUMN close_time VARCHAR(5) NOT NULL DEFAULT '23:00'"); } catch (e) {}
+
     // Bổ sung 4 cột thông số kỹ thuật riêng cho từng sân trên bảng pitches (ST-25)
     try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_size VARCHAR(100) DEFAULT NULL'); } catch (e) {}
     try { await connection.query('ALTER TABLE pitches ADD COLUMN spec_grass VARCHAR(150) DEFAULT NULL'); } catch (e) {}
@@ -232,6 +236,26 @@ async function checkConnection() {
         PRIMARY KEY (id),
         KEY idx_notif_phone_read (phone_number, is_read),
         KEY idx_notif_ref (reference_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    // Khởi tạo bảng events cho Thông báo sự kiện từ Admin lên Web & Mobile App (ST-38)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS events (
+        id INT(11) NOT NULL AUTO_INCREMENT,
+        title VARCHAR(200) NOT NULL,
+        content TEXT NOT NULL,
+        event_type ENUM('event', 'tournament', 'promotion', 'maintenance', 'notice') NOT NULL DEFAULT 'event',
+        image_url LONGTEXT DEFAULT NULL,
+        start_date DATE DEFAULT NULL,
+        end_date DATE DEFAULT NULL,
+        is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_by INT(11) DEFAULT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_events_active_pinned (is_active, is_pinned, end_date)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 

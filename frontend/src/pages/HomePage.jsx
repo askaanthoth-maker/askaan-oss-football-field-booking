@@ -5,13 +5,33 @@ import PitchDetailModal from '../components/PitchDetailModal';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
+import { useSocket } from '../context/SocketContext';
+
+const EVENT_TYPE_BADGES = {
+  event: { label: '🎉 SỰ KIỆN', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
+  tournament: { label: '🏆 GIẢI ĐẤU', bg: '#fef3c7', color: '#b45309', border: '#fde68a' },
+  promotion: { label: '🎁 KHUYẾN MÃI', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+  maintenance: { label: '🔧 BẢO TRÌ', bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+  notice: { label: '📢 THÔNG BÁO', bg: '#f1f5f9', color: '#334155', border: '#cbd5e1' }
+};
+
+function resolveEventImage(url) {
+  if (!url) return null;
+  if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://')) return url;
+  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const origin = apiBase.replace(/\/api\/?$/, '');
+  return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
+}
 
 function HomePage() {
   const navigate = useNavigate();
   const { showAlert } = useConfirm();
+  const { on, off } = useSocket();
 
-  // Dữ liệu sân, địa chỉ cụm sân và dịch vụ
+  // Dữ liệu sân, địa chỉ cụm sân, sự kiện và dịch vụ
   const [pitches, setPitches] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [venueInfo, setVenueInfo] = useState({ address: '', google_maps_url: '' });
   const [selectedPitchDetailId, setSelectedPitchDetailId] = useState(null);
   const [services, setServices] = useState([]);
@@ -52,12 +72,24 @@ function HomePage() {
     fetchData();
   }, []);
 
+  // Đồng bộ sự kiện Real-time khi Admin đăng / sửa / ẩn sự kiện (ST-38)
+  useEffect(() => {
+    const handleEventsUpdated = () => {
+      axiosClient.get('/events').then((res) => {
+        if (res.data?.success) setEvents(res.data.data || []);
+      }).catch(() => {});
+    };
+    on('events:updated', handleEventsUpdated);
+    return () => off('events:updated', handleEventsUpdated);
+  }, [on, off]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [resPitches, resServices] = await Promise.all([
+      const [resPitches, resServices, resEvents] = await Promise.all([
         axiosClient.get('/pitches'),
-        axiosClient.get('/services')
+        axiosClient.get('/services'),
+        axiosClient.get('/events').catch(() => ({ data: { success: false, data: [] } }))
       ]);
 
       if (resPitches.data.success) {
@@ -67,6 +99,7 @@ function HomePage() {
         }
       }
       if (resServices.data.success) setServices(resServices.data.data);
+      if (resEvents.data?.success) setEvents(resEvents.data.data || []);
     } catch (err) {
       console.error('Lỗi tải dữ liệu trang chủ:', err);
     } finally {
@@ -695,6 +728,92 @@ function HomePage() {
 
       {/* DANH SÁCH CỤM SÂN (SWISS PITCH GRID) */}
       <main style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '44px 24px', flex: 1 }}>
+        {/* SỰ KIỆN & THÔNG BÁO MỚI NHẤT TỪ ADMIN (ST-38) */}
+        {events.length > 0 && (
+          <section style={{ marginBottom: '42px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', marginBottom: '18px' }}>
+              <div>
+                <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.4px', color: '#0F172A', margin: 0 }}>
+                  📢 Sự Kiện &amp; Thông Báo Mới Nhất
+                </h2>
+                <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
+                  Cập nhật giải đấu, chương trình ưu đãi và thông báo vận hành từ Uniland Sport Park.
+                </p>
+              </div>
+              <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', color: '#D97706', fontWeight: '700' }}>
+                ● {events.length} THÔNG BÁO ĐANG MỞ
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+              {events.map((ev) => {
+                const badge = EVENT_TYPE_BADGES[ev.event_type] || EVENT_TYPE_BADGES.event;
+                const imgSrc = resolveEventImage(ev.image_url);
+                return (
+                  <div
+                    key={ev.id}
+                    onClick={() => setSelectedEventModal(ev)}
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      border: Number(ev.is_pinned) === 1 ? '1.5px solid #F59E0B' : '1px solid #E2E8F0',
+                      borderRadius: '6px',
+                      overflow: 'hidden',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                  >
+                    {imgSrc && (
+                      <div style={{ height: '148px', width: '100%', overflow: 'hidden', background: '#f1f5f9' }}>
+                        <img src={imgSrc} alt={ev.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      </div>
+                    )}
+                    <div style={{ padding: '14px 16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          background: badge.bg,
+                          color: badge.color,
+                          border: `1px solid ${badge.border}`
+                        }}>
+                          {Number(ev.is_pinned) === 1 ? '📌 ' : ''}{badge.label}
+                        </span>
+                        {(ev.start_date || ev.end_date) && (
+                          <span style={{ fontSize: '11px', color: '#64748B', fontFamily: 'var(--font-mono, monospace)' }}>
+                            📅 {ev.start_date || '...'} → {ev.end_date || '...'}
+                          </span>
+                        )}
+                      </div>
+                      <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0F172A', lineHeight: '1.35' }}>
+                        {ev.title}
+                      </h3>
+                      <p style={{
+                        margin: 0,
+                        fontSize: '12.5px',
+                        color: '#475569',
+                        lineHeight: '1.5',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden'
+                      }}>
+                        {ev.content}
+                      </p>
+                      <div style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12px', fontWeight: 700, color: '#059669' }}>
+                        Xem chi tiết &rarr;
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '1px solid #E2E8F0', paddingBottom: '14px', marginBottom: '24px' }}>
           <div>
             <h2 style={{ fontSize: '24px', fontWeight: '800', letterSpacing: '-0.5px', color: '#0F172A', margin: 0 }}>
@@ -946,6 +1065,62 @@ function HomePage() {
         </div>
         <div>Nền tảng công nghệ quản lý sân bóng đá thông minh thế hệ mới</div>
       </footer>
+
+      {/* MODAL XEM CHI TIẾT SỰ KIỆN (ST-38) */}
+      {selectedEventModal && (() => {
+        const badge = EVENT_TYPE_BADGES[selectedEventModal.event_type] || EVENT_TYPE_BADGES.event;
+        const imgSrc = resolveEventImage(selectedEventModal.image_url);
+        return (
+          <div className="modal-overlay" onClick={() => setSelectedEventModal(null)} style={{ zIndex: 1100 }}>
+            <div
+              className="modal-box"
+              style={{ maxWidth: '620px', maxHeight: '90vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-header">
+                <span style={{
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  background: badge.bg,
+                  color: badge.color,
+                  border: `1px solid ${badge.border}`
+                }}>
+                  {Number(selectedEventModal.is_pinned) === 1 ? '📌 ' : ''}{badge.label}
+                </span>
+                <button className="btn-close" onClick={() => setSelectedEventModal(null)}>&times;</button>
+              </div>
+              {imgSrc && (
+                <img
+                  src={imgSrc}
+                  alt={selectedEventModal.title}
+                  style={{ width: '100%', maxHeight: '260px', objectFit: 'cover', borderRadius: '6px', marginBottom: '14px' }}
+                />
+              )}
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '19px', fontWeight: 800, color: '#0F172A' }}>
+                {selectedEventModal.title}
+              </h3>
+              {(selectedEventModal.start_date || selectedEventModal.end_date) && (
+                <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
+                  📅 Thời gian áp dụng: <b>{selectedEventModal.start_date || '...'}</b> → <b>{selectedEventModal.end_date || 'Không giới hạn'}</b>
+                </div>
+              )}
+              <div style={{ fontSize: '13.5px', color: '#334155', lineHeight: '1.7', whiteSpace: 'pre-line', background: '#F8FAFC', padding: '14px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
+                {selectedEventModal.content}
+              </div>
+              <div className="modal-actions" style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button className="btn-action-primary" onClick={() => { setSelectedEventModal(null); handleBookingRedirect(); }}>
+                  ⚽ Đặt Sân Ngay
+                </button>
+                <button className="btn-secondary" onClick={() => setSelectedEventModal(null)}>
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* POPUP XEM CHI TIẾT SÂN */}
       <PitchDetailModal

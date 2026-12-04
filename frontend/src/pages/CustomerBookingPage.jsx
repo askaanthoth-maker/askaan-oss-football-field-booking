@@ -16,6 +16,7 @@ function CustomerBookingPage() {
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [matrixData, setMatrixData] = useState([]);
   const [rules, setRules] = useState([]);
+  const [operatingHours, setOperatingHours] = useState({ open_time: '05:00', close_time: '23:00' });
   const [loading, setLoading] = useState(false);
   const [selectedDetailPitchId, setSelectedDetailPitchId] = useState(null);
 
@@ -216,6 +217,7 @@ function CustomerBookingPage() {
       if (res.data.success) {
         setMatrixData(res.data.data);
         setRules(res.data.rules || []);
+        if (res.data.operating_hours) setOperatingHours(res.data.operating_hours);
       }
     } catch (err) {
       await showAlert({
@@ -450,7 +452,7 @@ function CustomerBookingPage() {
       return {
         isValid: false,
         code: 'BR-BOOKING-01',
-        message: '[BR-BOOKING-01] Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
+        message: 'Không cho phép đặt sân trong quá khứ. Vui lòng chọn ngày và giờ trong tương lai.'
       };
     }
 
@@ -458,7 +460,7 @@ function CustomerBookingPage() {
       return {
         isValid: false,
         code: 'BR-BOOKING-02',
-        message: '[BR-BOOKING-02] Giờ bắt đầu (start_time) phải nhỏ hơn giờ kết thúc (end_time).'
+        message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.'
       };
     }
 
@@ -466,20 +468,20 @@ function CustomerBookingPage() {
       return {
         isValid: false,
         code: 'BR-BOOKING-05',
-        message: '[BR-BOOKING-05] Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
+        message: 'Thời lượng đặt sân tối thiểu là 60 phút (1 tiếng).'
       };
     }
 
-    const openTime = 5 * 60;
-    const closeTime = 23 * 60;
-    const lunchStart = 11 * 60;
-    const lunchEnd = 14 * 60;
+    const [oH, oM] = String(operatingHours.open_time || '05:00').split(':').map(Number);
+    const [cH, cM] = String(operatingHours.close_time || '23:00').split(':').map(Number);
+    const openTime = oH * 60 + (oM || 0);
+    const closeTime = cH * 60 + (cM || 0);
 
-    if (startMin < openTime || endMin > closeTime || (startMin < lunchEnd && endMin > lunchStart)) {
+    if (startMin < openTime || endMin > closeTime) {
       return {
         isValid: false,
         code: 'BR-BOOKING-03',
-        message: '[BR-BOOKING-03] Booking phải nằm trong giờ hoạt động của sân (Ca sáng: 05:00 - 11:00, Ca chiều & tối: 14:00 - 23:00; không được kéo dài qua giờ nghỉ trưa 11:00 - 14:00 hoặc sau 23:00).'
+        message: `Khung giờ đặt phải nằm trong giờ hoạt động của sân (${operatingHours.open_time} - ${operatingHours.close_time}).`
       };
     }
 
@@ -495,7 +497,7 @@ function CustomerBookingPage() {
           return {
             isValid: false,
             code: 'BR-BOOKING-04',
-            message: `[BR-BOOKING-04] Trùng thời gian với booking đã có trên sân (${slot.start_time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}). Vui lòng chọn khung giờ khác.`
+            message: `Trùng thời gian với đơn đã có trên sân (${slot.start_time.slice(0, 5)} - ${slot.end_time.slice(0, 5)}). Vui lòng chọn khung giờ khác.`
           };
         }
       }
@@ -993,64 +995,31 @@ function CustomerBookingPage() {
 
       {/* MODAL ĐẶT SÂN LINH HOẠT THỤY SĨ */}
       {bookingModal.isOpen && (
-        <div
-          className="modal-overlay booking-modal"
-          style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '20px'
-          }}
-        >
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '4px',
-            border: '1px solid #CBD5E1',
-            borderTop: '4px solid #059669',
-            maxWidth: '560px',
-            width: '100%',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '24px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              borderBottom: '1px solid #E2E8F0',
-              paddingBottom: '14px',
-              marginBottom: '18px'
-            }}>
+        <div className="modal-overlay booking-modal" onClick={handleCloseBookingModal}>
+          <div className="modal-box modal-box--wide" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
               <div>
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0A3D24' }}>
-                  Xác Nhận Đặt Sân: {bookingModal.pitchName}
+                  ⚽ Xác Nhận Đặt Sân: {bookingModal.pitchName}
                 </h3>
                 <span style={{ fontSize: '12px', color: '#64748B' }}>
                   Ngày: {formatDisplayDate(selectedDate)}
                 </span>
               </div>
               <button
+                type="button"
+                className="btn-close"
                 onClick={handleCloseBookingModal}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: '22px',
-                  color: '#64748B',
-                  cursor: 'pointer',
-                  padding: '4px 8px'
-                }}
               >
                 &times;
               </button>
             </div>
 
             <form onSubmit={handleSubmitBooking}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+              <div className="modal-two-col">
+                {/* CỘT TRÁI: THÔNG TIN GIỜ & KHÁCH ĐẶT */}
+                <div className="modal-section-card">
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '4px' }}>
                     Giờ bắt đầu:
@@ -1131,13 +1100,17 @@ function CustomerBookingPage() {
                   style={{ width: '100%', boxSizing: 'border-box' }}
                 />
               </div>
+                </div>
 
+                {/* CỘT PHẢI: DỊCH VỤ ĐÍNH KÈM & TỔNG THANH TOÁN */}
+                <div>
               {/* DỊCH VỤ ĐÍNH KÈM THỤY SĨ */}
               <div style={{
-                marginBottom: '16px',
+                marginBottom: '14px',
                 border: '1px solid #E2E8F0',
-                borderRadius: '4px',
-                overflow: 'hidden'
+                borderRadius: '8px',
+                overflow: 'hidden',
+                backgroundColor: '#FFFFFF'
               }}>
                 <div
                   onClick={() => setIsServicesOpen(!isServicesOpen)}
@@ -1297,6 +1270,8 @@ function CustomerBookingPage() {
                   <span style={{ fontSize: '20px', fontWeight: '800', fontFamily: 'var(--font-mono, monospace)', color: '#059669' }}>
                     {grandTotal.toLocaleString('vi-VN')} đ
                   </span>
+                </div>
+              </div>
                 </div>
               </div>
 
