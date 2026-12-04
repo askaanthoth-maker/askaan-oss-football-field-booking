@@ -1,5 +1,6 @@
 const pool = require('../config/db');
-const { broadcastBookingCreated, broadcastBookingCancelled, broadcastBookingExtended, broadcastBookingRescheduled, broadcastCheckInSuccess, getHeldSlotsForDate } = require('../socket');
+const { broadcastBookingCreated, broadcastBookingCancelled, broadcastBookingExtended, broadcastBookingRescheduled, broadcastCheckInSuccess, broadcastNotificationCreated, getHeldSlotsForDate } = require('../socket');
+const { createNotification } = require('../services/notificationService');
 const { evaluateCustomerMembership } = require('../services/membershipService');
 const { getPitchLinksMap, getConflictPitchIds, getConflictPitchIdsFromMaps, getChildPitchIds } = require('../services/pitchLinkService');
 
@@ -497,6 +498,15 @@ async function createOnlineBooking(req, res) {
       service_count: servicesToInsert.length
     });
 
+    // Thông báo cho Admin & Staff có đơn đặt sân online mới
+    createNotification({
+      recipientType: 'admin_staff',
+      title: `🆕 Đơn đặt sân mới #${bookingId}`,
+      message: `${customer_name.trim()} (${customer_phone.trim()}) vừa đặt sân ngày ${booking_date} (${String(start_time).slice(0, 5)}–${String(end_time).slice(0, 5)}) — Tổng ${grandTotal.toLocaleString('vi-VN')}đ.`,
+      type: 'booking_created',
+      referenceId: bookingId
+    });
+
     return res.status(201).json({
       success: true,
       message: discountAmount > 0
@@ -775,7 +785,7 @@ async function updateBookingStatus(req, res) {
     }
 
     const [existing] = await pool.query(
-      'SELECT id, customer_id, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time FROM bookings WHERE id = ?',
+      'SELECT id, customer_id, customer_phone, customer_name, pitch_id, DATE_FORMAT(booking_date, "%Y-%m-%d") AS booking_date, start_time, end_time FROM bookings WHERE id = ?',
       [bookingId]
     );
 
@@ -788,6 +798,23 @@ async function updateBookingStatus(req, res) {
     // Tự động kiểm tra thăng hạng hội viên khi đơn check-in hoặc hoàn thành
     if ((status === 'checked_in' || status === 'completed') && existing[0].customer_id) {
       await syncCustomerMembershipTier(existing[0].customer_id);
+    }
+
+    // Thông báo cho khách hàng khi Admin/Staff duyệt, hoàn thành hoặc hủy đơn
+    if (existing[0].customer_phone && ['confirmed', 'completed', 'cancelled'].includes(status)) {
+      const statusMeta = {
+        confirmed: { title: `✅ Đơn #${bookingId} đã được xác nhận`, msg: `Đơn đặt sân ngày ${existing[0].booking_date} (${String(existing[0].start_time).slice(0, 5)}–${String(existing[0].end_time).slice(0, 5)}) của bạn đã được xác nhận.` },
+        completed: { title: `🏁 Đơn #${bookingId} đã hoàn thành`, msg: `Cảm ơn bạn đã sử dụng sân bóng Uniland Sport Park ngày ${existing[0].booking_date}!` },
+        cancelled: { title: `❌ Đơn #${bookingId} đã bị hủy`, msg: `Đơn đặt sân ngày ${existing[0].booking_date} (${String(existing[0].start_time).slice(0, 5)}–${String(existing[0].end_time).slice(0, 5)}) đã chuyển sang trạng thái đã hủy.` }
+      }[status];
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: existing[0].customer_phone,
+        title: statusMeta.title,
+        message: statusMeta.msg,
+        type: 'booking_status',
+        referenceId: Number(bookingId)
+      });
     }
 
     // Phát socket broadcast tương ứng
@@ -874,11 +901,23 @@ async function updatePaymentStatus(req, res) {
 
     await pool.query('UPDATE bookings SET payment_status = ? WHERE id = ?', [payment_status, bookingId]);
 
-    if (payment_status === 'paid') {
-      const [bRows] = await pool.query('SELECT customer_id FROM bookings WHERE id = ? LIMIT 1', [bookingId]);
-      if (bRows.length > 0 && bRows[0].customer_id) {
-        await syncCustomerMembershipTier(bRows[0].customer_id);
-      }
+    const [bRows] = await pool.query('SELECT customer_id, customer_phone, total_price FROM bookings WHERE id = ? LIMIT 1', [bookingId]);
+    if (payment_status === 'paid' && bRows.length > 0 && bRows[0].customer_id) {
+      await syncCustomerMembershipTier(bRows[0].customer_id);
+    }
+    if (bRows.length > 0 && bRows[0].customer_phone && ['paid', 'deposited'].includes(payment_status)) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: bRows[0].customer_phone,
+        title: payment_status === 'paid'
+          ? `💳 Đã xác nhận thanh toán đơn #${bookingId}`
+          : `💰 Đã xác nhận tiền cọc đơn #${bookingId}`,
+        message: payment_status === 'paid'
+          ? `Đơn đặt sân #${bookingId} (${Number(bRows[0].total_price || 0).toLocaleString('vi-VN')}đ) đã được xác nhận thanh toán đầy đủ.`
+          : `Đơn đặt sân #${bookingId} đã được xác nhận đặt cọc thành công.`,
+        type: 'payment_confirmed',
+        referenceId: Number(bookingId)
+      });
     }
 
     return res.status(200).json({
@@ -1089,6 +1128,14 @@ async function cancelMyBooking(req, res) {
       end_time: booking.end_time
     });
 
+    createNotification({
+      recipientType: 'admin_staff',
+      title: `❌ Khách hủy đơn #${bookingId}`,
+      message: `${booking.customer_name || 'Khách hàng'} (${booking.customer_phone || ''}) đã hủy đơn ngày ${booking.booking_date} (${String(booking.start_time).slice(0, 5)}–${String(booking.end_time).slice(0, 5)}).`,
+      type: 'booking_cancelled',
+      referenceId: Number(bookingId)
+    });
+
     return res.status(200).json({
       success: true,
       message: `Đã hủy đơn đặt sân #${bookingId} thành công.`
@@ -1258,6 +1305,14 @@ async function extendBooking(req, res) {
       old_end_time: oldEndTimeFormatted,
       new_end_time: newEndTimeFormatted,
       total_price: newTotalPrice
+    });
+
+    createNotification({
+      recipientType: 'admin_staff',
+      title: `⏱️ Gia hạn đơn #${booking.id}`,
+      message: `Đơn #${booking.id} (${booking.customer_name || 'Khách'}) đã gia hạn thêm ${additionalMinutes} phút đến ${newEndH}:${newEndM}.`,
+      type: 'booking_extended',
+      referenceId: booking.id
     });
 
     return res.status(200).json({
@@ -1565,6 +1620,20 @@ async function rescheduleBooking(req, res) {
     const oldConflictIds = await getConflictPitchIds(oldPitchId, conn);
 
     await conn.commit();
+
+    if (notificationId && booking.customer_phone) {
+      broadcastNotificationCreated({
+        id: notificationId,
+        recipient_type: 'customer',
+        phone_number: booking.customer_phone,
+        title: notifTitle,
+        message: notifMessage,
+        type: 'booking_rescheduled',
+        reference_id: booking.id,
+        is_read: 0,
+        created_at: new Date().toISOString()
+      });
+    }
 
     // 8. Đồng bộ hạng hội viên nếu đơn có thanh toán & gắn tài khoản khách
     if (booking.customer_id && (booking.payment_status === 'paid' || newPaymentStatus === 'paid')) {

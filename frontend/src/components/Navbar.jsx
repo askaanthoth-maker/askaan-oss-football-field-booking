@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { useSocket } from '../context/SocketContext';
 import ChangePasswordModal from './ChangePasswordModal';
+import NotificationBell from './NotificationBell';
 
 const MEMBERSHIP_BADGE_MAP = {
   vip: {
@@ -180,6 +181,8 @@ function Navbar() {
               Lịch Trực Ban
             </button>
 
+            <NotificationBell role={user.role} />
+
             <span style={{
               background: '#F1F5F9',
               color: '#0F172A',
@@ -231,6 +234,8 @@ function Navbar() {
             >
               Đơn Của Tôi
             </button>
+
+            <NotificationBell role="customer" phone={currentCustomer.phone} />
 
             <span style={{
               background: memberBadge.bg,

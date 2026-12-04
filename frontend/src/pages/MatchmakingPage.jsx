@@ -50,7 +50,10 @@ function MatchmakingPage() {
     contact_name: '',
     contact_phone: '',
     zalo_link: '',
-    description: ''
+    description: '',
+    slots_needed: 3,
+    deposit_amount: 0,
+    deposit_info: ''
   });
 
   // Kiểm tra thông tin người dùng đăng nhập
@@ -106,12 +109,21 @@ function MatchmakingPage() {
     const rawDate = String(post.match_date || '').trim();
     if (!rawDate) return false;
 
-    const m = rawDate.match(/(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return false;
+    let year, month, day;
+    if (rawDate.includes('T')) {
+      const parsed = new Date(rawDate);
+      if (Number.isNaN(parsed.getTime())) return false;
+      year = parsed.getFullYear();
+      month = parsed.getMonth() + 1;
+      day = parsed.getDate();
+    } else {
+      const m = rawDate.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return false;
+      year = Number(m[1]);
+      month = Number(m[2]);
+      day = Number(m[3]);
+    }
 
-    const year = Number(m[1]);
-    const month = Number(m[2]);
-    const day = Number(m[3]);
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const postDay = new Date(year, month - 1, day);
@@ -202,7 +214,10 @@ function MatchmakingPage() {
         contact_name: formData.contact_name,
         contact_phone: formData.contact_phone,
         zalo_link: formData.zalo_link || formData.contact_phone,
-        description: formData.description
+        description: formData.description,
+        slots_needed: formData.post_type === 'need_players' ? Math.max(1, Number(formData.slots_needed || 1)) : 1,
+        deposit_amount: Math.max(0, Number(formData.deposit_amount || 0)),
+        deposit_info: formData.deposit_info || ''
       };
 
       const res = await axiosClient.post('/matchmaking', payload);
@@ -215,6 +230,9 @@ function MatchmakingPage() {
           pitch_name: '',
           pitch_address: '',
           google_maps_url: '',
+          match_date: '',
+          start_time: '',
+          end_time: '',
           latitude: null,
           longitude: null,
           price_share_type: '50_50',
@@ -223,7 +241,10 @@ function MatchmakingPage() {
           contact_name: currentUser?.full_name || currentUser?.name || '',
           contact_phone: currentUser?.phone || '',
           zalo_link: '',
-          description: ''
+          description: '',
+          slots_needed: 3,
+          deposit_amount: 0,
+          deposit_info: ''
         });
         fetchPosts();
       }
@@ -275,6 +296,102 @@ function MatchmakingPage() {
       }
     } catch (err) {
       showAlert(err.response?.data?.message || 'Không thể xóa bài đăng', 'Lỗi', 'danger');
+    }
+  };
+
+  // Tăng / giảm số lượng cần tuyển (ST-41)
+  const handleAdjustSlots = async (postId, newSlots) => {
+    try {
+      const res = await axiosClient.patch(`/matchmaking/${postId}/slots`, { slots_needed: newSlots });
+      if (res.data?.success) {
+        fetchPosts();
+      }
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Không thể cập nhật số lượng', 'Lỗi', 'danger');
+    }
+  };
+
+  // Tham gia kèo / xin slot tuyển quân (ST-41)
+  const handleJoinPost = async (post, joinNote = '') => {
+    const token = localStorage.getItem('customer_token') || localStorage.getItem('token');
+    if (!token || !currentUser) {
+      showAlert('Vui lòng đăng nhập tài khoản Khách hàng để tham gia kèo và lưu thông tin!', 'Yêu Cầu Đăng Nhập', 'warning');
+      navigate('/login', { state: { from: '/matchmaking' } });
+      return;
+    }
+    try {
+      const res = await axiosClient.post(`/matchmaking/${post.id}/join`, {
+        participant_name: currentUser.full_name || currentUser.username,
+        participant_phone: currentUser.phone || currentUser.phone_number || '',
+        note: joinNote
+      });
+      if (res.data?.success) {
+        showAlert(res.data.message, 'Tham Gia Thành Công', 'success');
+        fetchPosts();
+      }
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Không thể tham gia bài đăng này', 'Lỗi', 'danger');
+    }
+  };
+
+  // Hủy tham gia kèo (trừ điểm uy tín — ST-41)
+  const handleLeavePost = async (post) => {
+    const penalty = post.post_type === 'need_players' ? 5 : 15;
+    const isConfirm = await confirm({
+      title: 'Hủy Tham Gia Kèo Này?',
+      message: `Nếu bạn hủy tham gia ${post.post_type === 'need_players' ? 'tuyển quân' : 'kèo tìm đối'}, điểm uy tín của bạn sẽ bị trừ -${penalty} điểm. Bạn chắc chắn muốn hủy?`,
+      type: 'danger',
+      confirmText: `Hủy (-${penalty} uy tín)`,
+      cancelText: 'Ở lại kèo'
+    });
+    if (!isConfirm) return;
+    try {
+      const res = await axiosClient.post(`/matchmaking/${post.id}/leave`);
+      if (res.data?.success) {
+        showAlert(res.data.message, 'Đã Hủy Tham Gia', 'warning');
+        fetchPosts();
+      }
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Không thể hủy tham gia', 'Lỗi', 'danger');
+    }
+  };
+
+  // Cập nhật trạng thái cọc tiền (ST-41)
+  const handleParticipantDeposit = async (postId, participantId, depositStatus) => {
+    try {
+      const res = await axiosClient.patch(`/matchmaking/${postId}/participants/${participantId}/deposit`, {
+        deposit_status: depositStatus
+      });
+      if (res.data?.success) {
+        showAlert(res.data.message, 'Cập Nhật Cọc', 'success');
+        fetchPosts();
+      }
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Không thể cập nhật trạng thái cọc', 'Lỗi', 'danger');
+    }
+  };
+
+  // Chủ bài đánh giá Hoàn thành (+2 uy tín) hoặc Bùng kèo (-10 / -25 uy tín) (ST-41)
+  const handleParticipantStatus = async (post, participant, status) => {
+    const penalty = post.post_type === 'need_players' ? 10 : 25;
+    const ok = await confirm({
+      title: status === 'completed' ? 'Xác Nhận Đã Đá Đúng Hẹn?' : 'Báo Bùng Kèo (Không Tới)?',
+      message: status === 'completed'
+        ? `Xác nhận ${participant.participant_name} đã tham gia đúng hẹn (+2 điểm uy tín)?`
+        : `Báo ${participant.participant_name} bùng kèo sẽ trừ -${penalty} điểm uy tín của tài khoản này. Xác nhận?`,
+      type: status === 'completed' ? 'success' : 'danger',
+      confirmText: status === 'completed' ? 'Xác nhận (+2đ)' : `Báo bùng kèo (-${penalty}đ)`,
+      cancelText: 'Hủy'
+    });
+    if (!ok) return;
+    try {
+      const res = await axiosClient.patch(`/matchmaking/${post.id}/participants/${participant.id}/status`, { status });
+      if (res.data?.success) {
+        showAlert(res.data.message, 'Đã Cập Nhật Uy Tín', status === 'completed' ? 'success' : 'warning');
+        fetchPosts();
+      }
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Không thể cập nhật trạng thái', 'Lỗi', 'danger');
     }
   };
 
@@ -532,6 +649,11 @@ function MatchmakingPage() {
                   currentUser={currentUser}
                   onClose={handleClosePost}
                   onDelete={handleDeletePost}
+                  onAdjustSlots={handleAdjustSlots}
+                  onJoin={handleJoinPost}
+                  onLeave={handleLeavePost}
+                  onDeposit={handleParticipantDeposit}
+                  onParticipantStatus={handleParticipantStatus}
                   getSkillBadge={getSkillBadge}
                   getPriceShareLabel={getPriceShareLabel}
                   isMyPostHighlight={true}
@@ -574,6 +696,11 @@ function MatchmakingPage() {
                     currentUser={currentUser}
                     onClose={handleClosePost}
                     onDelete={handleDeletePost}
+                    onAdjustSlots={handleAdjustSlots}
+                    onJoin={handleJoinPost}
+                    onLeave={handleLeavePost}
+                    onDeposit={handleParticipantDeposit}
+                    onParticipantStatus={handleParticipantStatus}
                     getSkillBadge={getSkillBadge}
                     getPriceShareLabel={getPriceShareLabel}
                   />
@@ -627,6 +754,11 @@ function MatchmakingPage() {
                     currentUser={currentUser}
                     onClose={handleClosePost}
                     onDelete={handleDeletePost}
+                    onAdjustSlots={handleAdjustSlots}
+                    onJoin={handleJoinPost}
+                    onLeave={handleLeavePost}
+                    onDeposit={handleParticipantDeposit}
+                    onParticipantStatus={handleParticipantStatus}
                     getSkillBadge={getSkillBadge}
                     getPriceShareLabel={getPriceShareLabel}
                   />
@@ -859,21 +991,89 @@ function MatchmakingPage() {
                 </div>
               </div>
 
-              {/* Vị trí tuyển nếu là need_players */}
+              {/* Số lượng & vị trí tuyển nếu là need_players (ST-41) */}
               {formData.post_type === 'need_players' && (
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
-                    Vị trí cần tuyển gấp
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="VD: Cần 1 Thủ Môn + 1 Hậu vệ cánh trái"
-                    value={formData.positions_needed}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, positions_needed: e.target.value }))}
-                    style={{ width: '100%' }}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px', marginBottom: '14px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                      Số lượng cần tuyển *
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, slots_needed: Math.max(1, Number(prev.slots_needed || 1) - 1) }))}
+                        style={{ width: '32px', height: '34px', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#fff', fontWeight: 800, cursor: 'pointer' }}
+                      >−</button>
+                      <input
+                        type="number"
+                        min="1"
+                        max="22"
+                        value={formData.slots_needed}
+                        onChange={(e) => setFormData(prev => ({ ...prev, slots_needed: Math.min(22, Math.max(1, Number(e.target.value) || 1)) }))}
+                        style={{ width: '54px', textAlign: 'center', fontWeight: 800 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, slots_needed: Math.min(22, Number(prev.slots_needed || 1) + 1) }))}
+                        style={{ width: '32px', height: '34px', borderRadius: '4px', border: '1px solid #059669', background: '#ecfdf5', color: '#047857', fontWeight: 800, cursor: 'pointer' }}
+                      >+</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                      Vị trí cần tuyển gấp
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: Cần 1 Thủ Môn + 2 Hậu vệ cánh"
+                      value={formData.positions_needed}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, positions_needed: e.target.value }))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
                 </div>
               )}
+
+              {/* CỌC TIỀN THAM GIA (ST-41) */}
+              <div style={{
+                backgroundColor: '#FFFBEB',
+                padding: '10px 12px',
+                borderRadius: '6px',
+                border: '1px solid #FDE68A',
+                marginBottom: '14px'
+              }}>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '8px' }}>
+                  💰 Yêu Cầu Cọc Tiền Tham Gia (Tùy chọn — để 0 nếu không cần cọc)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#78350F', marginBottom: '2px' }}>
+                      Số tiền cọc (VNĐ)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="10000"
+                      placeholder="VD: 50000"
+                      value={formData.deposit_amount}
+                      onChange={(e) => setFormData(prev => ({ ...prev, deposit_amount: e.target.value }))}
+                      style={{ width: '100%', background: '#fff' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: '#78350F', marginBottom: '2px' }}>
+                      Thông tin nhận cọc (STK / Ngân hàng / MoMo)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: MB Bank 0905123456 - Nguyen Van A"
+                      value={formData.deposit_info}
+                      onChange={(e) => setFormData(prev => ({ ...prev, deposit_info: e.target.value }))}
+                      style={{ width: '100%', background: '#fff' }}
+                    />
+                  </div>
+                </div>
+              </div>
 
               {/* THÔNG TIN LIÊN HỆ */}
               <div style={{
@@ -989,14 +1189,40 @@ function MatchmakingPage() {
   );
 }
 
-// Sub-component thẻ bài đăng kèo chuẩn Thụy Sĩ
-function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, getPriceShareLabel, isMyPostHighlight = false }) {
+// Sub-component thẻ bài đăng kèo chuẩn Thụy Sĩ (ST-41: số lượng tuyển, tham gia, uy tín & cọc)
+function MatchPostCard({
+  post,
+  currentUser,
+  onClose,
+  onDelete,
+  onAdjustSlots,
+  onJoin,
+  onLeave,
+  onDeposit,
+  onParticipantStatus,
+  getSkillBadge,
+  getPriceShareLabel,
+  isMyPostHighlight = false
+}) {
   const skill = getSkillBadge(post.skill_level);
   const isMatched = post.status === 'matched';
   const isExpired = post.status === 'expired';
   const isClosed = isMatched || isExpired;
   const [copiedZalo, setCopiedZalo] = useState(false);
+  const [joinNote, setJoinNote] = useState('');
+  const [showJoinInput, setShowJoinInput] = useState(false);
   const zaloPhone = post.zalo_link || post.contact_phone;
+
+  const participants = Array.isArray(post.participants) ? post.participants : [];
+  const activeParticipants = participants.filter(p => p.status === 'joined' || p.status === 'completed');
+  const slotsNeeded = Math.max(1, Number(post.slots_needed || 1));
+  const slotsFilled = Number(post.slots_filled ?? activeParticipants.length);
+  const depositAmount = Number(post.deposit_amount || 0);
+  const authorRep = Number(post.author_reputation ?? 100);
+
+  const myParticipation = currentUser
+    ? participants.find(p => Number(p.customer_id) === Number(currentUser.id) && p.status === 'joined')
+    : null;
 
   const handleCopyZalo = (e) => {
     e.preventDefault();
@@ -1232,13 +1458,235 @@ function MatchPostCard({ post, currentUser, onClose, onDelete, getSkillBadge, ge
           </p>
         )}
 
-        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '12px' }}>
-          Người liên hệ: <b style={{ color: '#0F172A' }}>{post.contact_name}</b>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '11.5px', color: '#64748B', marginBottom: '10px' }}>
+          <span>
+            Người đăng: <b style={{ color: '#0F172A' }}>{post.contact_name}</b>
+          </span>
+          <span style={{
+            padding: '2px 7px',
+            borderRadius: '999px',
+            fontWeight: 800,
+            fontSize: '11px',
+            background: authorRep >= 80 ? '#ECFDF5' : authorRep >= 50 ? '#FFFBEB' : '#FEF2F2',
+            color: authorRep >= 80 ? '#047857' : authorRep >= 50 ? '#B45309' : '#B91C1C',
+            border: `1px solid ${authorRep >= 80 ? '#A7F3D0' : authorRep >= 50 ? '#FDE68A' : '#FECACA'}`
+          }}>
+            ⭐ Uy tín: {authorRep}/100
+          </span>
+        </div>
+
+        {/* KHỐI SỐ LƯỢNG SLOT & CỌC TIỀN (ST-41) */}
+        <div style={{
+          backgroundColor: '#F8FAFC',
+          border: '1px solid #E2E8F0',
+          borderRadius: '6px',
+          padding: '8px 10px',
+          marginBottom: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: slotsFilled >= slotsNeeded ? '#059669' : '#0F172A' }}>
+              👥 {post.post_type === 'need_players' ? `Tuyển quân: ${slotsFilled}/${slotsNeeded} người` : `Nhận kèo: ${slotsFilled}/${slotsNeeded} đội`}
+            </span>
+            {isOwner && post.post_type === 'need_players' && !isExpired && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  disabled={slotsNeeded <= Math.max(1, slotsFilled)}
+                  onClick={() => onAdjustSlots && onAdjustSlots(post.id, slotsNeeded - 1)}
+                  style={{
+                    width: '24px', height: '24px', borderRadius: '4px', border: '1px solid #cbd5e1',
+                    background: '#fff', fontWeight: 800, cursor: slotsNeeded <= Math.max(1, slotsFilled) ? 'not-allowed' : 'pointer',
+                    opacity: slotsNeeded <= Math.max(1, slotsFilled) ? 0.45 : 1
+                  }}
+                  title="Giảm số lượng cần tuyển"
+                >−</button>
+                <span style={{ fontSize: '11.5px', fontWeight: 800, minWidth: '22px', textAlign: 'center' }}>{slotsNeeded}</span>
+                <button
+                  type="button"
+                  disabled={slotsNeeded >= 22}
+                  onClick={() => onAdjustSlots && onAdjustSlots(post.id, slotsNeeded + 1)}
+                  style={{
+                    width: '24px', height: '24px', borderRadius: '4px', border: '1px solid #059669',
+                    background: '#ecfdf5', color: '#047857', fontWeight: 800, cursor: slotsNeeded >= 22 ? 'not-allowed' : 'pointer'
+                  }}
+                  title="Tăng số lượng cần tuyển"
+                >+</button>
+              </div>
+            )}
+          </div>
+
+          {depositAmount > 0 && (
+            <div style={{ fontSize: '11.5px', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '4px', padding: '5px 8px' }}>
+              <div>💰 <b>Yêu cầu cọc: {depositAmount.toLocaleString('vi-VN')} đ</b></div>
+              {post.deposit_info && <div style={{ fontSize: '11px', marginTop: '2px' }}>STK / Nhận cọc: <b>{post.deposit_info}</b></div>}
+            </div>
+          )}
+
+          {/* DANH SÁCH NGƯỜI ĐÃ THAM GIA */}
+          {participants.length > 0 && (
+            <div style={{ borderTop: '1px dashed #CBD5E1', paddingTop: '6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#475569' }}>
+                Danh sách đã tham gia ({participants.length}):
+              </div>
+              {participants.map((pt) => {
+                const isMe = currentUser && Number(pt.customer_id) === Number(currentUser.id);
+                const ptRep = Number(pt.reputation_score ?? 100);
+                return (
+                  <div
+                    key={pt.id}
+                    style={{
+                      background: '#FFFFFF',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '4px',
+                      padding: '6px 8px',
+                      fontSize: '11.5px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span>
+                        <b>{pt.participant_name}</b> ({pt.participant_phone})
+                        <span style={{ marginLeft: '6px', color: ptRep >= 80 ? '#059669' : '#B45309', fontWeight: 700 }}>⭐{ptRep}</span>
+                      </span>
+                      {depositAmount > 0 && (
+                        <span style={{
+                          padding: '1px 6px',
+                          borderRadius: '3px',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          background: pt.deposit_status === 'confirmed' ? '#ECFDF5' : pt.deposit_status === 'submitted' ? '#EFF6FF' : '#FEF2F2',
+                          color: pt.deposit_status === 'confirmed' ? '#047857' : pt.deposit_status === 'submitted' ? '#1D4ED8' : '#B91C1C'
+                        }}>
+                          {pt.deposit_status === 'confirmed' ? '✓ Đã nhận cọc' : pt.deposit_status === 'submitted' ? '⏳ Đã báo chuyển cọc' : 'Chưa cọc'}
+                        </span>
+                      )}
+                    </div>
+                    {pt.note && <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Ghi chú: {pt.note}</div>}
+
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '5px' }}>
+                      {isMe && depositAmount > 0 && pt.deposit_status === 'pending' && pt.status === 'joined' && (
+                        <button
+                          type="button"
+                          onClick={() => onDeposit && onDeposit(post.id, pt.id, 'submitted')}
+                          style={{ padding: '2px 7px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', border: 'none', background: '#2563EB', color: '#fff', cursor: 'pointer' }}
+                        >
+                          📤 Tôi đã chuyển cọc
+                        </button>
+                      )}
+                      {isOwner && depositAmount > 0 && pt.deposit_status !== 'confirmed' && pt.status === 'joined' && (
+                        <button
+                          type="button"
+                          onClick={() => onDeposit && onDeposit(post.id, pt.id, 'confirmed')}
+                          style={{ padding: '2px 7px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', border: 'none', background: '#059669', color: '#fff', cursor: 'pointer' }}
+                        >
+                          ✓ Xác nhận cọc
+                        </button>
+                      )}
+                      {isOwner && pt.status === 'joined' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onParticipantStatus && onParticipantStatus(post, pt, 'completed')}
+                            style={{ padding: '2px 7px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', border: '1px solid #059669', background: '#ECFDF5', color: '#047857', cursor: 'pointer' }}
+                          >
+                            ✓ Đá xong (+2đ)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onParticipantStatus && onParticipantStatus(post, pt, 'no_show')}
+                            style={{ padding: '2px 7px', fontSize: '10.5px', fontWeight: 700, borderRadius: '4px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#B91C1C', cursor: 'pointer' }}
+                          >
+                            🚫 Bùng kèo
+                          </button>
+                        </>
+                      )}
+                      {pt.status === 'completed' && (
+                        <span style={{ fontSize: '10.5px', color: '#059669', fontWeight: 700 }}>✓ Đã hoàn thành (+2 uy tín)</span>
+                      )}
+                      {pt.status === 'no_show' && (
+                        <span style={{ fontSize: '10.5px', color: '#DC2626', fontWeight: 700 }}>🚫 Bùng kèo ({pt.reputation_delta} uy tín)</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
       {/* ACTION BUTTONS */}
       <div>
+        {/* NÚT THAM GIA / HỦY THAM GIA (ST-41) */}
+        {!isOwner && !isExpired && (
+          <div style={{ marginBottom: '8px' }}>
+            {myParticipation ? (
+              <button
+                type="button"
+                onClick={() => onLeave && onLeave(post)}
+                style={{
+                  width: '100%',
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  border: '1px solid #FCA5A5',
+                  padding: '7px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ✕ Hủy Tham Gia (Trừ {post.post_type === 'need_players' ? '-5' : '-15'} uy tín)
+              </button>
+            ) : !isClosed ? (
+              showJoinInput ? (
+                <div style={{ display: 'flex', gap: '5px' }}>
+                  <input
+                    type="text"
+                    placeholder="Ghi chú (vị trí / tên đội)..."
+                    value={joinNote}
+                    onChange={(e) => setJoinNote(e.target.value)}
+                    style={{ flex: 1, padding: '6px 8px', fontSize: '12px', borderRadius: '4px', border: '1px solid #059669' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { onJoin && onJoin(post, joinNote); setJoinNote(''); setShowJoinInput(false); }}
+                    style={{ padding: '6px 10px', borderRadius: '4px', border: 'none', background: '#059669', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Gửi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowJoinInput(false)}
+                    style={{ padding: '6px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '12px', cursor: 'pointer' }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowJoinInput(true)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#059669',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '8px',
+                    borderRadius: '4px',
+                    fontSize: '12.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  🤝 {post.post_type === 'need_players' ? 'Tham Gia Tuyển Quân' : 'Nhận Kèo Đá Giao Lưu'}
+                </button>
+              )
+            ) : null}
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
           <a
             href={`tel:${post.contact_phone}`}

@@ -17,6 +17,7 @@ class UserModel {
   final double? retainSpend;
   final double? retainProgress;
   final bool? isRetained;
+  final int? reputationScore;
 
   UserModel({
     required this.id,
@@ -36,6 +37,7 @@ class UserModel {
     this.retainSpend = 0,
     this.retainProgress = 1,
     this.isRetained = true,
+    this.reputationScore = 100,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -57,6 +59,7 @@ class UserModel {
       retainSpend: double.tryParse((json['retain_spend'] ?? 0).toString()) ?? 0.0,
       retainProgress: double.tryParse((json['retain_progress'] ?? 1).toString()) ?? 1.0,
       isRetained: json['is_retained'] == null ? true : (json['is_retained'] == true || json['is_retained'] == 1),
+      reputationScore: int.tryParse((json['reputation_score'] ?? 100).toString()) ?? 100,
     );
   }
 
@@ -79,6 +82,7 @@ class UserModel {
       'retain_spend': safeRetainSpend,
       'retain_progress': safeRetainProgress,
       'is_retained': safeIsRetained,
+      'reputation_score': safeReputationScore,
     };
   }
 
@@ -93,6 +97,7 @@ class UserModel {
   double get safeRetainSpend => retainSpend ?? 0.0;
   double get safeRetainProgress => (retainProgress ?? 1.0).clamp(0.0, 1.0);
   bool get safeIsRetained => isRetained ?? true;
+  int get safeReputationScore => reputationScore ?? 100;
 
   String? get formattedTierExpiryDate {
     final raw = tierExpiresAt?.trim();

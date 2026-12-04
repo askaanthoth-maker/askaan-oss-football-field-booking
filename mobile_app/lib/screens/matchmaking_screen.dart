@@ -308,6 +308,212 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     );
   }
 
+  // ST-41: Tăng / giảm số lượng cần tuyển
+  Future<void> _adjustMatchSlots(int postId, int newSlots) async {
+    try {
+      final res = await _apiClient.dio.patch(
+        ApiEndpoints.updateMatchSlots(postId),
+        data: {'slots_needed': newSlots},
+      );
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        _fetchMatchPosts();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không thể cập nhật số lượng: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // ST-41: Tham gia kèo / tuyển quân (lưu thông tin vào bài đăng)
+  Future<void> _joinMatchPost(MatchPostModel post) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (!authProvider.isAuthenticated || authProvider.user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng đăng nhập để tham gia kèo!')),
+      );
+      return;
+    }
+    final noteCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(post.isTeamVsTeam ? '🤝 Nhận Kèo Giao Lưu' : '🤝 Tham Gia Tuyển Quân',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Thông tin của bạn (${authProvider.user!.fullName} - ${authProvider.user!.phone}) sẽ được lưu vào bài đăng.',
+                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+            if (post.safeDepositAmount > 0) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Text(
+                  '💰 Kèo yêu cầu cọc: ${NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0).format(post.safeDepositAmount)}${post.depositInfo != null && post.depositInfo!.isNotEmpty ? '\nSTK: ${post.depositInfo}' : ''}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Ghi chú (vị trí đá / tên đội...)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xác nhận tham gia'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final res = await _apiClient.dio.post(
+        ApiEndpoints.joinMatchmaking(post.id),
+        data: {
+          'participant_name': authProvider.user!.fullName,
+          'participant_phone': authProvider.user!.phone,
+          'note': noteCtrl.text.trim(),
+        },
+      );
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${res.data['message'] ?? 'Tham gia thành công!'}'), backgroundColor: AppColors.primary),
+        );
+        _fetchMatchPosts();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không thể tham gia: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // ST-41: Hủy tham gia (trừ điểm uy tín)
+  Future<void> _leaveMatchPost(MatchPostModel post) async {
+    final penalty = post.isTeamVsTeam ? 15 : 5;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hủy Tham Gia Kèo?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        content: Text('Hủy tham gia kèo này sẽ bị trừ -$penalty điểm uy tín. Bạn chắc chắn muốn hủy?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ở lại kèo')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Hủy (-$penalty uy tín)'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final res = await _apiClient.dio.post(ApiEndpoints.leaveMatchmaking(post.id));
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${res.data['message'] ?? 'Đã hủy tham gia.'}'), backgroundColor: Colors.orange),
+        );
+        _fetchMatchPosts();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi hủy tham gia: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // ST-41: Cập nhật trạng thái cọc
+  Future<void> _updateParticipantDeposit(int postId, int participantId, String depositStatus) async {
+    try {
+      final res = await _apiClient.dio.patch(
+        ApiEndpoints.updateParticipantDeposit(postId, participantId),
+        data: {'deposit_status': depositStatus},
+      );
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${res.data['message'] ?? 'Đã cập nhật cọc!'}'), backgroundColor: AppColors.primary),
+        );
+        _fetchMatchPosts();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi cập nhật cọc: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // ST-41: Chủ bài đánh giá Hoàn thành (+2đ) / Bùng kèo (-10đ / -25đ)
+  Future<void> _updateParticipantStatus(MatchPostModel post, Map<String, dynamic> pt, String status) async {
+    final pid = int.tryParse('${pt['id']}');
+    if (pid == null) return;
+    final penalty = post.isTeamVsTeam ? 25 : 10;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(status == 'completed' ? 'Xác nhận đá xong?' : 'Báo bùng kèo?',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        content: Text(status == 'completed'
+            ? 'Xác nhận ${pt['participant_name']} đã tham gia đúng hẹn (+2 điểm uy tín)?'
+            : 'Báo ${pt['participant_name']} bùng kèo (-$penalty điểm uy tín)?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: status == 'completed' ? AppColors.primary : Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(status == 'completed' ? 'Xác nhận (+2đ)' : 'Báo bùng (-$penalty đ)'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final res = await _apiClient.dio.patch(
+        ApiEndpoints.updateParticipantStatus(post.id, pid),
+        data: {'status': status},
+      );
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${res.data['message'] ?? 'Đã cập nhật!'}'), backgroundColor: status == 'completed' ? AppColors.primary : Colors.orange),
+        );
+        _fetchMatchPosts();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi cập nhật trạng thái: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   // Format ngày hiển thị tiếng Việt
   Future<void> _openGoogleMaps(String rawUrl) async {
     var cleaned = rawUrl.trim();
@@ -973,13 +1179,285 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                 ],
 
                                 const SizedBox(height: 8),
-                                Text(
-                                  '👤 Liên hệ: ${post.contactName}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '👤 Người đăng: ${post.contactName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: post.safeAuthorReputation >= 80
+                                            ? const Color(0xFFECFDF5)
+                                            : post.safeAuthorReputation >= 50
+                                                ? const Color(0xFFFFFBEB)
+                                                : const Color(0xFFFEF2F2),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: post.safeAuthorReputation >= 80
+                                              ? const Color(0xFFA7F3D0)
+                                              : post.safeAuthorReputation >= 50
+                                                  ? const Color(0xFFFDE68A)
+                                                  : const Color(0xFFFECACA),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '⭐ ${post.safeAuthorReputation}/100',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: post.safeAuthorReputation >= 80
+                                              ? const Color(0xFF047857)
+                                              : post.safeAuthorReputation >= 50
+                                                  ? const Color(0xFFB45309)
+                                                  : const Color(0xFFB91C1C),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+
+                                // ST-41: Khối số lượng tuyển, cọc tiền & danh sách người tham gia
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.canvas,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              post.isTeamVsTeam
+                                                  ? '👥 Nhận kèo: ${post.safeSlotsFilled}/${post.safeSlotsNeeded} đội'
+                                                  : '👥 Tuyển quân: ${post.safeSlotsFilled}/${post.safeSlotsNeeded} người',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: post.safeSlotsFilled >= post.safeSlotsNeeded
+                                                    ? AppColors.primary
+                                                    : AppColors.pitchBlack,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isOwner && !post.isTeamVsTeam && !post.isExpired) ...[
+                                            InkWell(
+                                              onTap: post.safeSlotsNeeded > (post.safeSlotsFilled > 0 ? post.safeSlotsFilled : 1)
+                                                  ? () => _adjustMatchSlots(post.id, post.safeSlotsNeeded - 1)
+                                                  : null,
+                                              child: Container(
+                                                width: 24,
+                                                height: 24,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  border: Border.all(color: AppColors.border),
+                                                ),
+                                                child: const Text('−', style: TextStyle(fontWeight: FontWeight.w900)),
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              child: Text('${post.safeSlotsNeeded}',
+                                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                            ),
+                                            InkWell(
+                                              onTap: post.safeSlotsNeeded < 22
+                                                  ? () => _adjustMatchSlots(post.id, post.safeSlotsNeeded + 1)
+                                                  : null,
+                                              child: Container(
+                                                width: 24,
+                                                height: 24,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFECFDF5),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  border: Border.all(color: AppColors.primary),
+                                                ),
+                                                child: const Text('+', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primaryDark)),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      if (post.safeDepositAmount > 0) ...[
+                                        const SizedBox(height: 6),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFFBEB),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: const Color(0xFFFDE68A)),
+                                          ),
+                                          child: Text(
+                                            '💰 Cọc: ${NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0).format(post.safeDepositAmount)}${post.depositInfo != null && post.depositInfo!.isNotEmpty ? ' • ${post.depositInfo}' : ''}',
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                          ),
+                                        ),
+                                      ],
+                                      if (post.safeParticipants.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        ...post.safeParticipants.map((pt) {
+                                          final isMe = currentUser != null && '${pt['customer_id']}' == '${currentUser.id}';
+                                          final ptId = int.tryParse('${pt['id']}') ?? 0;
+                                          final ptRep = int.tryParse('${pt['reputation_score'] ?? 100}') ?? 100;
+                                          final depStatus = '${pt['deposit_status'] ?? 'none'}';
+                                          final ptStatus = '${pt['status'] ?? 'joined'}';
+                                          return Container(
+                                            margin: const EdgeInsets.only(bottom: 5),
+                                            padding: const EdgeInsets.all(7),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(color: AppColors.border),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        '${pt['participant_name']} (${pt['participant_phone']}) • ⭐$ptRep',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                                      ),
+                                                    ),
+                                                    if (post.safeDepositAmount > 0)
+                                                      Text(
+                                                        depStatus == 'confirmed'
+                                                            ? '✓ Đã cọc'
+                                                            : depStatus == 'submitted'
+                                                                ? '⏳ Chờ duyệt'
+                                                                : 'Chưa cọc',
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: depStatus == 'confirmed'
+                                                              ? AppColors.primary
+                                                              : depStatus == 'submitted'
+                                                                  ? Colors.blue
+                                                                  : Colors.red,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                if (pt['note'] != null && '${pt['note']}'.trim().isNotEmpty)
+                                                  Text('Ghi chú: ${pt['note']}',
+                                                      style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+                                                const SizedBox(height: 4),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  children: [
+                                                    if (isMe && post.safeDepositAmount > 0 && depStatus == 'pending' && ptStatus == 'joined')
+                                                      InkWell(
+                                                        onTap: () => _updateParticipantDeposit(post.id, ptId, 'submitted'),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                          decoration: BoxDecoration(color: Colors.blue, borderRadius: BorderRadius.circular(4)),
+                                                          child: const Text('📤 Đã chuyển cọc', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w700)),
+                                                        ),
+                                                      ),
+                                                    if (isOwner && post.safeDepositAmount > 0 && depStatus != 'confirmed' && ptStatus == 'joined')
+                                                      InkWell(
+                                                        onTap: () => _updateParticipantDeposit(post.id, ptId, 'confirmed'),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
+                                                          child: const Text('✓ Xác nhận cọc', style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w700)),
+                                                        ),
+                                                      ),
+                                                    if (isOwner && ptStatus == 'joined') ...[
+                                                      InkWell(
+                                                        onTap: () => _updateParticipantStatus(post, pt, 'completed'),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(0xFFECFDF5),
+                                                            border: Border.all(color: AppColors.primary),
+                                                            borderRadius: BorderRadius.circular(4),
+                                                          ),
+                                                          child: const Text('✓ Đá xong (+2đ)', style: TextStyle(fontSize: 10, color: AppColors.primaryDark, fontWeight: FontWeight.w700)),
+                                                        ),
+                                                      ),
+                                                      InkWell(
+                                                        onTap: () => _updateParticipantStatus(post, pt, 'no_show'),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(0xFFFEF2F2),
+                                                            border: Border.all(color: Colors.red.shade300),
+                                                            borderRadius: BorderRadius.circular(4),
+                                                          ),
+                                                          child: Text('🚫 Bùng kèo', style: TextStyle(fontSize: 10, color: Colors.red.shade700, fontWeight: FontWeight.w700)),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    ],
                                   ),
                                 ),
+
+                                // Nút Tham Gia / Hủy Tham Gia cho người chơi (ST-41)
+                                if (!isOwner && !post.isExpired) ...[
+                                  const SizedBox(height: 8),
+                                  Builder(builder: (_) {
+                                    final myJoined = currentUser != null &&
+                                        post.safeParticipants.any((p) =>
+                                            '${p['customer_id']}' == '${currentUser.id}' && '${p['status']}' == 'joined');
+                                    if (myJoined) {
+                                      return SizedBox(
+                                        width: double.infinity,
+                                        child: OutlinedButton(
+                                          onPressed: () => _leaveMatchPost(post),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: Colors.red,
+                                            side: const BorderSide(color: Colors.red),
+                                            padding: const EdgeInsets.symmetric(vertical: 8),
+                                          ),
+                                          child: Text(
+                                            '✕ Hủy Tham Gia (Trừ ${post.isTeamVsTeam ? "-15" : "-5"} uy tín)',
+                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    if (post.isOpen) {
+                                      return SizedBox(
+                                        width: double.infinity,
+                                        child: SwissButton(
+                                          text: post.isTeamVsTeam ? '🤝 Nhận Kèo Giao Lưu' : '🤝 Tham Gia Tuyển Quân',
+                                          onPressed: () => _joinMatchPost(post),
+                                          variant: SwissButtonVariant.primary,
+                                          height: 38,
+                                          fontSize: 12.5,
+                                        ),
+                                      );
+                                    }
+                                    return const SizedBox.shrink();
+                                  }),
+                                ],
 
                                 const Divider(height: 18),
 
@@ -1152,6 +1630,7 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
   String _pitchType = 'Sân 5';
   String _priceShareType = '50_50';
   String _skillLevel = 'vui_ve';
+  int _slotsNeeded = 3;
 
   late TextEditingController _pitchNameCtrl;
   late TextEditingController _googleMapsCtrl;
@@ -1163,6 +1642,8 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
   late TextEditingController _zaloCtrl;
   late TextEditingController _positionsCtrl;
   late TextEditingController _descCtrl;
+  late TextEditingController _depositAmountCtrl;
+  late TextEditingController _depositInfoCtrl;
 
   bool _isSubmitting = false;
 
@@ -1188,6 +1669,8 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
     _zaloCtrl = TextEditingController();
     _positionsCtrl = TextEditingController();
     _descCtrl = TextEditingController();
+    _depositAmountCtrl = TextEditingController(text: '0');
+    _depositInfoCtrl = TextEditingController();
   }
 
   @override
@@ -1202,6 +1685,8 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
     _zaloCtrl.dispose();
     _positionsCtrl.dispose();
     _descCtrl.dispose();
+    _depositAmountCtrl.dispose();
+    _depositInfoCtrl.dispose();
     super.dispose();
   }
 
@@ -1283,6 +1768,11 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
             : null,
         'description': _descCtrl.text.trim().isNotEmpty
             ? _descCtrl.text.trim()
+            : null,
+        'slots_needed': _postType == 'need_players' ? _slotsNeeded : 1,
+        'deposit_amount': double.tryParse(_depositAmountCtrl.text.trim()) ?? 0,
+        'deposit_info': _depositInfoCtrl.text.trim().isNotEmpty
+            ? _depositInfoCtrl.text.trim()
             : null,
       };
 
@@ -1551,6 +2041,38 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
               ),
               const SizedBox(height: 12),
 
+              // Tiền cọc tham gia (ST-41)
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: TextFormField(
+                      controller: _depositAmountCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Tiền cọc (VNĐ)',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 6,
+                    child: TextFormField(
+                      controller: _depositInfoCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'STK / MoMo nhận cọc',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
               // Kèo chia tiền & Trình độ
               Row(
                 children: [
@@ -1665,6 +2187,22 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
               const SizedBox(height: 12),
 
               if (_postType == 'need_players') ...[
+                Row(
+                  children: [
+                    const Text('Số lượng cần tuyển:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: _slotsNeeded > 1 ? () => setState(() => _slotsNeeded--) : null,
+                    ),
+                    Text('$_slotsNeeded người', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                      onPressed: _slotsNeeded < 22 ? () => setState(() => _slotsNeeded++) : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 TextFormField(
                   controller: _positionsCtrl,
                   decoration: InputDecoration(

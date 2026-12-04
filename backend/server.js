@@ -30,6 +30,7 @@ const serviceRoutes = require('./routes/serviceRoutes');
 const matchmakingRoutes = require('./routes/matchmakingRoutes');
 const paymentSettingsRoutes = require('./routes/paymentSettingsRoutes');
 const eventRoutes = require('./routes/eventRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 // Đăng ký API Routes
 app.use('/api/auth', authRoutes);
@@ -39,6 +40,7 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/matchmaking', matchmakingRoutes);
 app.use('/api/payment-settings', paymentSettingsRoutes);
 app.use('/api/events', eventRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Tuyến đường kiểm tra máy chủ
 app.get('/', (req, res) => {

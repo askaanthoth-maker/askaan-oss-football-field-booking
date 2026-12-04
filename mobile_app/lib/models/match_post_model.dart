@@ -27,6 +27,13 @@ class MatchPostModel {
   final String? authorAvatar;
   final String? pitchAvatar;
   final String? createdAt;
+  // ST-41: Số lượng tuyển, điểm uy tín, cọc tiền & danh sách tham gia (nullable an toàn khi Hot Reload)
+  final int? slotsNeeded;
+  final int? slotsFilled;
+  final double? depositAmount;
+  final String? depositInfo;
+  final int? authorReputation;
+  final List<Map<String, dynamic>>? participants;
 
   MatchPostModel({
     required this.id,
@@ -57,9 +64,39 @@ class MatchPostModel {
     this.authorAvatar,
     this.pitchAvatar,
     this.createdAt,
+    this.slotsNeeded,
+    this.slotsFilled,
+    this.depositAmount,
+    this.depositInfo,
+    this.authorReputation,
+    this.participants,
   });
 
+  static String _parseLocalDate(dynamic raw) {
+    if (raw == null) return '';
+    final s = raw.toString().trim();
+    if (s.isEmpty) return '';
+    if (s.contains('T')) {
+      final dt = DateTime.tryParse(s);
+      if (dt != null) {
+        final local = dt.toLocal();
+        final y = local.year.toString().padLeft(4, '0');
+        final m = local.month.toString().padLeft(2, '0');
+        final d = local.day.toString().padLeft(2, '0');
+        return '$y-$m-$d';
+      }
+    }
+    return s.split('T').first.trim();
+  }
+
   factory MatchPostModel.fromJson(Map<String, dynamic> json) {
+    List<Map<String, dynamic>>? parsedParts;
+    if (json['participants'] is List) {
+      parsedParts = (json['participants'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
     return MatchPostModel(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       customerId: json['customer_id'] is int ? json['customer_id'] : int.tryParse(json['customer_id']?.toString() ?? ''),
@@ -67,7 +104,7 @@ class MatchPostModel {
       pitchId: json['pitch_id'] is int ? json['pitch_id'] : int.tryParse(json['pitch_id']?.toString() ?? ''),
       postType: json['post_type']?.toString() ?? 'team_vs_team',
       title: json['title']?.toString() ?? 'Kèo đá giao hữu',
-      matchDate: json['match_date']?.toString().split('T').first.trim() ?? '',
+      matchDate: _parseLocalDate(json['match_date']),
       startTime: json['start_time']?.toString().trim() ?? '',
       endTime: json['end_time']?.toString().trim(),
       pitchName: json['pitch_name']?.toString() ?? json['linked_pitch_name']?.toString() ?? 'Sân bóng',
@@ -89,6 +126,12 @@ class MatchPostModel {
       authorAvatar: json['author_avatar']?.toString(),
       pitchAvatar: json['pitch_avatar']?.toString(),
       createdAt: json['created_at']?.toString(),
+      slotsNeeded: int.tryParse((json['slots_needed'] ?? 1).toString()) ?? 1,
+      slotsFilled: int.tryParse((json['slots_filled'] ?? 0).toString()) ?? 0,
+      depositAmount: double.tryParse((json['deposit_amount'] ?? 0).toString()) ?? 0.0,
+      depositInfo: json['deposit_info']?.toString(),
+      authorReputation: int.tryParse((json['author_reputation'] ?? 100).toString()) ?? 100,
+      participants: parsedParts,
     );
   }
 
@@ -96,6 +139,11 @@ class MatchPostModel {
   bool get isMatched => status == 'matched';
   bool get isExpired => status == 'expired';
   bool get isTeamVsTeam => postType == 'team_vs_team';
+  int get safeSlotsNeeded => (slotsNeeded ?? 1) < 1 ? 1 : (slotsNeeded ?? 1);
+  int get safeSlotsFilled => slotsFilled ?? 0;
+  double get safeDepositAmount => depositAmount ?? 0.0;
+  int get safeAuthorReputation => authorReputation ?? 100;
+  List<Map<String, dynamic>> get safeParticipants => participants ?? const [];
 
   String get priceShareLabel {
     switch (priceShareType.trim().toLowerCase()) {

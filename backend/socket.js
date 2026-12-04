@@ -329,8 +329,15 @@ module.exports = {
   broadcastCustomerMembershipUpdated,
   broadcastMembershipTiersUpdated,
   broadcastEventsUpdated,
-  broadcastOperatingHoursUpdated
+  broadcastOperatingHoursUpdated,
+  broadcastNotificationCreated
 };
+
+function broadcastNotificationCreated(notification) {
+  if (!io || !notification) return;
+  io.emit('notification:new', notification);
+  console.log(`🔔 [BROADCAST] notification:new -> ${notification.recipient_type} (${notification.phone_number || 'all_staff'}): ${notification.title}`);
+}
 
 function broadcastOperatingHoursUpdated(payload = {}) {
   if (!io) return;

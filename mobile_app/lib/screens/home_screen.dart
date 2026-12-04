@@ -12,6 +12,7 @@ import '../models/pitch_model.dart';
 import 'login_screen.dart';
 import 'pitch_detail_screen.dart';
 import 'booking_screen.dart';
+import 'notifications_screen.dart';
 import '../widgets/app_image.dart';
 import '../widgets/swiss_app_bar.dart';
 import '../widgets/swiss_button.dart';
@@ -27,6 +28,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _selectedFilter = 'all'; // 'all', '5', '7'
   List<Map<String, dynamic>> _events = [];
+  int _unreadNotifications = 0;
 
   @override
   void initState() {
@@ -34,11 +36,44 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPitches();
       _fetchEvents();
+      _fetchUnreadNotifications();
     });
     SocketService().initSocket();
     SocketService().on('events:updated', (_) {
       if (mounted) _fetchEvents();
     });
+    SocketService().on('notification:new', (payload) {
+      if (!mounted || payload is! Map) return;
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (!auth.isAuthenticated) return;
+      final role = (auth.user?.role ?? 'customer').toLowerCase();
+      final isStaff = role == 'admin' || role == 'staff';
+      final recipient = payload['recipient_type']?.toString();
+      final phone = payload['phone_number']?.toString().trim() ?? '';
+      final myPhone = auth.user?.phone?.trim() ?? '';
+      final matched = isStaff
+          ? recipient == 'admin_staff'
+          : (recipient == 'customer' && myPhone.isNotEmpty && phone == myPhone);
+      if (matched) {
+        setState(() => _unreadNotifications += 1);
+      }
+    });
+  }
+
+  Future<void> _fetchUnreadNotifications() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (!auth.isAuthenticated) return;
+    try {
+      final res = await ApiClient().dio.get(
+        ApiEndpoints.notifications,
+        queryParameters: {'limit': 1},
+      );
+      if (mounted && res.data is Map && res.data['success'] == true) {
+        setState(() {
+          _unreadNotifications = int.tryParse((res.data['unread_count'] ?? 0).toString()) ?? 0;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchEvents() async {
@@ -170,13 +205,44 @@ class _HomeScreenState extends State<HomeScreen> {
             : 'UNILAND SPORT PARK • HỆ THỐNG ĐẶT SÂN TIÊU CHUẨN',
         showLiveIndicator: true,
         actions: [
-          if (authProvider.isAuthenticated)
+          if (authProvider.isAuthenticated) ...[
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.notifications_outlined, color: AppColors.pitchBlack, size: 22),
+                  tooltip: 'Thông báo',
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                    );
+                    if (mounted) _fetchUnreadNotifications();
+                  },
+                ),
+                if (_unreadNotifications > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _unreadNotifications > 9 ? '9+' : '$_unreadNotifications',
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             IconButton(
               icon: const Icon(Icons.logout, color: AppColors.danger, size: 20),
               tooltip: 'Đăng xuất',
               onPressed: _handleLogout,
-            )
-          else
+            ),
+          ] else
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: SwissButton(

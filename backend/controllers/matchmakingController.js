@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { broadcastMatchmakingCreated, broadcastMatchmakingUpdated } = require('../socket');
+const { createNotification } = require('../services/notificationService');
 
 // Helper trích xuất tọa độ latitude, longitude từ URL Google Maps hoặc chuỗi nhập
 function extractCoordinates(url, lat, lng) {
@@ -52,8 +53,10 @@ async function getMatchPosts(req, res) {
     let query = `
       SELECT 
         mp.*,
+        DATE_FORMAT(mp.match_date, '%Y-%m-%d') AS match_date,
         c.full_name AS author_name,
         c.avatar_url AS author_avatar,
+        COALESCE(c.reputation_score, 100) AS author_reputation,
         p.name AS linked_pitch_name,
         p.avatar_url AS pitch_avatar,
         b.status AS booking_status
@@ -126,6 +129,33 @@ async function getMatchPosts(req, res) {
 
     const [rows] = await pool.query(query, params);
 
+    if (rows.length > 0) {
+      const postIds = rows.map(r => r.id);
+      const [partRows] = await pool.query(
+        `SELECT mp.id, mp.post_id, mp.customer_id, mp.participant_name, mp.participant_phone,
+                mp.note, mp.deposit_status, mp.status, mp.reputation_delta, mp.created_at,
+                COALESCE(c.reputation_score, 100) AS reputation_score
+         FROM match_participants mp
+         LEFT JOIN customers c ON c.id = mp.customer_id
+         WHERE mp.post_id IN (?) AND mp.status != 'cancelled'
+         ORDER BY mp.id ASC`,
+        [postIds]
+      );
+      const partMap = new Map();
+      for (const p of partRows) {
+        if (!partMap.has(p.post_id)) partMap.set(p.post_id, []);
+        partMap.get(p.post_id).push(p);
+      }
+      for (const r of rows) {
+        const list = partMap.get(r.id) || [];
+        r.participants = list;
+        r.slots_needed = Math.max(1, Number(r.slots_needed || 1));
+        r.slots_filled = list.filter(p => p.status === 'joined' || p.status === 'completed').length;
+        r.deposit_amount = Number(r.deposit_amount || 0);
+        r.author_reputation = Number(r.author_reputation ?? 100);
+      }
+    }
+
     return res.status(200).json({
       success: true,
       count: rows.length,
@@ -189,7 +219,10 @@ async function createMatchPost(req, res) {
       contact_phone,
       zalo_link,
       facebook_link,
-      description
+      description,
+      slots_needed,
+      deposit_amount,
+      deposit_info
     } = req.body;
 
     // Nếu người dùng chọn từ đơn đặt sân đã có
@@ -251,6 +284,11 @@ async function createMatchPost(req, res) {
     const finalPitchName = pitch_name ? pitch_name.trim() : `${selectedPitchType} (Khu vực tự do)`;
     const type = post_type === 'need_players' ? 'need_players' : 'team_vs_team';
     const finalTitle = title ? title.trim() : (type === 'team_vs_team' ? `Tìm đối giao lưu - ${selectedPitchType}` : `Tuyển thành viên đá ghép - ${selectedPitchType}`);
+    const finalSlotsNeeded = type === 'need_players'
+      ? Math.min(22, Math.max(1, parseInt(slots_needed, 10) || 1))
+      : 1;
+    const finalDepositAmount = Math.max(0, Math.round(Number(deposit_amount) || 0));
+    const finalDepositInfo = deposit_info && String(deposit_info).trim() ? String(deposit_info).trim().slice(0, 255) : null;
 
     const [insertResult] = await pool.query(
       `INSERT INTO match_posts (
@@ -259,8 +297,8 @@ async function createMatchPost(req, res) {
         google_maps_url, latitude, longitude,
         price_share_type, skill_level, positions_needed,
         contact_name, contact_phone, zalo_link, facebook_link,
-        description, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
+        description, slots_needed, deposit_amount, deposit_info, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
       [
         customerId,
         booking_id || null,
@@ -283,7 +321,10 @@ async function createMatchPost(req, res) {
         contact_phone.trim(),
         zalo_link && zalo_link.trim() ? zalo_link.trim() : contact_phone.trim(),
         null, // facebook_link loại bỏ hoàn toàn
-        description ? description.trim() : null
+        description ? description.trim() : null,
+        finalSlotsNeeded,
+        finalDepositAmount,
+        finalDepositInfo
       ]
     );
 
@@ -293,8 +334,10 @@ async function createMatchPost(req, res) {
     const [createdRows] = await pool.query(
       `SELECT 
         mp.*,
+        DATE_FORMAT(mp.match_date, '%Y-%m-%d') AS match_date,
         c.full_name AS author_name,
         c.avatar_url AS author_avatar,
+        COALESCE(c.reputation_score, 100) AS author_reputation,
         p.name AS linked_pitch_name,
         p.avatar_url AS pitch_avatar
        FROM match_posts mp
@@ -305,6 +348,13 @@ async function createMatchPost(req, res) {
     );
 
     const createdPost = createdRows[0];
+    if (createdPost) {
+      createdPost.participants = [];
+      createdPost.slots_needed = Math.max(1, Number(createdPost.slots_needed || 1));
+      createdPost.slots_filled = 0;
+      createdPost.deposit_amount = Number(createdPost.deposit_amount || 0);
+      createdPost.author_reputation = Number(createdPost.author_reputation ?? 100);
+    }
 
     // Phát broadcast WebSocket thời gian thực
     try {
@@ -431,10 +481,413 @@ async function deleteMatchPost(req, res) {
   }
 }
 
+// Helper điều chỉnh điểm uy tín khách hàng (0..100)
+async function adjustCustomerReputation(customerId, delta, connection = pool) {
+  if (!customerId || !delta) return null;
+  await connection.query(
+    `UPDATE customers
+     SET reputation_score = LEAST(100, GREATEST(0, COALESCE(reputation_score, 100) + ?))
+     WHERE id = ?`,
+    [delta, customerId]
+  );
+  const [rows] = await connection.query('SELECT COALESCE(reputation_score, 100) AS reputation_score FROM customers WHERE id = ?', [customerId]);
+  return rows.length > 0 ? Number(rows[0].reputation_score) : null;
+}
+
+function isPostOwnerOrStaff(post, user) {
+  if (!user) return { isOwner: false, isStaff: false };
+  const isOwner = Boolean(
+    (post.customer_id && Number(post.customer_id) === Number(user.id)) ||
+    (user.phone && post.contact_phone && String(user.phone).trim() === String(post.contact_phone).trim())
+  );
+  const isStaff = Boolean(user.role === 'admin' || user.role === 'staff');
+  return { isOwner, isStaff };
+}
+
+// 5. Chủ bài / Admin tăng giảm số lượng cần tuyển (ST-41)
+async function updateMatchSlots(req, res) {
+  try {
+    const { id } = req.params;
+    const { slots_needed } = req.body || {};
+    const targetSlots = parseInt(slots_needed, 10);
+    if (!Number.isInteger(targetSlots) || targetSlots < 1 || targetSlots > 22) {
+      return res.status(400).json({ success: false, message: 'Số lượng cần tuyển phải từ 1 đến 22.' });
+    }
+
+    const [rows] = await pool.query('SELECT * FROM match_posts WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng.' });
+    const post = rows[0];
+
+    const { isOwner, isStaff } = isPostOwnerOrStaff(post, req.user);
+    if (!isOwner && !isStaff) {
+      return res.status(403).json({ success: false, message: 'Chỉ chủ bài đăng hoặc quản trị viên mới được chỉnh số lượng.' });
+    }
+
+    const [cntRows] = await pool.query(
+      "SELECT COUNT(*) AS filled FROM match_participants WHERE post_id = ? AND status IN ('joined', 'completed')",
+      [id]
+    );
+    const filled = Number(cntRows[0]?.filled || 0);
+    if (targetSlots < filled) {
+      return res.status(400).json({
+        success: false,
+        message: `Hiện đã có ${filled} người tham gia, không thể giảm số lượng thấp hơn ${filled}.`
+      });
+    }
+
+    let nextStatus = post.status;
+    if (post.status === 'matched' && targetSlots > filled) nextStatus = 'open';
+    else if (post.status === 'open' && targetSlots <= filled) nextStatus = 'matched';
+
+    await pool.query('UPDATE match_posts SET slots_needed = ?, status = ? WHERE id = ?', [targetSlots, nextStatus, id]);
+    try { broadcastMatchmakingUpdated({ id: Number(id), slots_needed: targetSlots, status: nextStatus }); } catch (_) {}
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã cập nhật số lượng cần tuyển thành ${targetSlots} (hiện có ${filled}/${targetSlots}).`,
+      data: { id: Number(id), slots_needed: targetSlots, slots_filled: filled, status: nextStatus }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi cập nhật số lượng: ' + err.message });
+  }
+}
+
+// 6. Khách hàng tham gia kèo / xin slot tuyển quân (lưu vào match_participants — ST-41)
+async function joinMatchPost(req, res) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const { id } = req.params;
+    const customerId = req.user?.id;
+    if (!customerId || req.user?.role !== 'customer') {
+      await conn.rollback();
+      return res.status(403).json({ success: false, message: 'Vui lòng đăng nhập tài khoản Khách hàng để tham gia kèo.' });
+    }
+
+    const [postRows] = await conn.query('SELECT * FROM match_posts WHERE id = ? FOR UPDATE', [id]);
+    if (postRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng ghép trận.' });
+    }
+    const post = postRows[0];
+
+    if (post.status !== 'open') {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Kèo này đã đủ người hoặc đã đóng.' });
+    }
+
+    const { isOwner } = isPostOwnerOrStaff(post, req.user);
+    if (isOwner) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Bạn là chủ bài đăng này nên không cần bấm tham gia.' });
+    }
+
+    const [custRows] = await conn.query(
+      'SELECT id, full_name, phone, COALESCE(reputation_score, 100) AS reputation_score FROM customers WHERE id = ?',
+      [customerId]
+    );
+    if (custRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản khách hàng.' });
+    }
+    const cust = custRows[0];
+    const slotsNeeded = Math.max(1, Number(post.slots_needed || 1));
+
+    const [activeParts] = await conn.query(
+      "SELECT id, customer_id FROM match_participants WHERE post_id = ? AND status IN ('joined', 'completed')",
+      [id]
+    );
+    if (activeParts.some(p => Number(p.customer_id) === Number(customerId))) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Bạn đã tham gia bài đăng này rồi!' });
+    }
+    if (activeParts.length >= slotsNeeded) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Bài đăng này đã đủ số lượng người tham gia!' });
+    }
+
+    const participantName = String(req.body?.participant_name || cust.full_name || 'Thành viên').trim();
+    const participantPhone = String(req.body?.participant_phone || cust.phone || '').trim();
+    const note = req.body?.note ? String(req.body.note).trim().slice(0, 255) : null;
+    const depositStatus = Number(post.deposit_amount || 0) > 0 ? 'pending' : 'none';
+
+    // Nếu trước đây từng hủy bài này -> cho phép tham gia lại (UPDATE thay vì lỗi UNIQUE)
+    const [prevRows] = await conn.query(
+      'SELECT id FROM match_participants WHERE post_id = ? AND customer_id = ?',
+      [id, customerId]
+    );
+    let participantId;
+    if (prevRows.length > 0) {
+      participantId = prevRows[0].id;
+      await conn.query(
+        `UPDATE match_participants
+         SET participant_name = ?, participant_phone = ?, note = ?, deposit_status = ?, status = 'joined', reputation_delta = 0
+         WHERE id = ?`,
+        [participantName, participantPhone, note, depositStatus, participantId]
+      );
+    } else {
+      const [ins] = await conn.query(
+        `INSERT INTO match_participants (post_id, customer_id, participant_name, participant_phone, note, deposit_status, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'joined')`,
+        [id, customerId, participantName, participantPhone, note, depositStatus]
+      );
+      participantId = ins.insertId;
+    }
+
+    const newFilled = activeParts.length + 1;
+    const nextPostStatus = newFilled >= slotsNeeded ? 'matched' : 'open';
+    if (nextPostStatus !== post.status) {
+      await conn.query('UPDATE match_posts SET status = ? WHERE id = ?', [nextPostStatus, id]);
+    }
+
+    await conn.commit();
+    try { broadcastMatchmakingUpdated({ id: Number(id), slots_filled: newFilled, status: nextPostStatus }); } catch (_) {}
+
+    if (post.contact_phone) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: post.contact_phone,
+        title: `⚽ Có người tham gia kèo #${id}`,
+        message: `${participantName} (${participantPhone}) vừa tham gia "${post.title || post.pitch_name}" (${newFilled}/${slotsNeeded}).`,
+        type: 'match_join',
+        referenceId: Number(id)
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: Number(post.deposit_amount || 0) > 0
+        ? `Tham gia thành công (${newFilled}/${slotsNeeded})! Vui lòng chuyển cọc ${Number(post.deposit_amount).toLocaleString('vi-VN')}đ và bấm "Đã chuyển cọc".`
+        : `Tham gia thành công (${newFilled}/${slotsNeeded})! Thông tin của bạn đã được lưu vào bài đăng.`,
+      data: { participant_id: participantId, slots_filled: newFilled, slots_needed: slotsNeeded, status: nextPostStatus }
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch (_) {}
+    return res.status(500).json({ success: false, message: 'Lỗi khi tham gia kèo: ' + err.message });
+  } finally {
+    conn.release();
+  }
+}
+
+// 7. Người tham gia hủy / rời kèo (tự trừ điểm uy tín: Tuyển quân -5đ, Tìm đối -15đ — ST-41)
+async function leaveMatchPost(req, res) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const { id } = req.params;
+    const customerId = req.user?.id;
+
+    const [postRows] = await conn.query('SELECT * FROM match_posts WHERE id = ? FOR UPDATE', [id]);
+    if (postRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng.' });
+    }
+    const post = postRows[0];
+
+    const [partRows] = await conn.query(
+      "SELECT * FROM match_participants WHERE post_id = ? AND customer_id = ? AND status = 'joined' FOR UPDATE",
+      [id, customerId]
+    );
+    if (partRows.length === 0) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Bạn không nằm trong danh sách đang tham gia bài này.' });
+    }
+
+    const penalty = post.post_type === 'need_players' ? -5 : -15;
+    await conn.query(
+      "UPDATE match_participants SET status = 'cancelled', reputation_delta = ? WHERE id = ?",
+      [penalty, partRows[0].id]
+    );
+    const newRep = await adjustCustomerReputation(customerId, penalty, conn);
+
+    // Mở lại kèo nếu đang ở trạng thái matched
+    const [cntRows] = await conn.query(
+      "SELECT COUNT(*) AS filled FROM match_participants WHERE post_id = ? AND status IN ('joined', 'completed')",
+      [id]
+    );
+    const filled = Number(cntRows[0]?.filled || 0);
+    const nextStatus = (post.status === 'matched' && filled < Number(post.slots_needed || 1)) ? 'open' : post.status;
+    if (nextStatus !== post.status) {
+      await conn.query('UPDATE match_posts SET status = ? WHERE id = ?', [nextStatus, id]);
+    }
+
+    await conn.commit();
+    try { broadcastMatchmakingUpdated({ id: Number(id), slots_filled: filled, status: nextStatus }); } catch (_) {}
+
+    if (post.contact_phone) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: post.contact_phone,
+        title: `⚠️ Có thành viên rút khỏi kèo #${id}`,
+        message: `${partRows[0].participant_name} đã hủy tham gia "${post.title || post.pitch_name}" (còn ${filled}/${post.slots_needed || 1}).`,
+        type: 'match_leave',
+        referenceId: Number(id)
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Bạn đã hủy tham gia kèo. Điểm uy tín bị trừ ${Math.abs(penalty)} điểm (còn ${newRep ?? 100}/100).`,
+      data: { reputation_delta: penalty, reputation_score: newRep, slots_filled: filled, status: nextStatus }
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch (_) {}
+    return res.status(500).json({ success: false, message: 'Lỗi khi hủy tham gia: ' + err.message });
+  } finally {
+    conn.release();
+  }
+}
+
+// 8. Cập nhật trạng thái cọc tiền (Người tham gia báo 'submitted' | Chủ bài/Admin xác nhận 'confirmed' — ST-41)
+async function updateParticipantDeposit(req, res) {
+  try {
+    const { id, participantId } = req.params;
+    const { deposit_status } = req.body || {};
+    if (!['submitted', 'confirmed', 'pending'].includes(deposit_status)) {
+      return res.status(400).json({ success: false, message: 'Trạng thái cọc không hợp lệ.' });
+    }
+
+    const [postRows] = await pool.query('SELECT * FROM match_posts WHERE id = ?', [id]);
+    if (postRows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng.' });
+    const post = postRows[0];
+
+    const [partRows] = await pool.query('SELECT * FROM match_participants WHERE id = ? AND post_id = ?', [participantId, id]);
+    if (partRows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy người tham gia.' });
+    const part = partRows[0];
+
+    const { isOwner, isStaff } = isPostOwnerOrStaff(post, req.user);
+    const isSelf = req.user && Number(req.user.id) === Number(part.customer_id);
+
+    if (deposit_status === 'submitted' && !isSelf && !isOwner && !isStaff) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền báo đã chuyển cọc cho người này.' });
+    }
+    if ((deposit_status === 'confirmed' || deposit_status === 'pending') && !isOwner && !isStaff) {
+      return res.status(403).json({ success: false, message: 'Chỉ chủ bài đăng hoặc quản trị viên mới được xác nhận đã nhận cọc.' });
+    }
+
+    await pool.query('UPDATE match_participants SET deposit_status = ? WHERE id = ?', [deposit_status, participantId]);
+    try { broadcastMatchmakingUpdated({ id: Number(id), participant_id: Number(participantId), deposit_status }); } catch (_) {}
+
+    if (deposit_status === 'submitted' && post.contact_phone) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: post.contact_phone,
+        title: `💰 Đã báo chuyển cọc kèo #${id}`,
+        message: `${part.participant_name} (${part.participant_phone}) báo đã chuyển tiền cọc ${Number(post.deposit_amount || 0).toLocaleString('vi-VN')}đ cho "${post.title || post.pitch_name}". Vui lòng kiểm tra và xác nhận.`,
+        type: 'match_deposit',
+        referenceId: Number(id)
+      });
+    } else if (deposit_status === 'confirmed' && part.participant_phone) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: part.participant_phone,
+        title: `✅ Chủ kèo đã xác nhận cọc #${id}`,
+        message: `Chủ kèo "${post.title || post.pitch_name}" đã xác nhận nhận đủ tiền cọc của bạn.`,
+        type: 'match_deposit',
+        referenceId: Number(id)
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: deposit_status === 'confirmed'
+        ? `Đã xác nhận nhận tiền cọc từ ${part.participant_name}!`
+        : deposit_status === 'submitted'
+          ? 'Đã gửi thông báo chuyển cọc! Chờ chủ bài xác nhận.'
+          : 'Đã cập nhật trạng thái cọc.'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi cập nhật trạng thái cọc: ' + err.message });
+  }
+}
+
+// 9. Chủ bài / Admin đánh dấu Hoàn thành (+2 uy tín) hoặc Bùng kèo no_show (-10đ tuyển quân / -25đ tìm đối — ST-41)
+async function updateParticipantStatus(req, res) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const { id, participantId } = req.params;
+    const { status } = req.body || {};
+    if (!['completed', 'no_show'].includes(status)) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Trạng thái chỉ hỗ trợ completed hoặc no_show.' });
+    }
+
+    const [postRows] = await conn.query('SELECT * FROM match_posts WHERE id = ? FOR UPDATE', [id]);
+    if (postRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng.' });
+    }
+    const post = postRows[0];
+    const { isOwner, isStaff } = isPostOwnerOrStaff(post, req.user);
+    if (!isOwner && !isStaff) {
+      await conn.rollback();
+      return res.status(403).json({ success: false, message: 'Chỉ chủ bài đăng hoặc quản trị viên mới được đánh giá người tham gia.' });
+    }
+
+    const [partRows] = await conn.query(
+      'SELECT * FROM match_participants WHERE id = ? AND post_id = ? FOR UPDATE',
+      [participantId, id]
+    );
+    if (partRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người tham gia.' });
+    }
+    const part = partRows[0];
+    if (part.status !== 'joined') {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Người tham gia này đã được xử lý trước đó.' });
+    }
+
+    let delta = 0;
+    if (status === 'completed') delta = 2;
+    else if (status === 'no_show') delta = post.post_type === 'need_players' ? -10 : -25;
+
+    await conn.query('UPDATE match_participants SET status = ?, reputation_delta = ? WHERE id = ?', [status, delta, participantId]);
+    const newRep = await adjustCustomerReputation(part.customer_id, delta, conn);
+
+    await conn.commit();
+    try { broadcastMatchmakingUpdated({ id: Number(id), participant_id: Number(participantId), status }); } catch (_) {}
+
+    if (part.participant_phone) {
+      createNotification({
+        recipientType: 'customer',
+        phoneNumber: part.participant_phone,
+        title: status === 'completed'
+          ? `⭐ Cộng +2 điểm uy tín (Kèo #${id})`
+          : `⚠️ Bị trừ ${Math.abs(delta)} điểm uy tín (Kèo #${id})`,
+        message: status === 'completed'
+          ? `Bạn được xác nhận hoàn thành trận "${post.title || post.pitch_name}". Điểm uy tín hiện tại: ${newRep ?? 100}/100.`
+          : `Bạn bị báo bùng kèo "${post.title || post.pitch_name}" (${delta} điểm). Điểm uy tín hiện tại: ${newRep ?? 100}/100.`,
+        type: 'reputation_changed',
+        referenceId: Number(id)
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: status === 'completed'
+        ? `Đã xác nhận ${part.participant_name} hoàn thành trận (+2 điểm uy tín → ${newRep}/100).`
+        : `Đã báo ${part.participant_name} bùng kèo (${delta} điểm uy tín → ${newRep}/100).`,
+      data: { reputation_delta: delta, reputation_score: newRep }
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch (_) {}
+    return res.status(500).json({ success: false, message: 'Lỗi cập nhật trạng thái người tham gia: ' + err.message });
+  } finally {
+    conn.release();
+  }
+}
+
 module.exports = {
   getMatchPosts,
   createMatchPost,
   closeMatchPost,
-  deleteMatchPost
+  deleteMatchPost,
+  updateMatchSlots,
+  joinMatchPost,
+  leaveMatchPost,
+  updateParticipantDeposit,
+  updateParticipantStatus
 };
 

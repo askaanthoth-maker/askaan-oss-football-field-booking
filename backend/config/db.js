@@ -96,6 +96,30 @@ async function checkConnection() {
     try {
       await connection.query('ALTER TABLE match_posts ADD COLUMN longitude DECIMAL(11, 8) DEFAULT NULL AFTER latitude');
     } catch (e) {}
+    // Nâng cấp Sàn Ghép Trận Minh Bạch: số lượng tuyển, cọc tiền & bảng người tham gia (ST-41)
+    try { await connection.query('ALTER TABLE match_posts ADD COLUMN slots_needed INT(11) NOT NULL DEFAULT 1'); } catch (e) {}
+    try { await connection.query('ALTER TABLE match_posts ADD COLUMN deposit_amount DECIMAL(12, 0) NOT NULL DEFAULT 0'); } catch (e) {}
+    try { await connection.query('ALTER TABLE match_posts ADD COLUMN deposit_info VARCHAR(255) DEFAULT NULL'); } catch (e) {}
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS match_participants (
+        id INT(11) NOT NULL AUTO_INCREMENT,
+        post_id INT(11) NOT NULL,
+        customer_id INT(11) NOT NULL,
+        participant_name VARCHAR(100) NOT NULL,
+        participant_phone VARCHAR(20) NOT NULL,
+        note VARCHAR(255) DEFAULT NULL,
+        deposit_status ENUM('none', 'pending', 'submitted', 'confirmed') NOT NULL DEFAULT 'none',
+        status ENUM('joined', 'cancelled', 'no_show', 'completed') NOT NULL DEFAULT 'joined',
+        reputation_delta INT(11) NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_match_post_customer (post_id, customer_id),
+        KEY idx_mp_post_status (post_id, status),
+        CONSTRAINT fk_mp_post FOREIGN KEY (post_id) REFERENCES match_posts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
 
     // Khởi tạo bảng payment_settings cho cấu hình mã QR và thanh toán
     await connection.query(`
@@ -129,6 +153,9 @@ async function checkConnection() {
     } catch (e) {}
     try {
       await connection.query('ALTER TABLE customers ADD COLUMN tier_expires_at DATETIME DEFAULT NULL AFTER tier_started_at');
+    } catch (e) {}
+    try {
+      await connection.query('ALTER TABLE customers ADD COLUMN reputation_score INT(11) NOT NULL DEFAULT 100 AFTER tier_expires_at');
     } catch (e) {}
 
     // Khởi tạo bảng quy tắc Hội viên 4 bậc (membership_tiers) cho phép Admin tự cấu hình
@@ -238,6 +265,9 @@ async function checkConnection() {
         KEY idx_notif_ref (reference_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    try {
+      await connection.query('ALTER TABLE notifications ADD INDEX idx_notif_recipient_read (recipient_type, is_read, created_at)');
+    } catch (e) {}
 
     // Khởi tạo bảng events cho Thông báo sự kiện từ Admin lên Web & Mobile App (ST-38)
     await connection.query(`

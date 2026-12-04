@@ -5,7 +5,12 @@ const {
   getMatchPosts,
   createMatchPost,
   closeMatchPost,
-  deleteMatchPost
+  deleteMatchPost,
+  updateMatchSlots,
+  joinMatchPost,
+  leaveMatchPost,
+  updateParticipantDeposit,
+  updateParticipantStatus
 } = require('../controllers/matchmakingController');
 const { verifyToken } = require('../middlewares/authMiddleware');
 
@@ -35,6 +40,11 @@ router.get('/', optionalToken, getMatchPosts);
 // Tuyến đường yêu cầu đăng nhập
 router.post('/', verifyToken, createMatchPost);
 router.patch('/:id/close', verifyToken, closeMatchPost);
+router.patch('/:id/slots', verifyToken, updateMatchSlots);
+router.post('/:id/join', verifyToken, joinMatchPost);
+router.post('/:id/leave', verifyToken, leaveMatchPost);
+router.patch('/:id/participants/:participantId/deposit', verifyToken, updateParticipantDeposit);
+router.patch('/:id/participants/:participantId/status', verifyToken, updateParticipantStatus);
 router.delete('/:id', verifyToken, deleteMatchPost);
 
 module.exports = router;

@@ -29,16 +29,26 @@ class ApiEndpoints {
   static const String orderService = '/services/order';
   static String bookingServices(int bookingId) => '/services/order/$bookingId';
 
-  // Sàn ghép trận & Tìm bạn đá bóng (Phase 17)
+  // Sàn ghép trận & Tìm bạn đá bóng (Phase 17 + ST-41)
   static const String matchmaking = '/matchmaking';
   static String closeMatchmaking(int id) => '/matchmaking/$id/close';
   static String deleteMatchmaking(int id) => '/matchmaking/$id';
+  static String updateMatchSlots(int id) => '/matchmaking/$id/slots';
+  static String joinMatchmaking(int id) => '/matchmaking/$id/join';
+  static String leaveMatchmaking(int id) => '/matchmaking/$id/leave';
+  static String updateParticipantDeposit(int postId, int participantId) => '/matchmaking/$postId/participants/$participantId/deposit';
+  static String updateParticipantStatus(int postId, int participantId) => '/matchmaking/$postId/participants/$participantId/status';
 
   // Cấu hình thanh toán & Mã QR (Phase 21B)
   static const String paymentSettings = '/payment-settings';
 
   // Thông báo sự kiện từ Admin (ST-38)
   static const String events = '/events';
+
+  // Trung tâm Thông báo theo vai trò (ST-42)
+  static const String notifications = '/notifications';
+  static String notificationRead(int id) => '/notifications/$id/read';
+  static const String notificationsReadAll = '/notifications/read-all';
 
   // Tuyến đường Quản trị viên & Chủ sân (Admin Mobile Dashboard)
   static const String allBookings = '/bookings';

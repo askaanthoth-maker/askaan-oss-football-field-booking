@@ -3,7 +3,7 @@
 > **Tên dự án:** Hệ Thống Quản Lý & Đặt Sân Bóng Đá Đa Nền Tảng (`football-field-booking`)  
 > **Loại dự án:** Full-Stack Multi-Platform Software (Node.js/Express + MySQL + Socket.io, React/Vite Web SPA, Flutter Mobile App)  
 > **Ngày cập nhật gần nhất:** 2026-12-04  
-> **KB Version:** `1.39` (UPDATE SCAN)
+> **KB Version:** `1.40` (UPDATE SCAN)
 
 ---
 
@@ -48,7 +48,10 @@ Thư mục `project-knowledge/` là **Single-Source-of-Truth** (nguồn sự th�
 
 ---
 
-## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.39)
+## 5. Thay Đổi Trong Bản Cập Nhật Này (Changes in v1.40)
+- **2026-12-04 (v1.40 — UPDATE SCAN):**
+  - Bổ sung `TASK-128` (`ST-41` Full-Stack `NEEDS_VERIFICATION`): nâng cấp **Sàn Ghép Trận Minh Bạch** (số lượng tuyển quân tăng/giảm, bảng `match_participants` lưu thông tin tham gia, Điểm Uy Tín `100`, Cọc tiền tham gia & xác nhận cọc trên Backend, Web & Mobile App).
+  - Tổng Backlog: **128** (`100 COMPLETED`, `26 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
 - **2026-12-04 (v1.39 — UPDATE SCAN):**
   - Bổ sung `TASK-127` (`ST-40` Web UI `COMPLETED`): nâng cấp đồng bộ toàn bộ Biểu Mẫu (Modal) trên Web với lớp phủ tối + `backdrop-filter: blur(6px)`, đổ bóng 3 lớp tách nền và bố cục 2 cột rộng (`920px`) không thanh kéo.
   - Tổng Backlog: **127** (`100 COMPLETED`, `25 NEEDS_VERIFICATION`, `2 PLANNED`, `0 CONFLICTED`).
