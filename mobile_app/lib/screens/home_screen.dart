@@ -135,6 +135,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _handleQuickBook(PitchModel pitch) async {
+    final pitchProvider = Provider.of<PitchProvider>(context, listen: false);
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+    if (pitchProvider.isOfflineMode || authProvider.isOfflineSession) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đang ngoại tuyến — cần kết nối mạng để đặt sân. Bạn vẫn có thể mở vé QR trong mục Vé của tôi.'),
+          backgroundColor: Color(0xFFB45309),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (pitch.isMaintenance) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -144,8 +158,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
     if (!authProvider.isAuthenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -267,6 +279,43 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppColors.primary,
         child: Column(
           children: [
+            // ── 0. BANNER CẢNH BÁO CHẾ ĐỘ NGOẠI TUYẾN (OFFLINE MODE) ───────
+            if (pitchProvider.isOfflineMode || authProvider.isOfflineSession)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                color: const Color(0xFFFEF3C7),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_off_rounded, size: 16, color: Color(0xFFB45309)),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Đang ngoại tuyến — chỉ xem dữ liệu đã lưu & vé QR.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFB45309), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await authProvider.tryAutoLogin();
+                        _loadPitches();
+                        await _fetchEvents();
+                        await _fetchUnreadNotifications();
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Thử lại',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // ── 1. ATHLETIC STATS COUNTER MATRIX ───────────────────────────
             Container(
               decoration: const BoxDecoration(

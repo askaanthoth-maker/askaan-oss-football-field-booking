@@ -1311,7 +1311,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                       if (post.safeParticipants.isNotEmpty) ...[
                                         const SizedBox(height: 8),
                                         ...post.safeParticipants.map((pt) {
-                                          final isMe = currentUser != null && '${pt['customer_id']}' == '${currentUser.id}';
+                                          final isMe = currentUserId != null && '${pt['customer_id']}' == '$currentUserId';
                                           final ptId = int.tryParse('${pt['id']}') ?? 0;
                                           final ptRep = int.tryParse('${pt['reputation_score'] ?? 100}') ?? 100;
                                           final depStatus = '${pt['deposit_status'] ?? 'none'}';
@@ -1423,9 +1423,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                                 if (!isOwner && !post.isExpired) ...[
                                   const SizedBox(height: 8),
                                   Builder(builder: (_) {
-                                    final myJoined = currentUser != null &&
+                                    final myJoined = currentUserId != null &&
                                         post.safeParticipants.any((p) =>
-                                            '${p['customer_id']}' == '${currentUser.id}' && '${p['status']}' == 'joined');
+                                            '${p['customer_id']}' == '$currentUserId' && '${p['status']}' == 'joined');
                                     if (myJoined) {
                                       return SizedBox(
                                         width: double.infinity,

@@ -10,17 +10,22 @@ class AuthProvider with ChangeNotifier {
   UserModel? _user;
   String? _token;
   bool _isLoading = false;
+  bool _isOfflineSession = false;
   List<Map<String, dynamic>> _membershipTiers = [];
 
   UserModel? get user => _user;
   String? get token => _token;
   bool get isAuthenticated => _token != null && _user != null;
   bool get isLoading => _isLoading;
+  bool get isOfflineSession => _isOfflineSession;
   List<Map<String, dynamic>> get membershipTiers => _membershipTiers;
 
   final Dio _dio = ApiClient().dio;
+  static const String _tiersCacheKey = 'cached_membership_tiers';
 
   /// Tự động đăng nhập lại nếu đã có Token lưu trong máy
+  /// - Nếu server trả 401/403 (token hết hạn/không hợp lệ): đăng xuất thật.
+  /// - Nếu mất mạng / không kết nối được Backend: GIỮ NGUYÊN phiên offline để xem vé QR & thông tin đã lưu.
   Future<bool> tryAutoLogin() async {
     final prefs = await SharedPreferences.getInstance();
     final savedToken = prefs.getString('auth_token');
@@ -39,13 +44,32 @@ class AuthProvider with ChangeNotifier {
       final res = await _dio.get(ApiEndpoints.authProfile);
       if (res.data['success'] == true) {
         _user = UserModel.fromJson(res.data['data']);
+        _isOfflineSession = false;
         await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
         await fetchMembershipTiers();
         notifyListeners();
         return true;
       }
+    } on DioException catch (e) {
+      final statusCode = e.response?.statusCode;
+      if (statusCode == 401 || statusCode == 403) {
+        // Token hết hạn hoặc bị thu hồi -> đăng xuất thật
+        await logout();
+        return false;
+      }
+      // Lỗi mạng / không kết nối được Backend -> giữ phiên đăng nhập ngoại tuyến
+      _isOfflineSession = true;
+      await _loadMembershipTiersFromCache();
+      debugPrint('⚠️ [OFFLINE AUTH] Không kết nối được máy chủ, giữ nguyên phiên đăng nhập cục bộ.');
+      notifyListeners();
+      return true;
     } catch (e) {
-      // Nếu token hết hạn thì xóa phiên
+      // Lỗi đọc/parse cục bộ hoặc lỗi mạng không xác định -> giữ phiên nếu đã có user
+      if (_token != null && _user != null) {
+        _isOfflineSession = true;
+        notifyListeners();
+        return true;
+      }
       await logout();
     }
     return false;
@@ -73,6 +97,7 @@ class AuthProvider with ChangeNotifier {
         await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
 
         _isLoading = false;
+        _isOfflineSession = false;
         await fetchMembershipTiers();
         notifyListeners();
         return {'success': true, 'message': 'Đăng nhập thành công!'};
@@ -122,7 +147,7 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Tải bảng quy tắc 4 bậc hội viên động từ Backend (ST-22)
+  /// Tải bảng quy tắc 4 bậc hội viên động từ Backend (ST-22, có cache offline)
   Future<void> fetchMembershipTiers() async {
     try {
       final res = await _dio.get(ApiEndpoints.membershipTiers);
@@ -131,8 +156,31 @@ class AuthProvider with ChangeNotifier {
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_tiersCacheKey, jsonEncode(_membershipTiers));
+        } catch (_) {}
         _syncUserBenefitFromTiers();
         notifyListeners();
+      }
+    } catch (_) {
+      await _loadMembershipTiersFromCache();
+    }
+  }
+
+  Future<void> _loadMembershipTiersFromCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_tiersCacheKey);
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw);
+        if (list is List) {
+          _membershipTiers = list
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          _syncUserBenefitFromTiers();
+        }
       }
     } catch (_) {}
   }
@@ -179,6 +227,7 @@ class AuthProvider with ChangeNotifier {
       final res = await _dio.get(ApiEndpoints.authProfile);
       if (res.data['success'] == true && res.data['data'] != null) {
         _user = UserModel.fromJson(res.data['data']);
+        _isOfflineSession = false;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('auth_user', jsonEncode(_user!.toJson()));
         notifyListeners();
@@ -219,6 +268,7 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     _token = null;
     _user = null;
+    _isOfflineSession = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('auth_user');

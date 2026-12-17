@@ -133,6 +133,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> with WidgetsBinding
 
   // Xử lý yêu cầu hủy đơn đặt sân
   void _handleCancelBooking(BookingModel booking) async {
+    final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+    if (bookingProvider.isOfflineMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đang ngoại tuyến — cần kết nối mạng để hủy đơn đặt sân.'),
+          backgroundColor: Color(0xFFB45309),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -515,14 +527,29 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> with WidgetsBinding
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: const Color(0xFFFEF3C7),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.cloud_off_rounded, size: 16, color: Color(0xFFB45309)),
-                  SizedBox(width: 8),
-                  Expanded(
+                  const Icon(Icons.cloud_off_rounded, size: 16, color: Color(0xFFB45309)),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
                       'Đang mở vé Ngoại Tuyến (Offline). Bạn vẫn có thể dùng mã QR để check-in tại sân!',
                       style: TextStyle(fontSize: 12, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await bookingProvider.fetchMyBookings();
+                      await _fetchNotifications();
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Thử lại',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                     ),
                   ),
                 ],
