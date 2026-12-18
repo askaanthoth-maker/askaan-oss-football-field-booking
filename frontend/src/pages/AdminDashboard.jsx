@@ -55,9 +55,26 @@ function AdminDashboard() {
     booking: null
   });
 
-  // State chỉnh sửa hệ số khung giờ (Ngày thường & Cuối tuần T7/CN)
+  // State chỉnh sửa hệ số khung giờ (Tên ca, Khung giờ, Ngày thường & Cuối tuần T7/CN)
   const [editingRule, setEditingRule] = useState(null);
-  const [ruleForm, setRuleForm] = useState({ price_multiplier: 1.0, weekend_multiplier: 1.0, note: '' });
+  const [ruleForm, setRuleForm] = useState({
+    shift_name: '',
+    start_time: '05:00',
+    end_time: '11:00',
+    price_multiplier: 1.0,
+    weekend_multiplier: 1.0,
+    note: ''
+  });
+
+  const ruleTimeOptions = React.useMemo(() => {
+    const list = [];
+    for (let m = 0; m <= 23 * 60 + 30; m += 30) {
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      list.push(`${hh}:${mm}`);
+    }
+    return list;
+  }, []);
 
   // State thêm / sửa sân (hỗ trợ chọn file từ máy tính + 4 thông số kỹ thuật ST-25 + Sân Gộp ST-32)
   const [editingPitch, setEditingPitch] = useState(null);
@@ -1099,6 +1116,9 @@ function AdminDashboard() {
   const handleEditRule = (rule) => {
     setEditingRule(rule);
     setRuleForm({
+      shift_name: rule.shift_name || '',
+      start_time: String(rule.start_time || '05:00').slice(0, 5),
+      end_time: String(rule.end_time || '11:00').slice(0, 5),
       price_multiplier: rule.price_multiplier,
       weekend_multiplier: rule.weekend_multiplier !== undefined && rule.weekend_multiplier !== null
         ? rule.weekend_multiplier
@@ -1107,13 +1127,25 @@ function AdminDashboard() {
     });
   };
 
-  // Lưu hệ số khung giờ (Ngày thường & Cuối tuần T7/CN)
+  // Lưu hệ số khung giờ (Tên ca, Khung giờ, Ngày thường & Cuối tuần T7/CN)
   const handleSaveRule = async (e) => {
     e.preventDefault();
     if (!editingRule) return;
 
+    if (ruleForm.start_time >= ruleForm.end_time) {
+      await showAlert({
+        title: 'Khung giờ không hợp lệ',
+        message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.',
+        type: 'warning'
+      });
+      return;
+    }
+
     try {
       const res = await axiosClient.put(`/pitches/time-rules/${editingRule.id}`, {
+        shift_name: ruleForm.shift_name,
+        start_time: ruleForm.start_time,
+        end_time: ruleForm.end_time,
         price_multiplier: Number(ruleForm.price_multiplier),
         weekend_multiplier: Number(ruleForm.weekend_multiplier),
         note: ruleForm.note
@@ -2833,8 +2865,42 @@ function AdminDashboard() {
                 <h3 className="panel-title">✏️ Chỉnh Sửa Hệ Số: {editingRule.shift_name}</h3>
                 <form onSubmit={handleSaveRule} style={{ marginTop: '14px' }}>
                   <div className="form-group">
-                    <label>Khung giờ áp dụng:</label>
-                    <input type="text" disabled value={`${editingRule.start_time.slice(0, 5)} - ${editingRule.end_time.slice(0, 5)}`} />
+                    <label>Tên ca thi đấu:</label>
+                    <input
+                      type="text"
+                      required
+                      value={ruleForm.shift_name}
+                      onChange={(e) => setRuleForm({ ...ruleForm, shift_name: e.target.value })}
+                      placeholder="Ví dụ: Ca Sáng, Ca Tối (Giờ Vàng)..."
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div className="form-group">
+                      <label>Giờ bắt đầu:</label>
+                      <select
+                        value={ruleForm.start_time}
+                        onChange={(e) => setRuleForm({ ...ruleForm, start_time: e.target.value })}
+                        required
+                      >
+                        {ruleTimeOptions.map((t) => (
+                          <option key={`start-${t}`} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label>Giờ kết thúc:</label>
+                      <select
+                        value={ruleForm.end_time}
+                        onChange={(e) => setRuleForm({ ...ruleForm, end_time: e.target.value })}
+                        required
+                      >
+                        {ruleTimeOptions.map((t) => (
+                          <option key={`end-${t}`} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

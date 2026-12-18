@@ -415,11 +415,23 @@ async function getTimeRules(req, res) {
   }
 }
 
-// 8. Admin cập nhật hệ số giá cho ca (Hệ số ngày thường & cuối tuần Thứ 7, Chủ Nhật)
+// 8. Admin cập nhật tên ca, khung giờ và hệ số giá (Ngày thường & cuối tuần Thứ 7, Chủ Nhật)
 async function updateTimeRule(req, res) {
   try {
     const ruleId = req.params.id;
-    const { price_multiplier, weekend_multiplier, note } = req.body;
+    const { shift_name, start_time, end_time, price_multiplier, weekend_multiplier, note } = req.body;
+
+    const [existingRows] = await pool.query(
+      'SELECT id, shift_name, start_time, end_time FROM time_slot_rules WHERE id = ?',
+      [ruleId]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy khung giờ ca cần cập nhật.'
+      });
+    }
+    const existing = existingRows[0];
 
     if (price_multiplier === undefined || price_multiplier === null || Number(price_multiplier) <= 0) {
       return res.status(400).json({
@@ -435,16 +447,64 @@ async function updateTimeRule(req, res) {
       });
     }
 
+    const normalizeRuleTime = (val, fallback) => {
+      if (val === undefined || val === null || String(val).trim() === '') return fallback;
+      const raw = String(val).trim();
+      const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (!match) return null;
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      if (h < 0 || h > 23 || (m !== 0 && m !== 30)) return null;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+    };
+
+    const finalStart = normalizeRuleTime(start_time, existing.start_time);
+    const finalEnd = normalizeRuleTime(end_time, existing.end_time);
+
+    if (!finalStart || !finalEnd) {
+      return res.status(400).json({
+        success: false,
+        message: 'Giờ bắt đầu và giờ kết thúc phải hợp lệ theo mốc chẵn 30 phút (HH:00 hoặc HH:30).'
+      });
+    }
+
+    if (finalStart >= finalEnd) {
+      return res.status(400).json({
+        success: false,
+        message: 'Giờ bắt đầu phải nhỏ hơn giờ kết thúc.'
+      });
+    }
+
+    // Kiểm tra chống chồng lấn khung giờ với các ca khác
+    const [overlap] = await pool.query(
+      `SELECT id, shift_name, start_time, end_time
+       FROM time_slot_rules
+       WHERE id != ? AND start_time < ? AND end_time > ?
+       LIMIT 1`,
+      [ruleId, finalEnd, finalStart]
+    );
+
+    if (overlap.length > 0) {
+      const ov = overlap[0];
+      return res.status(409).json({
+        success: false,
+        message: `Khung giờ bị chồng lấn với "${ov.shift_name}" (${String(ov.start_time).slice(0, 5)} - ${String(ov.end_time).slice(0, 5)}). Vui lòng điều chỉnh lại!`
+      });
+    }
+
+    const finalShiftName = (shift_name !== undefined && String(shift_name).trim())
+      ? String(shift_name).trim()
+      : existing.shift_name;
     const wkMultiplier = weekend_multiplier ? Number(weekend_multiplier) : Number(price_multiplier);
 
     await pool.query(
-      'UPDATE time_slot_rules SET price_multiplier = ?, weekend_multiplier = ?, note = ? WHERE id = ?',
-      [Number(price_multiplier), wkMultiplier, note || null, ruleId]
+      'UPDATE time_slot_rules SET shift_name = ?, start_time = ?, end_time = ?, price_multiplier = ?, weekend_multiplier = ?, note = ? WHERE id = ?',
+      [finalShiftName, finalStart, finalEnd, Number(price_multiplier), wkMultiplier, note || null, ruleId]
     );
 
     return res.status(200).json({
       success: true,
-      message: 'Cập nhật hệ số khung giờ thành công!'
+      message: 'Cập nhật khung giờ và hệ số ca thành công!'
     });
   } catch (error) {
     return res.status(500).json({
