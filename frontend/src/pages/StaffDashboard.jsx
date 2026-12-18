@@ -14,7 +14,11 @@ import { useSocket } from '../context/SocketContext';
 function StaffDashboard() {
   const { confirm, showAlert } = useConfirm();
   const [activeTab, setActiveTab] = useState('schedule'); // 'schedule' | 'gallery' | 'reviews'
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const getLocalTodayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const [selectedDate, setSelectedDate] = useState(getLocalTodayStr());
   const [matrixData, setMatrixData] = useState([]);
   const [rules, setRules] = useState([]);
   const [servicesList, setServicesList] = useState([]);

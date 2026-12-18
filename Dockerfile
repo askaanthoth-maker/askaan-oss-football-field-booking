@@ -19,6 +19,9 @@ FROM node:20-alpine AS production
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV TZ=Asia/Ho_Chi_Minh
+
+RUN apk add --no-cache tzdata
 
 COPY backend/package*.json ./
 RUN npm ci --omit=dev

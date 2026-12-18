@@ -8,6 +8,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') });
 const poolConfig = process.env.MYSQL_URL
   ? {
       uri: process.env.MYSQL_URL,
+      timezone: '+07:00',
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -20,6 +21,7 @@ const poolConfig = process.env.MYSQL_URL
       password: process.env.DB_PASS ?? process.env.MYSQLPASSWORD ?? '',
       database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'football_booking_db',
       port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
+      timezone: '+07:00',
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -28,6 +30,11 @@ const poolConfig = process.env.MYSQL_URL
     };
 
 const pool = mysql.createPool(poolConfig);
+
+// Đồng bộ múi giờ Việt Nam (UTC+7) cho mọi kết nối trong pool
+pool.pool.on('connection', (conn) => {
+  conn.query("SET time_zone = '+07:00'", () => {});
+});
 
 async function checkConnection() {
   try {

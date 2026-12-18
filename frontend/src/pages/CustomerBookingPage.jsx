@@ -11,7 +11,13 @@ function CustomerBookingPage() {
   const navigate = useNavigate();
   const { confirm, showAlert } = useConfirm();
   const customerInfo = JSON.parse(localStorage.getItem('customer_info') || '{}');
-  const todayStr = new Date().toISOString().split('T')[0];
+  const formatLocalDate = (d = new Date()) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  };
+  const todayStr = formatLocalDate(new Date());
 
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [matrixData, setMatrixData] = useState([]);
@@ -296,11 +302,19 @@ function CustomerBookingPage() {
     return target < new Date();
   };
 
-  const startOptions = [
-    '05:00', '05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00',
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00',
-    '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'
-  ];
+  const startOptions = useMemo(() => {
+    const [oH, oM] = String(operatingHours.open_time || '05:00').split(':').map(Number);
+    const [cH, cM] = String(operatingHours.close_time || '23:00').split(':').map(Number);
+    const startMin = oH * 60 + (oM || 0);
+    const lastStartMin = (cH * 60 + (cM || 0)) - 60;
+    const list = [];
+    for (let m = startMin; m <= lastStartMin; m += 30) {
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      list.push(`${hh}:${mm}`);
+    }
+    return list;
+  }, [operatingHours]);
 
   const formatTimeWithSeconds = (t) => {
     if (!t) return '';

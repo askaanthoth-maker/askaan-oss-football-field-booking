@@ -15,7 +15,14 @@ function WeekStrip({
   title = "Lịch Thi Đấu Theo Tuần",
   subtitle = "Dữ liệu trạng thái slot giờ đồng bộ theo thời gian thực"
 }) {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const toLocalDateStr = (d) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const todayStr = toLocalDateStr(new Date());
 
   const getDayOfWeekName = (dateStr) => {
     if (!dateStr) return '';
@@ -70,7 +77,7 @@ function WeekStrip({
   const handlePrevWeek = () => {
     const curr = new Date(selectedDate + 'T00:00:00');
     curr.setDate(curr.getDate() - 7);
-    onSelectDate(curr.toISOString().split('T')[0]);
+    onSelectDate(toLocalDateStr(curr));
   };
 
   const handleCurrentWeek = () => {
@@ -80,7 +87,7 @@ function WeekStrip({
   const handleNextWeek = () => {
     const curr = new Date(selectedDate + 'T00:00:00');
     curr.setDate(curr.getDate() + 7);
-    onSelectDate(curr.toISOString().split('T')[0]);
+    onSelectDate(toLocalDateStr(curr));
   };
 
   const weekDays = getWeekDays(selectedDate);
