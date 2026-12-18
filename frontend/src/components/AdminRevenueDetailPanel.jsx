@@ -19,7 +19,7 @@ function escapeCsv(val) {
 
 function AdminRevenueDetailPanel({ allBookings = [], pitches = [] }) {
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   const [filterMode, setFilterMode] = useState('month'); // today | day | month | year | range | all
   const [customDate, setCustomDate] = useState(todayStr);

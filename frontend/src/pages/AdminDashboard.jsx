@@ -23,12 +23,19 @@ function AdminDashboard() {
   const [timeRules, setTimeRules] = useState([]);
   const [recentBookings, setRecentBookings] = useState([]);
   const [allBookings, setAllBookings] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const getLocalDateStr = (d = new Date()) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const [selectedDate, setSelectedDate] = useState(getLocalDateStr());
   const [filterByDate, setFilterByDate] = useState(false);
 
   // BỘ LỌC DOANH THU THEO THỜI GIAN (QUICK REVENUE CARDS): 'today' | 'day' | 'month' | 'year' | 'all'
   const [revenueFilterMode, setRevenueFilterMode] = useState('today');
-  const [revCustomDate, setRevCustomDate] = useState(new Date().toISOString().split('T')[0]);
+  const [revCustomDate, setRevCustomDate] = useState(getLocalDateStr());
   const [revSelectedMonth, setRevSelectedMonth] = useState(new Date().getMonth() + 1);
   const [revSelectedYear, setRevSelectedYear] = useState(new Date().getFullYear());
 
@@ -449,12 +456,13 @@ function AdminDashboard() {
 
   // TÍNH TOÁN DOANH THU & CHỈ SỐ THEO BỘ LỌC (HÔM NAY / THEO NGÀY / THEO THÁNG / THEO NĂM / TẤT CẢ)
   const filteredRevenueStats = React.useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateStr();
     const monthPrefix = `${revSelectedYear}-${String(revSelectedMonth).padStart(2, '0')}`;
     const yearPrefix = `${revSelectedYear}-`;
 
     let rev = 0;
     let count = 0;
+    let validCount = 0;
     let completed = 0;
 
     for (const b of allBookings) {
@@ -481,23 +489,24 @@ function AdminDashboard() {
           completed++;
         }
         if (status !== 'cancelled') {
+          validCount++;
           rev += price;
         }
       }
     }
 
-    const avg = count > 0 ? Math.round(rev / count) : 0;
-    return { revenue: rev, count, completed, avg };
+    const avg = validCount > 0 ? Math.round(rev / validCount) : 0;
+    return { revenue: rev, count, validCount, completed, avg };
   }, [allBookings, revenueFilterMode, revCustomDate, revSelectedMonth, revSelectedYear]);
 
-  // TÍNH TOÁN TỶ LỆ LẤP ĐẦY SÂN (OCCUPANCY RATE) THEO 4 CA TRONG NGÀY & KHUNG GIỜ VÀNG
+  // TÍNH TOÁN TỶ LỆ LẤP ĐẦY SÂN (OCCUPANCY RATE) ĐỘNG THEO CẤU HÌNH CA TRONG CSDL (timeRules)
   const occupancyStats = React.useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateStr();
     const monthPrefix = `${revSelectedYear}-${String(revSelectedMonth).padStart(2, '0')}`;
     const yearPrefix = `${revSelectedYear}-`;
 
     const targetBookings = allBookings.filter(b => {
-      if (b.status === 'cancelled') return false;
+      if ((b.status || '').toLowerCase() === 'cancelled') return false;
       const bDate = (b.booking_date || '').split('T')[0];
       if (revenueFilterMode === 'today') return bDate === todayStr;
       if (revenueFilterMode === 'day') return bDate === revCustomDate;
@@ -506,18 +515,54 @@ function AdminDashboard() {
       return true;
     });
 
-    const shifts = [
-      { id: 'morning', name: 'Ca Sáng (05:00 - 11:00)', start: '05:00', end: '11:00', totalHoursPerPitch: 6, isGold: false, color: '#059669', badgeBg: '#ecfdf5', badgeText: '#064e3b' },
-      { id: 'afternoon', name: 'Ca Chiều (14:00 - 18:00)', start: '14:00', end: '18:00', totalHoursPerPitch: 4, isGold: false, color: '#0284c7', badgeBg: '#f0f9ff', badgeText: '#0369a1' },
-      { id: 'evening', name: 'Ca Tối — Giờ Vàng (18:00 - 22:00)', start: '18:00', end: '22:00', totalHoursPerPitch: 4, isGold: true, color: '#d97706', badgeBg: '#fffbeb', badgeText: '#b45309' },
-      { id: 'night', name: 'Ca Đêm Muộn (22:00 - 23:00)', start: '22:00', end: '23:00', totalHoursPerPitch: 1, isGold: false, color: '#6366f1', badgeBg: '#f5f3ff', badgeText: '#4338ca' }
+    const palette = [
+      { color: '#059669', badgeBg: '#ecfdf5', badgeText: '#064e3b' },
+      { color: '#0284c7', badgeBg: '#f0f9ff', badgeText: '#0369a1' },
+      { color: '#d97706', badgeBg: '#fffbeb', badgeText: '#b45309' },
+      { color: '#6366f1', badgeBg: '#f5f3ff', badgeText: '#4338ca' },
+      { color: '#0d9488', badgeBg: '#f0fdfa', badgeText: '#115e59' }
     ];
+
+    const maxMultiplier = timeRules.length > 0
+      ? Math.max(...timeRules.map(r => Number(r.price_multiplier || 0)))
+      : 0;
+
+    const shifts = timeRules.length > 0
+      ? timeRules.map((r, idx) => {
+          const start = String(r.start_time || '05:00').slice(0, 5);
+          const end = String(r.end_time || '11:00').slice(0, 5);
+          const [sH, sM] = start.split(':').map(Number);
+          const [eH, eM] = end.split(':').map(Number);
+          const totalHoursPerPitch = Math.max(0.5, ((eH * 60 + eM) - (sH * 60 + sM)) / 60);
+          const isGold = Number(r.price_multiplier || 0) === maxMultiplier && maxMultiplier > 1;
+          const theme = isGold ? palette[2] : palette[idx % palette.length];
+          return {
+            id: `rule-${r.id}`,
+            name: `${r.shift_name} (${start} - ${end})`,
+            start,
+            end,
+            totalHoursPerPitch,
+            isGold,
+            ...theme
+          };
+        })
+      : [
+          { id: 'morning', name: 'Ca Sáng (05:00 - 11:00)', start: '05:00', end: '11:00', totalHoursPerPitch: 6, isGold: false, ...palette[0] },
+          { id: 'afternoon', name: 'Ca Chiều (14:00 - 18:00)', start: '14:00', end: '18:00', totalHoursPerPitch: 4, isGold: false, ...palette[1] },
+          { id: 'evening', name: 'Ca Tối — Giờ Vàng (18:00 - 22:00)', start: '18:00', end: '22:00', totalHoursPerPitch: 4, isGold: true, ...palette[2] },
+          { id: 'night', name: 'Ca Đêm Muộn (22:00 - 23:00)', start: '22:00', end: '23:00', totalHoursPerPitch: 1, isGold: false, ...palette[3] }
+        ];
 
     const pitchCount = pitches.length || 1;
     let daysCount = 1;
-    if (revenueFilterMode === 'month') daysCount = 30;
-    else if (revenueFilterMode === 'year') daysCount = 365;
-    else if (revenueFilterMode === 'all') daysCount = Math.max(1, new Set(targetBookings.map(b => (b.booking_date || '').split('T')[0])).size);
+    if (revenueFilterMode === 'month') {
+      daysCount = new Date(revSelectedYear, revSelectedMonth, 0).getDate();
+    } else if (revenueFilterMode === 'year') {
+      const isLeap = (revSelectedYear % 4 === 0 && revSelectedYear % 100 !== 0) || (revSelectedYear % 400 === 0);
+      daysCount = isLeap ? 366 : 365;
+    } else if (revenueFilterMode === 'all') {
+      daysCount = Math.max(1, new Set(targetBookings.map(b => (b.booking_date || '').split('T')[0])).size);
+    }
 
     return shifts.map(sh => {
       let bookedMinutes = 0;
@@ -529,18 +574,19 @@ function AdminDashboard() {
         const bEnd = (b.end_time || '').slice(0, 5);
 
         if (bStart < sh.end && bEnd > sh.start) {
-          count++;
-          revenue += Number(b.total_price) || 0;
-
           const [sH, sM] = bStart.split(':').map(Number);
           const [eH, eM] = bEnd.split(':').map(Number);
           const [shSH, shSM] = sh.start.split(':').map(Number);
           const [shEH, shEM] = sh.end.split(':').map(Number);
 
+          const bookingTotalMin = Math.max(1, (eH * 60 + eM) - (sH * 60 + sM));
           const startMin = Math.max(sH * 60 + sM, shSH * 60 + shSM);
           const endMin = Math.min(eH * 60 + eM, shEH * 60 + shEM);
           if (endMin > startMin) {
-            bookedMinutes += (endMin - startMin);
+            const overlapMin = endMin - startMin;
+            count++;
+            bookedMinutes += overlapMin;
+            revenue += Math.round((Number(b.total_price) || 0) * (overlapMin / bookingTotalMin));
           }
         }
       }
@@ -556,14 +602,14 @@ function AdminDashboard() {
         bookedHours: (bookedMinutes / 60).toFixed(1)
       };
     });
-  }, [allBookings, pitches, revenueFilterMode, revCustomDate, revSelectedMonth, revSelectedYear]);
+  }, [allBookings, pitches, timeRules, revenueFilterMode, revCustomDate, revSelectedMonth, revSelectedYear]);
 
   const getRevFilterLabel = () => {
     switch (revenueFilterMode) {
       case 'today':
         return `Hôm nay (${new Date().toLocaleDateString('vi-VN')})`;
       case 'day':
-        return `Ngày ${new Date(revCustomDate).toLocaleDateString('vi-VN')}`;
+        return `Ngày ${new Date(revCustomDate + 'T00:00:00').toLocaleDateString('vi-VN')}`;
       case 'month':
         return `Tháng ${String(revSelectedMonth).padStart(2, '0')}/${revSelectedYear}`;
       case 'year':
