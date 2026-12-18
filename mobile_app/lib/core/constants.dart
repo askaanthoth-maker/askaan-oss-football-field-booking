@@ -46,7 +46,7 @@ class ApiConstants {
   }
 
   /// Giá trị dự phòng tối thiểu khi mất mạng không gọi được GET /api/payment-settings
-  static const String vietQrBankId = 'MB';
-  static const String vietQrAccountNo = '0987654321';
-  static const String vietQrAccountName = 'UNILAND SPORT PARK';
+  static const String paymentBankCode = 'MB';
+  static const String paymentAccountNo = '0987654321';
+  static const String paymentAccountName = 'UNILAND SPORT PARK';
 }

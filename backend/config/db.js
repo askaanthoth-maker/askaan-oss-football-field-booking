@@ -5,44 +5,59 @@ const bcrypt = require('bcryptjs');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASS || '',
-  database: process.env.DB_NAME || 'football_booking_db',
-  port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  enableKeepAlive: true,
-  keepAliveInitialDelay: 10000
-});
+const poolConfig = process.env.MYSQL_URL
+  ? {
+      uri: process.env.MYSQL_URL,
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000
+    }
+  : {
+      host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+      user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
+      password: process.env.DB_PASS ?? process.env.MYSQLPASSWORD ?? '',
+      database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'football_booking_db',
+      port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000
+    };
+
+const pool = mysql.createPool(poolConfig);
 
 async function checkConnection() {
   try {
     const connection = await pool.getConnection();
-    console.log('=> [DATABASE] Kết nối thành công tới MySQL Server (XAMPP)!');
+    console.log('=> [DATABASE] Kết nối thành công tới MySQL Server!');
 
-    // Tự động nâng giới hạn max_allowed_packet lên 64MB cho XAMPP MySQL (tránh lỗi read ECONNRESET khi lưu ảnh Base64 — ST-33)
+    // Tự động nâng giới hạn max_allowed_packet lên 64MB (bỏ qua nếu môi trường cloud không cấp quyền SUPER)
     try {
       await connection.query('SET GLOBAL max_allowed_packet = 67108864');
     } catch (e) {}
 
-    // Tự động đồng bộ chuỗi hash bcrypt của mật khẩu "123456" cho các tài khoản mặc định
-    const salt = await bcrypt.genSalt(10);
-    const defaultPasswordHash = await bcrypt.hash('123456', salt);
+    // Tự động đồng bộ chuỗi hash bcrypt của mật khẩu "123456" cho các tài khoản mặc định (tắt trên Production bằng SYNC_DEFAULT_PASSWORDS=false)
+    if (process.env.SYNC_DEFAULT_PASSWORDS !== 'false') {
+      try {
+        const salt = await bcrypt.genSalt(10);
+        const defaultPasswordHash = await bcrypt.hash('123456', salt);
 
-    // Cập nhật tài khoản Admin & Staff
-    await connection.query(
-      'UPDATE users SET password = ? WHERE username IN ("admin", "staff1")',
-      [defaultPasswordHash]
-    );
+        await connection.query(
+          'UPDATE users SET password = ? WHERE username IN ("admin", "staff1")',
+          [defaultPasswordHash]
+        );
 
-    // Cập nhật tài khoản Khách hàng mẫu
-    await connection.query(
-      'UPDATE customers SET password = ? WHERE phone = "0987654321"',
-      [defaultPasswordHash]
-    );
+        await connection.query(
+          'UPDATE customers SET password = ? WHERE phone = "0987654321"',
+          [defaultPasswordHash]
+        );
+      } catch (e) {
+        console.warn('=> [DATABASE] Bỏ qua đồng bộ mật khẩu mặc định:', e.message);
+      }
+    }
 
     // Khởi tạo bảng match_posts cho Phase 17 & Phase 21: Sàn ghép trận & tìm bạn đá bóng giao hữu lên Map
     await connection.query(`
@@ -130,7 +145,7 @@ async function checkConnection() {
         bank_code VARCHAR(20) DEFAULT 'MB',
         qr_image_url LONGTEXT DEFAULT NULL,
         instructions TEXT DEFAULT NULL,
-        content_template VARCHAR(100) DEFAULT 'BOOKING {id}',
+        content_template VARCHAR(100) DEFAULT '{phone}',
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -141,7 +156,7 @@ async function checkConnection() {
     } catch (e) {}
 
     try {
-      await connection.query('ALTER TABLE payment_settings ADD COLUMN content_template VARCHAR(100) DEFAULT "BOOKING {id}" AFTER instructions');
+      await connection.query('ALTER TABLE payment_settings ADD COLUMN content_template VARCHAR(100) DEFAULT "{phone}" AFTER instructions');
     } catch (e) {}
 
     // Đồng bộ cột loại hội viên (membership_tier) & chu kỳ hiệu lực (ST-31) cho bảng customers
@@ -294,7 +309,7 @@ async function checkConnection() {
     if (settingRows.length === 0) {
       await connection.query(`
         INSERT INTO payment_settings (account_name, account_number, bank_code, instructions, content_template)
-        VALUES ('UNILAND SPORT PARK', '0987654321', 'MB', 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.', 'BOOKING {id}')
+        VALUES ('UNILAND SPORT PARK', '0987654321', 'MB', 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.', '{phone}')
       `);
     }
 

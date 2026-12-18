@@ -1434,8 +1434,8 @@ function AdminDashboard() {
     account_number: '0987654321',
     bank_code: 'MB',
     qr_image_url: '',
-    instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
-    content_template: 'BOOKING {id}'
+    instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.',
+    content_template: '{phone}'
   });
   const [savingPayment, setSavingPayment] = useState(false);
   const [loadingPayment, setLoadingPayment] = useState(false);
@@ -1451,7 +1451,7 @@ function AdminDashboard() {
           bank_code: res.data.data.bank_code || 'MB',
           qr_image_url: res.data.data.qr_image_url || '',
           instructions: res.data.data.instructions || '',
-          content_template: res.data.data.content_template || 'BOOKING {id}'
+          content_template: res.data.data.content_template || '{phone}'
         });
       }
     } catch (err) {
@@ -3968,28 +3968,28 @@ function AdminDashboard() {
                     ⚙️ Thông Tin Tài Khoản Thụ Hưởng
                   </h4>
 
-                  {/* HUY HIỆU TRẠNG THÁI CHẾ ĐỘ QUÉT QR */}
+                  {/* HUY HIỆU TRẠNG THÁI ẢNH QR CHỦ SÂN */}
                   <div style={{
                     padding: '12px 14px',
                     borderRadius: '4px',
                     marginBottom: '16px',
-                    background: paymentForm.qr_image_url ? '#fffbeb' : '#f0fdf4',
-                    border: paymentForm.qr_image_url ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
+                    background: paymentForm.qr_image_url ? '#f0fdf4' : '#fffbeb',
+                    border: paymentForm.qr_image_url ? '1.5px solid #bbf7d0' : '1.5px solid #fde68a',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px'
                   }}>
-                    <span style={{ fontSize: '22px' }}>{paymentForm.qr_image_url ? '🖼️' : '⚡'}</span>
+                    <span style={{ fontSize: '22px' }}>{paymentForm.qr_image_url ? '🖼️' : '⚠️'}</span>
                     <div style={{ fontSize: '12px', lineHeight: '1.5' }}>
-                      <strong style={{ color: paymentForm.qr_image_url ? '#92400e' : '#166534', display: 'block', fontSize: '13px' }}>
+                      <strong style={{ color: paymentForm.qr_image_url ? '#166534' : '#92400e', display: 'block', fontSize: '13px' }}>
                         {paymentForm.qr_image_url
-                          ? 'Đang Bật: Chế Độ Ảnh Tùy Chỉnh (Ảnh Cố Định Tải Lên)'
-                          : 'Đang Bật: Chế Độ QR Động Tự Động Điền 100% Số Tiền & Nội Dung Từng Đơn'}
+                          ? 'Đang Sử Dụng: Ảnh Mã QR Của Chủ Sân'
+                          : 'Chưa Tải Ảnh Mã QR Của Chủ Sân'}
                       </strong>
                       <span style={{ color: '#475569' }}>
                         {paymentForm.qr_image_url
-                          ? 'Khách quét ảnh tĩnh này sẽ nhận STK, sau đó bấm nút [Sao chép] để dán nội dung đơn.'
-                          : 'Khách mở App ngân hàng quét mã là hệ thống tự động điền sẵn chính xác 100% cả Số tiền lẫn Nội dung từng đơn!'}
+                          ? 'Khách hàng quét ảnh QR này để chuyển tiền và ghi số điện thoại đặt sân vào nội dung chuyển khoản.'
+                          : 'Vui lòng tải lên ảnh mã QR tài khoản của chủ sân để hiển thị cho khách hàng trên Web và Mobile App.'}
                       </span>
                     </div>
                   </div>
@@ -4027,23 +4027,23 @@ function AdminDashboard() {
 
                   <div style={{ marginBottom: '14px' }}>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
-                      ⚡ Mẫu Cú Pháp Nội Dung Tự Động (Tự Điền Khi Khách Quét QR)
+                      📝 Mẫu Nội Dung Chuyển Khoản Gợi Ý Cho Khách
                     </label>
                     <input
                       type="text"
                       value={paymentForm.content_template}
                       onChange={(e) => setPaymentForm({ ...paymentForm, content_template: e.target.value })}
-                      placeholder="Mặc định: BOOKING {id}"
+                      placeholder="Mặc định: {phone}"
                       style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: '600' }}
                     />
                     <small style={{ color: '#047857', fontSize: '11px', display: 'block', marginTop: '4px' }}>
-                      💡 Khách mở App ngân hàng quét mã sẽ <b>tự động được điền nội dung</b> này! Dùng <b>{'{id}'}</b> để đại diện cho mã đơn (VD: <code>BOOKING {'{id}'}</code> &rarr; đơn #12 tự điền là <code>BOOKING 12</code>).
+                      💡 Hệ thống hiển thị sẵn nội dung này kèm nút Sao chép để khách dán khi chuyển tiền. Dùng <b>{'{phone}'}</b> cho số điện thoại khách (mặc định) hoặc <b>{'{id}'}</b> cho mã đơn.
                     </small>
                   </div>
 
                   <div style={{ marginBottom: '14px' }}>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
-                      Ngân Hàng Phát Hành (Chỉ Dùng Để Sinh Mã QR)
+                      Ngân Hàng Thụ Hưởng (Lưu Nội Bộ)
                     </label>
                     <select
                       value={paymentForm.bank_code}
@@ -4062,13 +4062,13 @@ function AdminDashboard() {
                       <option value="VIB">VIB (Quốc Tế)</option>
                     </select>
                     <small style={{ color: '#059669', fontSize: '11px', display: 'block', marginTop: '4px' }}>
-                      🔒 <b>Bảo mật:</b> Mã này chỉ dùng để sinh chuỗi VietQR chuẩn xác. Khách hàng khi xem hóa đơn sẽ <b>KHÔNG</b> thấy tên ngân hàng cụ thể.
+                      🔒 Thông tin lưu nội bộ quản trị; khách hàng quét trực tiếp ảnh mã QR do chủ sân tải lên.
                     </small>
                   </div>
 
                   <div style={{ marginBottom: '16px' }}>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
-                      Hình Ảnh Mã QR Tùy Chỉnh (Tùy chọn)
+                      Hình Ảnh Mã QR Của Chủ Sân <span style={{ color: '#ef4444' }}>*</span>
                     </label>
 
                     {/* KHUNG TẢI ẢNH TỪ MÁY HOẶC NHẬP LINK */}
@@ -4101,7 +4101,7 @@ function AdminDashboard() {
                             type="button"
                             onClick={() => {
                               setPaymentForm(prev => ({ ...prev, qr_image_url: '' }));
-                              showAlert({ title: 'Đã hủy ảnh', message: 'Hệ thống đã chuyển về chế độ sinh mã VietQR tự động.', type: 'info' });
+                              showAlert({ title: 'Đã xóa ảnh QR', message: 'Vui lòng tải lên ảnh mã QR mới của chủ sân.', type: 'info' });
                             }}
                             style={{
                               background: '#fee2e2',
@@ -4113,9 +4113,9 @@ function AdminDashboard() {
                               fontWeight: 'bold',
                               cursor: 'pointer'
                             }}
-                            title="Xóa ảnh tùy chỉnh để hệ thống sinh mã VietQR tự động"
+                            title="Xóa ảnh mã QR hiện tại"
                           >
-                            ❌ Xóa Ảnh & Dùng QR Tự Động
+                            ❌ Xóa Ảnh QR
                           </button>
                         )}
                       </div>
@@ -4135,7 +4135,7 @@ function AdminDashboard() {
                     </div>
 
                     <small style={{ color: '#64748b', fontSize: '11px', display: 'block', marginTop: '6px' }}>
-                      💡 <b>Lưu ý:</b> Nếu để trống (không chọn ảnh), hệ thống sẽ <b>tự động sinh mã VietQR động</b> theo số tiền và số tài khoản của từng đơn đặt sân.
+                      💡 <b>Lưu ý:</b> Hệ thống hiển thị đúng ảnh mã QR chủ sân tải lên để khách quét và tự nhập số điện thoại vào nội dung chuyển tiền.
                     </small>
                   </div>
 
@@ -4147,7 +4147,7 @@ function AdminDashboard() {
                       rows="3"
                       value={paymentForm.instructions}
                       onChange={(e) => setPaymentForm({ ...paymentForm, instructions: e.target.value })}
-                      placeholder="VD: Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động."
+                      placeholder="VD: Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản."
                       style={{ width: '100%', padding: '10px 12px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                     />
                   </div>
@@ -4186,16 +4186,23 @@ function AdminDashboard() {
 
                   <div style={{ textAlign: 'center', marginBottom: '14px' }}>
                     <div style={{ display: 'inline-block', padding: '10px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
-                      <img
-                        src={paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? paymentForm.qr_image_url.trim() : `https://img.vietqr.io/image/${paymentForm.bank_code || 'MB'}-${paymentForm.account_number || '0987654321'}-compact2.png?amount=350000&addInfo=${encodeURIComponent((paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105'))}&accountName=${encodeURIComponent(paymentForm.account_name || 'UNILAND SPORT PARK')}`}
-                        alt="QR Preview"
-                        style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '2px' }}
-                      />
+                      {paymentForm.qr_image_url && paymentForm.qr_image_url.trim() ? (
+                        <img
+                          src={paymentForm.qr_image_url.trim()}
+                          alt="QR Preview"
+                          style={{ maxWidth: '200px', width: '100%', height: 'auto', display: 'block', borderRadius: '2px' }}
+                        />
+                      ) : (
+                        <div style={{ width: '200px', padding: '24px 12px', color: '#64748b', fontSize: '12px', lineHeight: '1.5' }}>
+                          <div style={{ fontSize: '26px', marginBottom: '6px' }}>🖼️</div>
+                          Chưa có ảnh QR chủ sân. Hãy chọn ảnh ở cột bên trái để xem trước.
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   <div style={{ background: '#f0fdf4', padding: '10px 12px', borderRadius: '4px', fontSize: '11px', color: '#166534', marginBottom: '14px', border: '1px solid #bbf7d0' }}>
-                    💡 <b>Hướng dẫn:</b> {paymentForm.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.'}
+                    💡 <b>Hướng dẫn:</b> {paymentForm.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.'}
                   </div>
 
                   <div style={{ background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0', padding: '12px', fontSize: '12px' }}>
@@ -4212,9 +4219,11 @@ function AdminDashboard() {
                       <strong style={{ color: '#dc2626' }}>350.000 đ</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#64748b' }}>Nội dung chuyển:</span>
+                      <span style={{ color: '#64748b' }}>Nội dung chuyển (SĐT):</span>
                       <strong style={{ color: '#2563eb' }}>
-                        {(paymentForm.content_template || 'BOOKING {id}').replace(/\{id\}/gi, '105')}
+                        {(paymentForm.content_template || '{phone}')
+                          .replace(/\{phone\}/gi, '0987654321')
+                          .replace(/\{id\}/gi, '105')}
                       </strong>
                     </div>
                   </div>

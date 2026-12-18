@@ -915,7 +915,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                     ],
                                   ),
 
-                                  // Nút thanh toán VietQR động
+                                  // Nút mở ảnh QR chuyển khoản của chủ sân
                                   if (paymentStatus != 'paid' && status != 'cancelled') ...[
                                     const SizedBox(height: 14),
                                     SizedBox(
@@ -930,7 +930,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                         ),
                                         icon: const Icon(Icons.qr_code_2, size: 20),
                                         label: const Text('CHUYỂN KHOẢN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                        onPressed: () => _showVietQrBottomSheet(totalPrice),
+                                        onPressed: () => _showPaymentQrBottomSheet(totalPrice),
                                       ),
                                     ),
                                   ],
@@ -1105,16 +1105,16 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
       // Fallback an toàn khi mất mạng hoặc lỗi API
     }
     return {
-      'account_name': ApiConstants.vietQrAccountName,
-      'account_number': ApiConstants.vietQrAccountNo,
-      'bank_code': ApiConstants.vietQrBankId,
+      'account_name': ApiConstants.paymentAccountName,
+      'account_number': ApiConstants.paymentAccountNo,
+      'bank_code': ApiConstants.paymentBankCode,
       'qr_image_url': null,
-      'instructions': 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
-      'content_template': 'BOOKING {id}',
+      'instructions': 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.',
+      'content_template': '{phone}',
     };
   }
 
-  Widget _buildQrImageWidget(String? customQrUrl, String dynamicQrUrl) {
+  Widget _buildQrImageWidget(String? customQrUrl) {
     final trimmedCustom = (customQrUrl ?? '').trim();
     if (trimmedCustom.isNotEmpty) {
       if (trimmedCustom.startsWith('data:image')) {
@@ -1129,7 +1129,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
             fit: BoxFit.contain,
           );
         } catch (_) {
-          // Fallback về QR động nếu chuỗi base64 lỗi
+          return _buildMissingQrPlaceholder();
         }
       } else {
         return Image.network(
@@ -1137,49 +1137,48 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
           width: 220,
           height: 220,
           fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _buildNetworkQrFallback(dynamicQrUrl),
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return const SizedBox(
+              width: 220,
+              height: 220,
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => _buildMissingQrPlaceholder(),
         );
       }
     }
-    return _buildNetworkQrFallback(dynamicQrUrl);
+    return _buildMissingQrPlaceholder();
   }
 
-  Widget _buildNetworkQrFallback(String qrUrl) {
-    return Image.network(
-      qrUrl,
+  Widget _buildMissingQrPlaceholder() {
+    return const SizedBox(
       width: 220,
       height: 220,
-      fit: BoxFit.contain,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return const SizedBox(
-          width: 220,
-          height: 220,
-          child: Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.qr_code_2, color: AppColors.textMuted, size: 44),
+              SizedBox(height: 8),
+              Text(
+                'Chủ sân chưa cập nhật ảnh QR.\nVui lòng chuyển khoản theo STK bên dưới.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+            ],
           ),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) {
-        return const SizedBox(
-          width: 220,
-          height: 220,
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.broken_image, color: AppColors.danger, size: 40),
-                SizedBox(height: 8),
-                Text('Không tải được mã QR', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-              ],
-            ),
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  void _showVietQrBottomSheet(double amount) {
+  void _showPaymentQrBottomSheet(double amount) {
     final intAmount = amount.round();
     final futureSettings = _fetchLatestPaymentSettings();
 
@@ -1193,34 +1192,31 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
           builder: (context, snapshot) {
             final isLoadingSettings = snapshot.connectionState == ConnectionState.waiting;
             final settings = snapshot.data ?? {
-              'account_name': ApiConstants.vietQrAccountName,
-              'account_number': ApiConstants.vietQrAccountNo,
-              'bank_code': ApiConstants.vietQrBankId,
+              'account_name': ApiConstants.paymentAccountName,
+              'account_number': ApiConstants.paymentAccountNo,
+              'bank_code': ApiConstants.paymentBankCode,
               'qr_image_url': null,
-              'instructions': 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
-              'content_template': 'BOOKING {id}',
+              'instructions': 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.',
+              'content_template': '{phone}',
             };
 
-            final bankCode = (settings['bank_code'] ?? ApiConstants.vietQrBankId).toString().trim();
-            final accountNo = (settings['account_number'] ?? ApiConstants.vietQrAccountNo).toString().trim();
-            final accountName = (settings['account_name'] ?? ApiConstants.vietQrAccountName).toString().trim();
+            final accountNo = (settings['account_number'] ?? ApiConstants.paymentAccountNo).toString().trim();
+            final accountName = (settings['account_name'] ?? ApiConstants.paymentAccountName).toString().trim();
             final customQrUrl = settings['qr_image_url']?.toString();
-            final instructions = (settings['instructions'] ?? 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã để thanh toán tự động.').toString().trim();
-            final template = (settings['content_template'] ?? 'BOOKING {id}').toString().trim();
+            final instructions = (settings['instructions'] ?? 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.').toString().trim();
+            final template = (settings['content_template'] ?? '{phone}').toString().trim();
 
-            final customerPhone = (_detailData?['customer_phone'] ?? widget.initialBooking?.customerPhone ?? '').toString();
+            final customerPhone = (_detailData?['customer_phone'] ?? widget.initialBooking?.customerPhone ?? '').toString().trim();
             final pitchName = (_detailData?['pitch_name'] ?? widget.initialBooking?.pitchName ?? '').toString();
 
-            final description = template
+            final renderedDesc = template
                 .replaceAll(RegExp(r'\{id\}', caseSensitive: false), '${widget.bookingId}')
                 .replaceAll(RegExp(r'\{phone\}', caseSensitive: false), customerPhone)
-                .replaceAll(RegExp(r'\{pitch\}', caseSensitive: false), pitchName);
-
-            final dynamicQrUrl =
-                'https://img.vietqr.io/image/$bankCode-$accountNo-compact2.png'
-                '?amount=$intAmount'
-                '&addInfo=${Uri.encodeComponent(description)}'
-                '&accountName=${Uri.encodeComponent(accountName)}';
+                .replaceAll(RegExp(r'\{pitch\}', caseSensitive: false), pitchName)
+                .trim();
+            final description = renderedDesc.isNotEmpty
+                ? renderedDesc
+                : (customerPhone.isNotEmpty ? customerPhone : 'BOOKING ${widget.bookingId}');
 
             return Container(
               decoration: const BoxDecoration(
@@ -1303,7 +1299,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> with WidgetsBin
                                     child: CircularProgressIndicator(color: AppColors.primary),
                                   ),
                                 )
-                              : _buildQrImageWidget(customQrUrl, dynamicQrUrl),
+                              : _buildQrImageWidget(customQrUrl),
                         ),
                       ),
                     ),

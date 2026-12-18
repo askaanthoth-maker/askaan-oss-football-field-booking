@@ -17,7 +17,7 @@ function getTypeMeta(type) {
 function resolveImgSrc(url) {
   if (!url) return null;
   if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://')) return url;
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const apiBase = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
   const origin = apiBase.replace(/\/api\/?$/, '');
   return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
 }

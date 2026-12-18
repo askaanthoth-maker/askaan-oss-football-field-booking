@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axiosClient from '../api/axiosClient';
 
-function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
+function PaymentQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
   if (!isOpen || !booking) return null;
 
   const [copiedField, setCopiedField] = useState(null);
@@ -10,7 +10,8 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
     account_number: '0987654321',
     bank_code: 'MB',
     qr_image_url: null,
-    instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ và Quét mã QR trên để chuyển khoản tự động.'
+    content_template: '{phone}',
+    instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.'
   });
 
   // Tải cấu hình thanh toán động từ hệ thống
@@ -31,21 +32,23 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
   // Số tiền cần thanh toán
   const amount = Math.round(Number(booking.final_total_amount || booking.total_price || 0));
 
-  // Tự động sinh nội dung chuyển khoản theo mẫu cấu hình của Admin (VD: BOOKING 105)
-  const template = settings.content_template || 'BOOKING {id}';
-  const description = template
-    .replace(/\{id\}/gi, booking.id)
-    .replace(/\{phone\}/gi, (booking.customer_phone || '').slice(-4))
-    .trim();
+  // Nội dung chuyển khoản theo mẫu cấu hình của chủ sân (mặc định là số điện thoại khách hàng)
+  const template = settings.content_template || '{phone}';
+  const customerPhone = (booking.customer_phone || '').trim();
+  const description = (
+    template
+      .replace(/\{id\}/gi, booking.id)
+      .replace(/\{phone\}/gi, customerPhone)
+      .trim()
+  ) || customerPhone || `BOOKING ${booking.id}`;
 
-  const bankId = settings.bank_code || 'MB';
   const accountNo = settings.account_number || '0987654321';
   const accountName = settings.account_name || 'UNILAND SPORT PARK';
 
-  // Nếu Admin đã cài đặt ảnh QR tĩnh riêng thì dùng ảnh đó, ngược lại sinh mã QR tự động
+  // Chỉ sử dụng ảnh mã QR tĩnh do chủ sân tải lên
   const qrUrl = settings.qr_image_url && settings.qr_image_url.trim()
     ? settings.qr_image_url.trim()
-    : `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(description)}&accountName=${encodeURIComponent(accountName)}`;
+    : null;
 
   // Hàm copy vào bộ nhớ tạm
   const handleCopy = (text, fieldName) => {
@@ -72,7 +75,7 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
 
   return (
     <div
-      className="modal-overlay vietqr-modal"
+      className="modal-overlay payment-qr-modal"
       style={{
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
@@ -128,7 +131,7 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
           </button>
         </div>
 
-        {/* HÌNH ẢNH MÃ QR */}
+        {/* HÌNH ẢNH MÃ QR CHỦ SÂN */}
         <div style={{
           backgroundColor: '#FFFFFF',
           padding: '12px',
@@ -138,15 +141,31 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
           boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
           marginBottom: '16px'
         }}>
-          <img
-            src={qrUrl}
-            alt={`Mã QR Thanh Toán Đơn #${booking.id}`}
-            style={{ width: '100%', maxWidth: '260px', height: 'auto', display: 'block', borderRadius: '2px' }}
-            loading="lazy"
-          />
+          {qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={`Mã QR Thanh Toán Đơn #${booking.id}`}
+              style={{ width: '100%', maxWidth: '260px', height: 'auto', display: 'block', borderRadius: '2px' }}
+              loading="lazy"
+            />
+          ) : (
+            <div style={{
+              width: '240px',
+              padding: '28px 16px',
+              backgroundColor: '#F8FAFC',
+              border: '1px dashed #CBD5E1',
+              borderRadius: '4px',
+              color: '#64748B',
+              fontSize: '12px',
+              lineHeight: '1.6'
+            }}>
+              <div style={{ fontSize: '28px', marginBottom: '8px' }}>🖼️</div>
+              Chủ sân chưa tải ảnh mã QR. Vui lòng chuyển khoản theo số tài khoản bên dưới.
+            </div>
+          )}
         </div>
 
-        {/* MẸO HƯỚNG DẪN XANH LỤC SÂN CỎ */}
+        {/* HƯỚNG DẪN CHUYỂN KHOẢN */}
         <div style={{
           backgroundColor: '#ECFDF5',
           border: '1px solid #A7F3D0',
@@ -158,7 +177,7 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
           lineHeight: '1.5',
           textAlign: 'left'
         }}>
-          ● <b>Hướng dẫn:</b> {settings.instructions || 'Mở app Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động chính xác 100%!'}
+          ● <b>Hướng dẫn:</b> {settings.instructions || 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.'}
         </div>
 
         {/* THÔNG TIN CHUYỂN KHOẢN CHI TIẾT */}
@@ -229,9 +248,9 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
             </div>
           </div>
 
-          {/* HÀNG 4: NỘI DUNG CHUYỂN KHOẢN + NÚT SAO CHÉP */}
+          {/* HÀNG 4: NỘI DUNG CHUYỂN KHOẢN (SỐ ĐIỆN THOẠI) + NÚT SAO CHÉP */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: '#64748B' }}>Nội dung chuyển:</span>
+            <span style={{ color: '#64748B' }}>Nội dung chuyển (SĐT):</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{
                 fontWeight: '700',
@@ -306,4 +325,4 @@ function VietQRModal({ isOpen, onClose, booking, onPaymentSuccess }) {
   );
 }
 
-export default VietQRModal;
+export default PaymentQRModal;

@@ -56,7 +56,6 @@
 | **CDP** | Chrome DevTools Protocol | Giao thức điều khiển trình duyệt Chrome phục vụ kiểm thử E2E |
 | **GPS** | Global Positioning System | Hệ thống định vị tọa độ địa lý sân bóng trên bản đồ |
 | **RAM** | Random Access Memory | Bộ nhớ truy cập ngẫu nhiên (lưu trạng thái giữ chỗ và cache sân liên kết) |
-| **VietQR** | Vietnam Quick Response | Mã QR thanh toán liên ngân hàng |
 | **VIP** | Very Important Person | Hạng hội viên cao cấp nhất trong hệ thống 4 bậc |
 
 ---
@@ -69,7 +68,7 @@ Phương thức quản lý thủ công này bộc lộ nhiều bất cập rõ r
 
 Nhận thấy tính cấp thiết của bài toán thực tế này, nhóm thực hiện lựa chọn đề tài Đồ án Chuyên ngành: **“Xây dựng Hệ thống Quản lý và Đặt sân bóng đá trực tuyến đa nền tảng tích hợp tìm đối thủ và thanh toán QR”**. Hệ thống được thiết kế theo mô hình đồng bộ thời gian thực (Real-time) giữa nền tảng Web (ReactJS) và ứng dụng di động (Flutter) thông qua máy chủ Node.js, WebSocket (Socket.IO) và hệ quản trị cơ sở dữ liệu MySQL.
 
-Mục tiêu của đồ án không chỉ dừng lại ở việc số hóa thao tác đặt sân cơ bản, mà còn giải quyết triệt để bài toán xung đột đặt trùng lịch bằng cơ chế giữ chỗ tạm thời kết hợp khóa giao dịch cơ sở dữ liệu, tích hợp thanh toán không tiền mặt qua mã VietQR, phát hành vé điện tử mã QR hỗ trợ kiểm soát ra vào sân, đồng thời xây dựng cộng đồng tìm kèo giao hữu trực quan giúp gắn kết người chơi.
+Mục tiêu của đồ án không chỉ dừng lại ở việc số hóa thao tác đặt sân cơ bản, mà còn giải quyết triệt để bài toán xung đột đặt trùng lịch bằng cơ chế giữ chỗ tạm thời kết hợp khóa giao dịch cơ sở dữ liệu, tích hợp thanh toán chuyển khoản không tiền mặt qua ảnh mã QR của chủ sân (khách hàng ghi số điện thoại vào nội dung chuyển tiền để đối soát), phát hành vé điện tử mã QR hỗ trợ kiểm soát ra vào sân, đồng thời xây dựng cộng đồng tìm kèo giao hữu trực quan giúp gắn kết người chơi.
 
 Báo cáo đồ án được tổ chức thành 4 chương chính như sau:
 
@@ -137,7 +136,7 @@ Quy trình đặt sân truyền thống tồn tại bốn nhược điểm chín
 | **Chống trùng lịch** | Dễ ghi trùng lịch khi nhiều khách đặt cùng lúc. | Khóa giữ chỗ tạm thời 5 phút (màu vàng) + khóa Transaction `FOR UPDATE` trong MySQL. |
 | **Tính giá & Khuyến mãi** | Tính nhẩm thủ công theo từng ca, dễ sai sót khi đá vắt ca. | Tự động tính tiền theo từng block 30 phút vắt qua nhiều ca, hệ số cuối tuần và mã giảm giá. |
 | **Quản lý tiện ích** | Ghi chép rời rạc tiền nước uống, áo tập, bóng, trọng tài ra giấy; dễ tính sót khi thanh toán. | Danh mục hóa rõ ràng 4 nhóm tiện ích ngay lúc đặt sân, tự động cộng dồn vào hóa đơn và tách bạch doanh thu. |
-| **Thanh toán & Check-in** | Chuyển khoản thủ công, đối soát tin nhắn, không có vé điện tử. | Sinh mã QR đúng số tiền, cấp vé điện tử QR (xem được cả khi offline) và quét camera check-in. |
+| **Thanh toán & Check-in** | Chuyển khoản thủ công, đối soát tin nhắn, không có vé điện tử. | Hiển thị ảnh QR của chủ sân kèm tổng tiền và hướng dẫn khách ghi SĐT vào nội dung chuyển khoản; cấp vé điện tử QR (xem offline) và quét camera check-in. |
 | **Tìm đối thủ giao lưu** | Đăng bài rời rạc trên các hội nhóm mạng xã hội. | Đăng tin tìm đối gắn trực tiếp với đơn đặt sân, lọc theo trình độ, cách chia tiền và bản đồ. |
 
 ### Tóm tắt chương 1
@@ -157,7 +156,7 @@ Hệ thống được phân rã thành 8 phân hệ chức năng chính:
 1. **Quản lý tài khoản, xác thực và phân quyền:** Hỗ trợ đăng ký tài khoản khách hàng, đăng nhập hợp nhất tự động nhận diện vai trò (`customer`, `staff`, `admin`), đổi mật khẩu chủ động trong phiên, khôi phục mật khẩu qua mã OTP 6 chữ số, quản lý khóa/mở tài khoản khách hàng và phân ca trực nhân viên.
 2. **Quản lý sân bóng, sân liên kết và cấu hình cụm sân:** Cho phép quản trị viên thêm, sửa, cập nhật trạng thái hoạt động, thông số kỹ thuật riêng của từng sân (`spec_size`, `spec_grass`, `spec_lighting`, `spec_netting`), tải lên thư viện hình ảnh, cấu hình **Sân Gộp / Sân Liên Kết 2 chiều (`pitch_links`)**, cấu hình thông tin địa chỉ cụm sân, tọa độ Google Maps, giờ đóng/mở cửa linh hoạt (`venue_settings`) và thiết lập bảng giá theo loại sân, ngày (`weekday`/`weekend`) và ca thi đấu.
 3. **Đặt sân, giữ chỗ và gia hạn thời gian thực:** Hiển thị lưới khung giờ 30 phút theo từng ngày; hỗ trợ tạm giữ chỗ theo đúng thời lượng trận đấu (tự động khóa chéo sân gộp/sân con); đặt sân trực tuyến hoặc đặt tại quầy; hỗ trợ dời lịch, hủy đơn và gia hạn thời gian thi đấu ngay khi trận đấu đang diễn ra.
-4. **Thanh toán QR và vé điện tử check-in:** Cho phép quản trị viên cấu hình tài khoản ngân hàng thụ hưởng và mẫu nội dung chuyển khoản (`payment_settings`); tự động sinh mã VietQR thanh toán; cập nhật trạng thái thanh toán (`unpaid`, `deposited`, `paid`); phát hành vé điện tử mã QR và cho phép nhân viên/quản trị viên quét mã bằng camera trên cả Web và Mobile để check-in.
+4. **Thanh toán QR và vé điện tử check-in:** Cho phép quản trị viên tải lên ảnh mã QR của chủ sân, cấu hình thông tin tài khoản thụ hưởng và mẫu nội dung chuyển khoản mặc định theo số điện thoại khách hàng (`payment_settings`); hiển thị ảnh QR chủ sân kèm nút sao chép số tài khoản, tổng tiền và số điện thoại chuyển khoản; cập nhật trạng thái thanh toán (`unpaid`, `deposited`, `paid`); phát hành vé điện tử mã QR và cho phép nhân viên/quản trị viên quét mã bằng camera trên cả Web và Mobile để check-in.
 5. **Quản lý dịch vụ tiện ích, khuyến mãi và đánh giá:** Phân loại và quản lý danh mục các dịch vụ tiện ích đi kèm theo 4 nhóm nghiệp vụ: dụng cụ cho thuê, ăn uống & giải khát, y tế thể thao, nhân sự sự kiện. Cho phép khách hàng chọn số lượng dịch vụ ngay khi đặt sân hoặc nhân viên bổ sung tại quầy, tự động cộng dồn chi phí vào đơn hàng; đồng thời hỗ trợ quản lý mã khuyến mãi và đánh giá chất lượng sân.
 6. **Sàn ghép trận giao hữu minh bạch (Matchmaking):** Hỗ trợ hai hình thức đăng kèo (`team_vs_team` tìm đối và `need_players` tuyển lẻ), hiển thị vị trí sân trên bản đồ khu vực (Leaflet), quản lý chỉ tiêu số lượng người tham gia (`slots_needed`), theo dõi trạng thái tiền cọc (`none`, `pending`, `submitted`, `confirmed`) và hệ thống **chấm điểm uy tín (`reputation_score`)** chống bùng kèo.
 7. **Hệ thống Hội viên 4 bậc & Chăm sóc khách hàng tự động:** Cho phép quản trị viên cấu hình 4 hạng hội viên (`standard`, `silver`, `gold`, `vip`) theo mốc chi tiêu (`min_spend`), chỉ tiêu giữ hạng (`retain_spend`), chu kỳ hiệu lực (`duration_days`) và tỷ lệ chiết khấu (`discount_percent`). Hệ thống tự động thăng hạng, xét duyệt định kỳ, áp dụng giảm giá tự động khi đặt sân và hiển thị thống kê chi tiêu/lịch sử thi đấu cá nhân trên Mobile App.
@@ -223,9 +222,9 @@ Hệ thống bao gồm 3 tác nhân chính là Khách hàng (Customer), Nhân vi
 | :--- | :--- |
 | **Mã & Tên Use Case** | UC-04: Thanh toán mã QR và Cấp vé điện tử |
 | **Tác nhân** | Khách hàng, Hệ thống |
-| **Mô tả tóm tắt** | Hiển thị mã QR thanh toán chứa thông tin đơn đặt sân và cấp thẻ vé điện tử mã QR hỗ trợ lưu trữ ngoại tuyến trên ứng dụng di động. |
-| **Tiền điều kiện** | Đơn đặt sân đã được khởi tạo thành công trên hệ thống. |
-| **Luồng sự kiện chính** | 1\. Hệ thống sinh mã QR thanh toán chứa thông tin tài khoản thụ hưởng, số tiền cần thanh toán và nội dung gắn mã đơn.<br>2. Khách hàng quét mã QR để chuyển khoản và xác nhận hoàn tất thanh toán.<br>3. Hệ thống cập nhật trạng thái đơn sang đã xác nhận, cập nhật trạng thái thanh toán (đã đặt cọc hoặc đã thanh toán đủ), hiển thị vé điện tử mã QR và lưu bản sao vé vào bộ nhớ cục bộ trên thiết bị di động. |
+| **Mô tả tóm tắt** | Hiển thị ảnh mã QR của chủ sân kèm tổng tiền, hướng dẫn khách hàng ghi số điện thoại vào nội dung chuyển khoản và cấp thẻ vé điện tử mã QR hỗ trợ lưu trữ ngoại tuyến trên ứng dụng di động. |
+| **Tiền điều kiện** | Đơn đặt sân đã được khởi tạo thành công trên hệ thống và chủ sân đã cấu hình thông tin/ảnh QR thanh toán. |
+| **Luồng sự kiện chính** | 1\. Hệ thống hiển thị ảnh mã QR do chủ sân tải lên (`qr_image_url`), thông tin chủ tài khoản, số tài khoản, tổng số tiền cần thanh toán và nội dung chuyển khoản gợi ý là số điện thoại đặt sân của khách hàng (kèm nút Sao chép).<br>2. Khách hàng quét ảnh QR bằng ứng dụng ngân hàng, nhập số tiền và ghi số điện thoại đặt sân vào nội dung chuyển khoản để nhân viên/chủ sân đối soát.<br>3. Nhân viên hoặc quản trị viên xác nhận trạng thái thanh toán (đã đặt cọc hoặc đã thanh toán đủ), hệ thống cập nhật đơn sang đã xác nhận, hiển thị vé điện tử mã QR và lưu bản sao vé vào bộ nhớ cục bộ trên thiết bị di động. |
 | **Luồng ngoại lệ** | Khách hủy thao tác thanh toán hoặc đơn bị hủy tự động khi quá thời hạn giữ chỗ. |
 | **Hậu điều kiện** | Khách hàng nhận được vé điện tử hợp lệ để làm thủ tục nhận sân khi đến thi đấu. |
 
@@ -352,7 +351,7 @@ Cơ sở dữ liệu `football_booking_db` được chuẩn hóa gồm **22 bả
 | 17 | `pitch_reviews` | Lưu nhận xét, đánh giá công khai theo từng sân bóng. | `id` (PK), `pitch_id` (FK), `customer_name`, `customer_phone`, `rating`, `comment`, `created_at` |
 | 18 | `notifications` | Lưu thông báo thời gian thực gửi tới khách hàng và nhân viên/quản trị. | `id` (PK), `recipient_type` (`customer`/`admin_staff`), `phone_number`, `title`, `message`, `type`, `reference_id`, `is_read`, `created_at` |
 | 19 | `membership_tiers` | Lưu cấu hình động 4 bậc hội viên và chính sách chiết khấu. | `tier_key` (PK), `display_name`, `min_matches`, `min_spend`, `retain_spend`, `duration_days`, `discount_percent`, `sort_order`, `updated_at` |
-| 20 | `payment_settings` | Lưu cấu hình tài khoản ngân hàng nhận chuyển khoản VietQR. | `id` (PK), `account_name`, `account_number`, `bank_code`, `qr_image_url`, `instructions`, `content_template`, `updated_at` |
+| 20 | `payment_settings` | Lưu cấu hình tài khoản ngân hàng, ảnh mã QR của chủ sân và mẫu nội dung chuyển khoản (`{phone}`). | `id` (PK), `account_name`, `account_number`, `bank_code`, `qr_image_url`, `instructions`, `content_template`, `updated_at` |
 | 21 | `venue_settings` | Lưu thông tin địa chỉ cụm sân, link Google Maps và giờ hoạt động. | `id` (PK), `venue_name`, `address`, `google_maps_url`, `open_time`, `close_time`, `updated_at` |
 | 22 | `events` | Lưu thông báo sự kiện, giải đấu, khuyến mãi, bảo trì phát sóng đa nền tảng. | `id` (PK), `title`, `content`, `event_type`, `image_url`, `start_date`, `end_date`, `is_pinned`, `is_active`, `created_by`, `created_at`, `updated_at` |
 
@@ -376,7 +375,7 @@ Chương 2 đã hoàn thiện quá trình phân tích yêu cầu chức năng (8
 | **Real-time Engine** | `socket.io` `^4.8.4`, `socket.io-client` `^4.8.4` (Web), `socket_io_client` `^3.0.2` (Mobile) | Đồng bộ trạng thái giữ chỗ (Hold slot), khóa chéo sân liên kết, đặt sân, check-in, hội viên và sự kiện tức thì giữa Web & Mobile. |
 | **Bảo mật & Upload** | `bcryptjs` `^2.4.3`, `jsonwebtoken` `^9.0.2`, `multer` `^2.4.0` | Mã hóa mật khẩu, xác thực phiên đa vai trò và tải ảnh sân bóng/sự kiện (hỗ trợ lưu file tĩnh và inline Base64 ≤ 500KB). |
 | **Cơ sở dữ liệu** | MySQL / MariaDB (InnoDB) | Lưu trữ 22 bảng dữ liệu quan hệ, đánh chỉ mục kép tối ưu truy vấn lịch đặt sân và hỗ trợ `max_allowed_packet = 64MB`. |
-| **Frontend Web** | React `^18.3.1`, Vite `^5.3.1`, `react-router-dom` `^6.24.1`, `axios` `^1.7.2`, `html5-qrcode` `^2.3.8`, `qrcode.react` `^3.1.0`, `leaflet` `^1.9.4` | Xây dựng giao diện người dùng, dashboard quản trị, hiển thị bản đồ ghép trận, sinh mã QR và quét mã QR qua webcam. |
+| **Frontend Web** | React `^18.3.1`, Vite `^5.3.1`, `react-router-dom` `^6.24.1`, `axios` `^1.7.2`, `html5-qrcode` `^2.3.8`, `qrcode.react` `^3.1.0`, `leaflet` `^1.9.4` | Xây dựng giao diện người dùng, dashboard quản trị, hiển thị bản đồ ghép trận, sinh mã QR vé điện tử check-in và quét mã QR qua webcam. |
 | **Mobile App** | Flutter (Dart SDK `^3.13.3`), `provider` `^6.1.5+1`, `dio` `^5.11.1`, `shared_preferences` `^2.5.6`, `flutter_dotenv` `^5.2.1`, `qr_flutter` `^4.1.0`, `cached_network_image` `^4.0.4`, `intl` `^0.20.3`, `url_launcher` `^6.3.0` | Ứng dụng di động đa nền tảng cho Khách hàng, Nhân viên và Quản trị viên; quản lý trạng thái, lưu vé QR offline, định dạng tiền tệ/ngày giờ và mở liên kết bản đồ/gọi điện. |
 
 #### 3.1.2. Cấu trúc tổ chức thư mục dự án
@@ -386,7 +385,7 @@ Mã nguồn dự án được tổ chức khoa học thành 3 phân hệ chính 
 * **`backend/`:** Chứa máy chủ khởi chạy (`server.js`), bộ điều phối WebSocket (`socket.js`), cấu hình kết nối & tự động khởi tạo bảng CSDL (`config/db.js`), 8 bộ điều khiển nghiệp vụ (`controllers/` gồm `authController`, `bookingController`, `eventController`, `matchmakingController`, `notificationController`, `paymentSettingsController`, `pitchController`, `serviceController`), 8 tệp định tuyến tương ứng (`routes/`), lớp dịch vụ chuyên biệt (`services/` gồm `membershipService.js`, `pitchLinkService.js`, `notificationService.js`), middleware xác thực/upload (`middlewares/` gồm `authMiddleware.js`, `uploadMiddleware.js`) và file khởi tạo CSDL (`database/football_booking_db.sql`).
 
   > *\[Hình 3.1: Cấu trúc thư mục backend\]*
-* **`frontend/`:** Chứa ứng dụng Web React (`src/`) với tầng gọi API (`api/axiosClient.js`), ngữ cảnh toàn cục (`context/` gồm `SocketContext.jsx`, `ConfirmContext.jsx`), 8 trang chức năng (`pages/` gồm `HomePage`, `CustomerAuthPage`, `CustomerBookingPage`, `CustomerHistoryPage`, `MatchmakingPage`, `LoginPage`, `StaffDashboard`, `AdminDashboard`), 14 thành phần giao diện nghiệp vụ (`components/` gồm `VietQRModal`, `QrCameraScannerModal`, `ExtendBookingModal`, `RescheduleBookingModal`, `MatchmakingMap`, `WeekStrip`, `AdminEventsPanel`, `AdminRevenueDetailPanel`, `PitchDetailModal`, `NotificationBell`, `ChangePasswordModal`, `ForgotPasswordModal`, `Navbar`, `LoginNavbar`) và bộ thành phần thiết kế chuẩn UI 3.0 Swiss (`components/common/` gồm `EditorialBadge`, `EditorialButton`, `MatchdayTicketStub`, `PrecisionDigitalPass`, `SwissBadge`, `SwissButton`).
+* **`frontend/`:** Chứa ứng dụng Web React (`src/`) với tầng gọi API (`api/axiosClient.js`), ngữ cảnh toàn cục (`context/` gồm `SocketContext.jsx`, `ConfirmContext.jsx`), 8 trang chức năng (`pages/` gồm `HomePage`, `CustomerAuthPage`, `CustomerBookingPage`, `CustomerHistoryPage`, `MatchmakingPage`, `LoginPage`, `StaffDashboard`, `AdminDashboard`), 14 thành phần giao diện nghiệp vụ (`components/` gồm `PaymentQRModal`, `QrCameraScannerModal`, `ExtendBookingModal`, `RescheduleBookingModal`, `MatchmakingMap`, `WeekStrip`, `AdminEventsPanel`, `AdminRevenueDetailPanel`, `PitchDetailModal`, `NotificationBell`, `ChangePasswordModal`, `ForgotPasswordModal`, `Navbar`, `LoginNavbar`) và bộ thành phần thiết kế chuẩn UI 3.0 Swiss (`components/common/` gồm `EditorialBadge`, `EditorialButton`, `MatchdayTicketStub`, `PrecisionDigitalPass`, `SwissBadge`, `SwissButton`).
 
   > *\[Hình 3.2: Cấu trúc thư mục frontend\]*
 * **`mobile_app/`:** Chứa ứng dụng Flutter (`lib/`) với tầng lõi (`core/` gồm `api_client.dart`, `api_endpoints.dart`, `socket_service.dart`, `app_colors.dart`, `constants.dart`), mô hình dữ liệu (`models/` gồm `booking_model`, `match_post_model`, `pitch_model`, `user_model`), quản lý trạng thái (`providers/` gồm `auth_provider`, `booking_provider`, `pitch_provider`), 17 màn hình chức năng (`screens/` phục vụ cả Khách hàng, Nhân viên và Quản trị viên như `home_screen`, `booking_screen`, `my_bookings_screen`, `ticket_detail_screen`, `customer_stats_screen`, `matchmaking_screen`, `pitch_detail_screen`, `notifications_screen`, `login_screen`, `register_screen`, `forgot_password_screen`, `main_tab_screen`, `staff_notice_screen`, `admin_dashboard_screen`, `admin_bookings_screen`, `admin_pitches_screen`, `admin_qr_scanner_screen`) và bộ widget tái sử dụng (`widgets/` gồm `digital_pass_card`, `swiss_slot_cell`, `swiss_app_bar`, `swiss_badge`, `swiss_button`, `app_image`).
@@ -414,7 +413,7 @@ Thay vì áp dụng cứng một mức giá cho toàn bộ trận đấu, thuậ
 Trong cơ sở dữ liệu, hệ thống thiết kế bảng danh mục dịch vụ liên kết nhiều – nhiều với bảng đơn đặt sân thông qua bảng chi tiết dịch vụ đơn hàng, giúp lưu trữ chính xác đơn giá tại thời điểm giao dịch kể cả khi chủ sân điều chỉnh bảng giá về sau.
 
 * **Về phía Quản trị viên:** Cho phép thêm mới, cập nhật đơn giá, đơn vị tính, phân loại theo 4 nhóm dịch vụ (ăn uống, dụng cụ, y tế, sự kiện) và bật hoặc tắt trạng thái hiển thị của từng món khi hết hàng.
-* **Về phía Khách hàng và Nhân viên trực sân:** Khi tạo đơn đặt sân trên ứng dụng Web hoặc di động, người dùng có thể lọc nhanh tiện ích theo từng nhóm và điều chỉnh số lượng cần thuê. Hệ thống tự động tính tổng tiền tiện ích, cộng gộp với tiền thuê sân (sau khi trừ chiết khấu khuyến mãi nếu có) để sinh mã QR thanh toán chính xác một lần duy nhất, đồng thời tách bạch số liệu doanh thu tiền sân và doanh thu dịch vụ trên bảng điều khiển quản trị.
+* **Về phía Khách hàng và Nhân viên trực sân:** Khi tạo đơn đặt sân trên ứng dụng Web hoặc di động, người dùng có thể lọc nhanh tiện ích theo từng nhóm và điều chỉnh số lượng cần thuê. Hệ thống tự động tính tổng tiền tiện ích, cộng gộp với tiền thuê sân (sau khi trừ chiết khấu khuyến mãi nếu có) để hiển thị chính xác tổng số tiền cần thanh toán trên cửa sổ ảnh QR của chủ sân một lần duy nhất, đồng thời tách bạch số liệu doanh thu tiền sân và doanh thu dịch vụ trên bảng điều khiển quản trị.
 
 #### 3.2.4. Mô hình Sân Gộp / Sân Liên Kết 2 chiều và Chống Deadlock (`pitchLinkService.js`)
 
@@ -433,7 +432,7 @@ Trong thực tế kinh doanh sân cỏ nhân tạo, nhiều cụm sân thiết k
 #### 3.3.1. Phân hệ Khách hàng trên Web và Mobile App
 
 * **Trang chủ & Đăng nhập thông minh:** Hiển thị tổng quan cụm sân, bảng giá tham khảo, khuyến mãi và khung đăng nhập nhanh tự động phân luồng theo vai trò, kèm tính năng khôi phục mật khẩu qua mã OTP 6 chữ số.
-* **Ma trận đặt sân thời gian thực & Thanh toán QR:** Hiển thị lịch 14 ngày, lưới ô giờ 30 phút phân biệt rõ bằng màu sắc (Xanh: trống, Vàng: đang có người giữ, Đỏ: đã đặt) và cửa sổ thanh toán QR tự động điền số tiền, nội dung chuyển khoản.
+* **Ma trận đặt sân thời gian thực & Thanh toán QR:** Hiển thị lịch 14 ngày, lưới ô giờ 30 phút phân biệt rõ bằng màu sắc (Xanh: trống, Vàng: đang có người giữ, Đỏ: đã đặt) và cửa sổ thanh toán hiển thị ảnh mã QR của chủ sân kèm tổng tiền, nút sao chép số tài khoản và nội dung chuyển khoản theo số điện thoại khách hàng.
 * **Vé điện tử mã QR (Digital Pass) & Quản lý lịch đặt:** Khách hàng xem chi tiết vé trận đấu kèm mã QR để check-in, hỗ trợ thao tác dời lịch, gia hạn thêm giờ đá hoặc hủy đơn. Trên Mobile App, vé điện tử được lưu cache cục bộ để vẫn mở được mã QR khi mất kết nối Internet tại sân.
 * **Cộng đồng Tìm đối thủ giao hữu:** Cho phép đăng tin tìm đối trực tiếp từ đơn đặt sân, lọc kèo theo trình độ, hình thức chia tiền và xem vị trí sân trên bản đồ.
 
@@ -476,7 +475,7 @@ Nhóm thực hiện đã xây dựng bộ kịch bản kiểm thử tự động
 
 ### Tóm tắt chương 3
 
-Chương 3 đã trình bày chi tiết quá trình triển khai xây dựng hệ thống trên cả ba thành phần Backend (Node.js/Socket.IO/MySQL), Web Frontend (ReactJS) và Mobile App (Flutter). Các giải pháp kỹ thuật trọng tâm như khóa giữ chỗ thời gian thực, khóa giao dịch chống xung đột đồng thời, mô hình Sân Gộp / Sân Liên Kết 2 chiều chống Deadlock, thuật toán tính giá đa ca 30 phút, động cơ Hội viên 4 bậc, thanh toán VietQR, vé điện tử QR ngoại tuyến và sàn ghép trận tích hợp điểm uy tín đều đã được cài đặt hoàn chỉnh và kiểm chứng thông qua 11 kịch bản kiểm thử tự động.
+Chương 3 đã trình bày chi tiết quá trình triển khai xây dựng hệ thống trên cả ba thành phần Backend (Node.js/Socket.IO/MySQL), Web Frontend (ReactJS) và Mobile App (Flutter). Các giải pháp kỹ thuật trọng tâm như khóa giữ chỗ thời gian thực, khóa giao dịch chống xung đột đồng thời, mô hình Sân Gộp / Sân Liên Kết 2 chiều chống Deadlock, thuật toán tính giá đa ca 30 phút, động cơ Hội viên 4 bậc, thanh toán qua ảnh QR chủ sân, vé điện tử QR ngoại tuyến và sàn ghép trận tích hợp điểm uy tín đều đã được cài đặt hoàn chỉnh và kiểm chứng thông qua 11 kịch bản kiểm thử tự động.
 
 ---
 
@@ -488,11 +487,11 @@ Qua quá trình nghiên cứu, phân tích thiết kế và triển khai xây d�
 
 * Xây dựng thành công hệ thống quản lý và đặt sân bóng đá trực tuyến đa nền tảng hoạt động ổn định, đồng bộ dữ liệu thời gian thực giữa ứng dụng Web và ứng dụng di động.
 * Giải quyết triệt để bài toán đặt trùng lịch giờ cao điểm và bài toán **Sân Gộp / Sân Liên Kết 2 chiều** bằng cơ chế tạm giữ chỗ trên WebSocket (kèm RAM cache) kết hợp khóa giao dịch cơ sở dữ liệu `ORDER BY id ASC FOR UPDATE` của MySQL chống Deadlock.
-* Số hóa hoàn chỉnh quy trình vận hành cụm sân bao gồm tính tiền linh hoạt theo ca, động cơ **Hội viên 4 bậc tự động** theo chu kỳ chi tiêu, thanh toán chuyển khoản nhanh qua VietQR, phát hành và quét mã QR check-in vé điện tử (hỗ trợ xem offline trên điện thoại), gia hạn trận đấu một chạm, phát sóng thông báo sự kiện đa nền tảng và **Sàn ghép trận giao hữu minh bạch** tích hợp bản đồ, tiền cọc và điểm uy tín.
+* Số hóa hoàn chỉnh quy trình vận hành cụm sân bao gồm tính tiền linh hoạt theo ca, động cơ **Hội viên 4 bậc tự động** theo chu kỳ chi tiêu, thanh toán chuyển khoản qua ảnh QR của chủ sân kèm đối soát theo số điện thoại khách hàng, phát hành và quét mã QR check-in vé điện tử (hỗ trợ xem offline trên điện thoại), gia hạn trận đấu một chạm, phát sóng thông báo sự kiện đa nền tảng và **Sàn ghép trận giao hữu minh bạch** tích hợp bản đồ, tiền cọc và điểm uy tín.
 
 ### 4.2. Hạn chế còn tồn tại
 
-* Quy trình thanh toán QR hiện dừng ở bước sinh mã chuẩn theo thông tin đơn đặt sân và xác nhận giao dịch trên hệ thống, chưa tích hợp Webhook nhận biến động số dư tự động từ ngân hàng thương mại.
+* Quy trình thanh toán QR hiện dừng ở bước hiển thị ảnh mã QR của chủ sân kèm hướng dẫn khách hàng ghi số điện thoại vào nội dung chuyển khoản và xác nhận giao dịch thủ công trên hệ thống, chưa tích hợp Webhook nhận biến động số dư tự động từ ngân hàng thương mại.
 * Hệ thống hiện thiết kế tối ưu cho mô hình một cụm sân (nhiều sân con và sân gộp), chưa hỗ trợ kiến trúc đa chủ sở hữu độc lập (Multi-tenant SaaS) cho nhiều đơn vị kinh doanh sân khác nhau trên cùng một hệ thống.
 * Tính năng xác thực OTP khôi phục mật khẩu đang sử dụng cơ chế mô phỏng phục vụ kiểm thử và trình diễn đồ án, chưa kết nối tổng đài SMS Brandname thực tế.
 

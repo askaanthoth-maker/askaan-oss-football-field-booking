@@ -12,14 +12,14 @@ import 'swiss_button.dart';
 class DigitalPassCard extends StatelessWidget {
   final BookingModel booking;
   final VoidCallback? onViewDetail;
-  final VoidCallback? onPayVietQr;
+  final VoidCallback? onPayQr;
   final VoidCallback? onCancel;
 
   const DigitalPassCard({
     super.key,
     required this.booking,
     this.onViewDetail,
-    this.onPayVietQr,
+    this.onPayQr,
     this.onCancel,
   });
 
@@ -196,10 +196,10 @@ class DigitalPassCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (!isPaid && booking.status != 'cancelled' && onPayVietQr != null)
+                  if (!isPaid && booking.status != 'cancelled' && onPayQr != null)
                     SwissButton(
                       text: '💳 Chuyển Khoản',
-                      onPressed: onPayVietQr,
+                      onPressed: onPayQr,
                       variant: SwissButtonVariant.primary,
                       height: 34.0,
                       fontSize: 11.5,

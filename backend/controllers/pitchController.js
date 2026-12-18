@@ -561,7 +561,7 @@ async function addPitchImage(req, res) {
         const fileBuffer = fs.readFileSync(req.file.path);
         imageUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
       } catch (e) {
-        imageUrl = `http://localhost:5000/uploads/pitches/${req.file.filename}`;
+        imageUrl = `/uploads/pitches/${req.file.filename}`;
       }
     }
 

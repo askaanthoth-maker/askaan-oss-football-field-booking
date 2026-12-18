@@ -666,7 +666,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> with WidgetsBinding
                             return DigitalPassCard(
                               booking: booking,
                               onViewDetail: () => _openTicketDetail(booking),
-                              onPayVietQr: () => _openTicketDetail(booking),
+                              onPayQr: () => _openTicketDetail(booking),
                               onCancel: canCancel ? () => _handleCancelBooking(booking) : null,
                             );
                           },

@@ -9,6 +9,7 @@ const { initSocket } = require('./socket');
 
 // Khởi tạo app Express & HTTP Server cho WebSocket
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Khởi tạo Socket.io Server thời gian thực
@@ -42,9 +43,13 @@ app.use('/api/payment-settings', paymentSettingsRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/notifications', notificationRoutes);
 
-// Tuyến đường kiểm tra máy chủ
+// Tuyến đường kiểm tra máy chủ & Healthcheck cho Railway
 app.get('/', (req, res) => {
   res.send('API Hệ Thống Quản Lý Đặt Sân Bóng Đang Hoạt Động!');
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
 // Khởi chạy server kèm WebSocket

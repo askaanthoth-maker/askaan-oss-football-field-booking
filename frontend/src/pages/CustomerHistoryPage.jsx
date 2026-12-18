@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Navbar from '../components/Navbar';
-import VietQRModal from '../components/VietQRModal';
+import PaymentQRModal from '../components/PaymentQRModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -24,8 +24,8 @@ function CustomerHistoryPage() {
   const [customTo, setCustomTo] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Modal xem mã chuyển khoản VietQR
-  const [vietQrModal, setVietQrModal] = useState({
+  // Modal xem mã QR chuyển khoản của chủ sân
+  const [paymentQrModal, setPaymentQrModal] = useState({
     isOpen: false,
     booking: null
   });
@@ -985,7 +985,7 @@ function CustomerHistoryPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '140px' }}>
                         {b.status !== 'cancelled' && b.payment_status !== 'paid' && (
                           <button
-                            onClick={() => setVietQrModal({ isOpen: true, booking: b })}
+                            onClick={() => setPaymentQrModal({ isOpen: true, booking: b })}
                             style={{
                               fontSize: '12px',
                               padding: '8px 14px',
@@ -1226,7 +1226,7 @@ function CustomerHistoryPage() {
                   {detailModal.data.status !== 'cancelled' && detailModal.data.payment_status !== 'paid' && (
                     <button
                       type="button"
-                      onClick={() => setVietQrModal({ isOpen: true, booking: detailModal.data })}
+                      onClick={() => setPaymentQrModal({ isOpen: true, booking: detailModal.data })}
                       style={{
                         padding: '8px 16px',
                         borderRadius: '4px',
@@ -1283,11 +1283,11 @@ function CustomerHistoryPage() {
         </div>
       )}
 
-      {/* MODAL MÃ VIETQR CHUYỂN KHOẢN */}
-      <VietQRModal
-        isOpen={vietQrModal.isOpen}
-        onClose={() => setVietQrModal({ isOpen: false, booking: null })}
-        booking={vietQrModal.booking}
+      {/* MODAL MÃ QR CHUYỂN KHOẢN */}
+      <PaymentQRModal
+        isOpen={paymentQrModal.isOpen}
+        onClose={() => setPaymentQrModal({ isOpen: false, booking: null })}
+        booking={paymentQrModal.booking}
       />
     </div>
   );

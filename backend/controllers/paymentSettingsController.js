@@ -12,7 +12,7 @@ exports.getPaymentSettings = async (req, res) => {
         success: true,
         data: {
           ...rows[0],
-          content_template: rows[0].content_template || 'BOOKING {id}'
+          content_template: rows[0].content_template || '{phone}'
         }
       });
     }
@@ -25,8 +25,8 @@ exports.getPaymentSettings = async (req, res) => {
         account_number: '0987654321',
         bank_code: 'MB',
         qr_image_url: null,
-        instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
-        content_template: 'BOOKING {id}'
+        instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.',
+        content_template: '{phone}'
       }
     });
   } catch (error) {
@@ -39,8 +39,8 @@ exports.getPaymentSettings = async (req, res) => {
         account_number: '0987654321',
         bank_code: 'MB',
         qr_image_url: null,
-        instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử bất kỳ quét mã QR trên để chuyển khoản tự động.',
-        content_template: 'BOOKING {id}'
+        instructions: 'Mở ứng dụng Ngân hàng hoặc Ví điện tử quét mã QR của chủ sân và ghi số điện thoại đặt sân vào nội dung chuyển khoản.',
+        content_template: '{phone}'
       }
     });
   }
@@ -70,7 +70,7 @@ exports.updatePaymentSettings = async (req, res) => {
     const cleanBankCode = (bank_code || 'MB').trim().toUpperCase();
     const cleanQrImageUrl = qr_image_url && qr_image_url.trim() ? qr_image_url.trim() : null;
     const cleanInstructions = instructions && instructions.trim() ? instructions.trim() : null;
-    const cleanContentTemplate = content_template && content_template.trim() ? content_template.trim() : 'BOOKING {id}';
+    const cleanContentTemplate = content_template && content_template.trim() ? content_template.trim() : '{phone}';
 
     // Kiểm tra đã có bản ghi hay chưa
     const [rows] = await pool.query('SELECT id FROM payment_settings ORDER BY id ASC LIMIT 1');

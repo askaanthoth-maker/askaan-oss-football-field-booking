@@ -6,7 +6,7 @@ import PitchDetailModal from '../components/PitchDetailModal';
 import QrCameraScannerModal from '../components/QrCameraScannerModal';
 import ExtendBookingModal from '../components/ExtendBookingModal';
 import RescheduleBookingModal from '../components/RescheduleBookingModal';
-import VietQRModal from '../components/VietQRModal';
+import PaymentQRModal from '../components/PaymentQRModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -22,8 +22,8 @@ function StaffDashboard() {
   const [pitchesList, setPitchesList] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Modal mã thanh toán VietQR động
-  const [vietQrModal, setVietQrModal] = useState({
+  // Modal mã QR thanh toán của chủ sân
+  const [paymentQrModal, setPaymentQrModal] = useState({
     isOpen: false,
     booking: null
   });
@@ -2050,7 +2050,7 @@ function StaffDashboard() {
                                 fontWeight: 'bold',
                                 cursor: 'pointer'
                               }}
-                              onClick={() => setVietQrModal({ isOpen: true, booking: b })}
+                              onClick={() => setPaymentQrModal({ isOpen: true, booking: b })}
                               title="Mở mã QR chuyển khoản thu tiền"
                             >
                               💳 QR
@@ -2832,7 +2832,7 @@ function StaffDashboard() {
                         alignItems: 'center',
                         gap: '6px'
                       }}
-                      onClick={() => setVietQrModal({
+                      onClick={() => setPaymentQrModal({
                         isOpen: true,
                         booking: {
                           ...actionModal.bookingData,
@@ -2840,7 +2840,7 @@ function StaffDashboard() {
                         }
                       })}
                     >
-                      💳 Mã VietQR
+                      💳 Mã QR Thanh Toán
                     </button>
                   </div>
                 </div>
@@ -3093,16 +3093,16 @@ function StaffDashboard() {
         onScanSuccess={handleCameraScanSuccess}
       />
 
-      {/* POPUP MÃ VIETQR CHUYỂN KHOẢN THU TIỀN */}
-      <VietQRModal
-        isOpen={vietQrModal.isOpen}
-        booking={vietQrModal.booking}
-        onClose={() => setVietQrModal({ isOpen: false, booking: null })}
+      {/* POPUP MÃ QR CHUYỂN KHOẢN THU TIỀN */}
+      <PaymentQRModal
+        isOpen={paymentQrModal.isOpen}
+        booking={paymentQrModal.booking}
+        onClose={() => setPaymentQrModal({ isOpen: false, booking: null })}
         onPaymentSuccess={() => {
-          if (vietQrModal.booking?.id) {
-            handleDirectUpdatePayment(vietQrModal.booking.id, 'paid');
+          if (paymentQrModal.booking?.id) {
+            handleDirectUpdatePayment(paymentQrModal.booking.id, 'paid');
           }
-          setVietQrModal({ isOpen: false, booking: null });
+          setPaymentQrModal({ isOpen: false, booking: null });
         }}
       />
     </div>
