@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 require('dotenv').config();
@@ -44,13 +45,30 @@ app.use('/api/events', eventRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 // Tuyến đường kiểm tra máy chủ & Healthcheck cho Railway
-app.get('/', (req, res) => {
-  res.send('API Hệ Thống Quản Lý Đặt Sân Bóng Đang Hoạt Động!');
-});
-
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
+// Phục vụ bản build Frontend React SPA khi chạy gộp trong Docker (backend/public)
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(path.join(publicDir, 'index.html'))) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res, next) => {
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/uploads') ||
+      req.path.startsWith('/socket.io') ||
+      req.path === '/health'
+    ) {
+      return next();
+    }
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.send('API Hệ Thống Quản Lý Đặt Sân Bóng Đang Hoạt Động!');
+  });
+}
 
 // Khởi chạy server kèm WebSocket
 const PORT = process.env.PORT || 5000;

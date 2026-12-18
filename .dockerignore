@@ -1,0 +1,27 @@
+# Dependencies & build outputs
+node_modules
+backend/node_modules
+frontend/node_modules
+frontend/dist
+
+# Environment & secrets
+.env
+backend/.env
+frontend/.env
+mobile_app/assets/env/.env
+
+# Non-container folders
+mobile_app
+doc
+docs
+scripts
+project-knowledge
+.git
+.vscode
+.agents
+.antigravity
+TECH_REPORT.md
+
+# Local uploaded temp files
+backend/uploads/*
+!backend/uploads/.gitkeep

@@ -11,6 +11,9 @@ const getSocketUrl = () => {
     // Tự động bóc tách gốc domain từ API Base URL (bỏ /api ở cuối)
     return import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '');
   }
+  if (import.meta.env.PROD && typeof window !== 'undefined') {
+    return window.location.origin;
+  }
   return 'http://localhost:5000';
 };
 
