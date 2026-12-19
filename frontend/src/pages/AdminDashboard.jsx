@@ -7,6 +7,7 @@ import ExtendBookingModal from '../components/ExtendBookingModal';
 import RescheduleBookingModal from '../components/RescheduleBookingModal';
 import AdminRevenueDetailPanel from '../components/AdminRevenueDetailPanel';
 import AdminEventsPanel from '../components/AdminEventsPanel';
+import StaffResetPasswordModal from '../components/StaffResetPasswordModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -60,6 +61,12 @@ function AdminDashboard() {
   const [rescheduleModal, setRescheduleModal] = useState({
     isOpen: false,
     booking: null
+  });
+
+  // Modal Admin cấp lại mật khẩu cho khách hàng
+  const [resetCustomerPwdModal, setResetCustomerPwdModal] = useState({
+    isOpen: false,
+    customer: null
   });
 
   // State chỉnh sửa hệ số khung giờ (Tên ca, Khung giờ, Ngày thường & Cuối tuần T7/CN)
@@ -4715,7 +4722,24 @@ function AdminDashboard() {
                                 </span>
                               </td>
                               <td style={{ textAlign: 'center' }}>
-                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setResetCustomerPwdModal({ isOpen: true, customer: c })}
+                                    style={{
+                                      backgroundColor: '#eff6ff',
+                                      color: '#1d4ed8',
+                                      border: '1px solid #bfdbfe',
+                                      padding: '5px 9px',
+                                      borderRadius: '4px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      cursor: 'pointer'
+                                    }}
+                                    title="Đặt lại mật khẩu cho khách hàng này"
+                                  >
+                                    🔑 Reset MK
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleToggleCustomerStatus(c)}
@@ -5145,6 +5169,12 @@ function AdminDashboard() {
             handleOpenDetailModal(rescheduleModal.booking.id);
           }
         }}
+      />
+      {/* MODAL ADMIN CẤP LẠI MẬT KHẨU CHO KHÁCH HÀNG */}
+      <StaffResetPasswordModal
+        isOpen={resetCustomerPwdModal.isOpen}
+        initialCustomer={resetCustomerPwdModal.customer}
+        onClose={() => setResetCustomerPwdModal({ isOpen: false, customer: null })}
       />
       </main>
     </div>

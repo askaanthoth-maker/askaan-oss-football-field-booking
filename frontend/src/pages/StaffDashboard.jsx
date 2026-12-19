@@ -7,6 +7,7 @@ import QrCameraScannerModal from '../components/QrCameraScannerModal';
 import ExtendBookingModal from '../components/ExtendBookingModal';
 import RescheduleBookingModal from '../components/RescheduleBookingModal';
 import PaymentQRModal from '../components/PaymentQRModal';
+import StaffResetPasswordModal from '../components/StaffResetPasswordModal';
 import axiosClient from '../api/axiosClient';
 import { useConfirm } from '../context/ConfirmContext';
 import { useSocket } from '../context/SocketContext';
@@ -31,6 +32,7 @@ function StaffDashboard() {
     isOpen: false,
     booking: null
   });
+  const [isResetCustomerPwdOpen, setIsResetCustomerPwdOpen] = useState(false);
 
   // Popup xem chi tiết sân bóng cho Staff
   const [selectedDetailPitchId, setSelectedDetailPitchId] = useState(null);
@@ -1219,6 +1221,14 @@ function StaffDashboard() {
                     {myShifts}
                   </span>
                 )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setIsResetCustomerPwdOpen(true)}
+                  style={{ marginLeft: '6px' }}
+                >
+                  🔑 Cấp Lại MK Khách
+                </button>
               </div>
             </div>
           );
@@ -3108,6 +3118,11 @@ function StaffDashboard() {
           }
           setPaymentQrModal({ isOpen: false, booking: null });
         }}
+      />
+      {/* POPUP CẤP LẠI MẬT KHẨU CHO KHÁCH HÀNG TẠI QUẦY */}
+      <StaffResetPasswordModal
+        isOpen={isResetCustomerPwdOpen}
+        onClose={() => setIsResetCustomerPwdOpen(false)}
       />
     </div>
   );
